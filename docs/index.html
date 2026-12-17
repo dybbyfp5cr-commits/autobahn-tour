@@ -94,6 +94,13 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
 
 <div id="pause" class="screen"><div class="sign" style="font-size:30px">PAUSE</div><br><button class="btn" id="bResume">Weiter</button><button class="btn" id="bSeat">🔁 Platz wechseln</button><button class="btn gray" id="bMenu">Hauptmenü</button></div>
 
+<div id="over" class="screen"><div class="panel" style="max-width:460px;text-align:center">
+  <div class="sign" style="font-size:28px">UNFALL – RUNDE VORBEI</div>
+  <p id="overStats" style="font-size:17px;line-height:1.7"></p>
+  <p id="overPeople" style="font-size:16px;line-height:1.7"></p>
+  <button class="btn" id="bAgain">🚗 Neue Runde</button><button class="btn gray" id="bOverMenu">Hauptmenü</button>
+</div></div>
+
 <div id="hud">
   <div id="score">💰 <span id="pts">0</span> <small id="mult"></small></div>
   <div id="belt"></div>
@@ -141,7 +148,7 @@ const qRoom=(new URLSearchParams(location.search).get('room')||'').toUpperCase()
 const ROOM=qRoom.length>=4?qRoom:save.room;
 
 // ================= AUDIO =================
-let AC=null,master,sfx,radioGain,behind,noiseBuf,dist,engO1,engO2,engF,engG,windG,windF,buffG,buffLfo;
+let AC=null,master,sfx,radioGain,behind,noiseBuf,dist,engO1,engO2,engO3,engN,engF,engG,windG,windF,buffG,buffLfo;
 function initAudio(){
   if(AC){AC.resume();return;}
   AC=new (window.AudioContext||window.webkitAudioContext)();
@@ -151,9 +158,14 @@ function initAudio(){
   behind=AC.createBiquadFilter();behind.type='lowpass';behind.frequency.value=900;behind.connect(sfx);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const nd=noiseBuf.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
   dist=AC.createWaveShaper();const cu=new Float32Array(512);for(let i=0;i<512;i++){const x=i/256-1;cu[i]=Math.tanh(x*6);}dist.curve=cu;const dg=AC.createGain();dg.gain.value=0.25;dist.connect(dg);dg.connect(radioGain);
-  engF=AC.createBiquadFilter();engF.type='lowpass';engF.frequency.value=600;engG=AC.createGain();engG.gain.value=0;
-  engO1=AC.createOscillator();engO1.type='sawtooth';engO2=AC.createOscillator();engO2.type='square';
-  engO1.connect(engF);engO2.connect(engF);engF.connect(engG);engG.connect(master);engO1.start();engO2.start();
+  // Motor: weicher Grundton (Dreieck) + Sub-Sinus + leiser, leicht verstimmter Sägezahn für Textur, plus gefiltertes Brummen
+  engF=AC.createBiquadFilter();engF.type='lowpass';engF.frequency.value=400;engF.Q.value=0.7;engG=AC.createGain();engG.gain.value=0;
+  engO1=AC.createOscillator();engO1.type='triangle';engO2=AC.createOscillator();engO2.type='sine';engO3=AC.createOscillator();engO3.type='sawtooth';
+  const g3=AC.createGain();g3.gain.value=0.12;const g2=AC.createGain();g2.gain.value=0.8;
+  engO1.connect(engF);engO2.connect(g2);g2.connect(engF);engO3.connect(g3);g3.connect(engF);
+  const rn=AC.createBufferSource();rn.buffer=noiseBuf;rn.loop=true;engN=AC.createBiquadFilter();engN.type='bandpass';engN.Q.value=2;engN.frequency.value=80;
+  const rg=AC.createGain();rg.gain.value=0.35;rn.connect(engN);engN.connect(rg);rg.connect(engF);rn.start();
+  engF.connect(engG);engG.connect(master);engO1.start();engO2.start();engO3.start();
   const wn=AC.createBufferSource();wn.buffer=noiseBuf;wn.loop=true;windF=AC.createBiquadFilter();windF.type='bandpass';windF.Q.value=0.6;windG=AC.createGain();windG.gain.value=0;
   wn.connect(windF);windF.connect(windG);windG.connect(master);wn.start();
   const bn=AC.createBufferSource();bn.buffer=noiseBuf;bn.loop=true;const bf=AC.createBiquadFilter();bf.type='lowpass';bf.frequency.value=110;
@@ -281,7 +293,7 @@ function nameTag(text){const c=document.createElement('canvas');c.width=256;c.he
 // ================= SPIELER-AUTO & INNENRAUM =================
 const VMIN=60/3.6;
 const P={s:0,x:0,v:100/3.6,yaw:0,steer:0,len:4.6,w:1.85,belt:false,alive:true,dist:0,clean:0,crashCd:0,flashT:0,
-  win:[0,0,0,0],winDir:[0,0,0,0],childLock:false,heat:[0,0],myT:24,beltT:0,ejectT:0,inited:false};
+  win:[0,0,0,0],winDir:[0,0,0,0],childLock:false,heat:[0,0],myT:24,beltT:0,ejectT:0,inited:false,fates:new Set(),runT:0,startPts:0,over:false,overT:0,lastHit:null};
 let meOut=false;
 const rig=new THREE.Group();scene.add(rig);let exterior=null;
 const SEATS=[new V3(-0.38,1.18,0.25),new V3(0.38,1.18,0.25),new V3(-0.4,1.16,1.3),new V3(0.4,1.16,1.3)];
@@ -438,7 +450,11 @@ function onNet(m){
       renderSeatPanel();updateRoster();break;}
     case 'st':handleState(m);break;
     case 'traffic':if(!NET.host)applyTraffic(m.l);break;
-    case 'crash':if(NET.mode==='ride'&&m.from===NET.ride)passengerCrash(m.kmh,m.rear);break;
+    case 'crash':
+      if(m.wreck!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.wreck);if(o)wreckVeh(o);}break;}
+      if(m.fate){if(m.car===carId()&&NET.mode!=='choose'){P.fates.add(m.from);const p=NET.players.find(q=>q.id===m.from);
+        if(!P.over)msg(`🚑 ${p?p.name:'Jemand'} ist durch die Scheibe geflogen!`,3);endCar(3.5);}break;}
+      if(NET.mode==='ride'&&m.from===NET.ride)passengerCrash(m.kmh,m.rear);break;
     case 'honk':remoteHorn(m);break;
     case 'carAct':if(NET.mode==='drive'){const p=NET.players.find(q=>q.id===m.from);if(p&&p.ride===NET.id)applyCarAct(m.act,m.arg,p.seat);}break;
     case 'full':msg('Dieser Raum ist voll (max. 12 Spieler).',4);break;
@@ -485,7 +501,7 @@ function laneSafe(l,v){if(!laneFree(l,v.s,v.len,10))return false;
   for(const o of traffic)if(o.active&&o!==v&&o.lane===l&&o.s<v.s&&v.s-o.s<70&&o.v>v.v+2)return false;
   for(const d of drivers)if(Math.abs(d.x-LANE_X[l])<2.2&&d.s<v.s&&v.s-d.s<70&&d.v>v.v+2)return false;return true;}
 function setVehicle(v,type,lane,s,spd,col){if(v.mesh)scene.remove(v.mesh);const col2=type==='truck'?pick(TRAIL):0;
-  Object.assign(v,{id:++idc,type,lane,s,x:LANE_X[lane],v:spd,vt:spd,len:VT[type].len,w:VT[type].w,active:true,tail:false,ahead:s>P.s,flashT:0,es:0,pend:null,bl:0,brk:false,bT2:0,angryT:0,
+  Object.assign(v,{id:++idc,type,lane,s,x:LANE_X[lane],v:spd,vt:spd,len:VT[type].len,w:VT[type].w,active:true,tail:false,ahead:s>P.s,flashT:0,es:0,pend:null,bl:0,brk:false,bT2:0,angryT:0,wreck:false,panicT:0,
     col:col??(type==='camper'?pick([0x2a5caa,0x8b3a3a,0x777777]):pick(CARCOL)),col2,variant:pick(['limo','kombi','limo','sport'])});
   v.mesh=makeVehicleMesh(type,v.col,0x888888,v.variant,col2);scene.add(v.mesh);}
 function spawn(v){if(!drivers.length)return;const init=!v.id;
@@ -494,12 +510,13 @@ function spawn(v){if(!drivers.length)return;const init=!v.id;
     if(drivers.some(d=>Math.abs(s-d.s)<60)||!laneFree(lane,s,VT[type].len,25))continue;setVehicle(v,type,lane,s,spd);return;}
   v.active=false;if(v.mesh)v.mesh.visible=false;}
 function initTraffic(){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);traffic.length=0;for(let i=0;i<42;i++){const v={active:false};traffic.push(v);spawn(v);}}
-function vehAI(v,dt){let gap=1e9,lv=0,isP=false;
+function vehAI(v,dt){if(v.wreck){v.v=0;v.brk=false;v.bl=2;return;}let gap=1e9,lv=0,isP=false;
   const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||Math.abs(o.x-v.x)>=(w+v.w)/2+0.3)return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
   for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const d of drivers)see(d,1.85,4.6,d===P);
   let target=v.vt;
   if(v.tail&&isP&&gap<200)target=P.v+clamp((gap-7)*0.7,-12,25);
   else{const safe=v.v*1.1+6;if(gap<safe)target=Math.min(target,lv-(safe-gap)*0.3);}
+  if(v.panicT>0){v.panicT-=dt;target=Math.min(target,v.panicMin);}
   v.brk=target<v.v-0.6;
   // Spurwechsel mit Blinker (überholen links, danach wieder rechts einordnen)
   if(!v.tail&&v.type!=='truck'){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
@@ -508,9 +525,14 @@ function vehAI(v,dt){let gap=1e9,lv=0,isP=false;
       if(v.lane>0&&gap<v.v*2.2&&lv<v.vt-3&&laneSafe(v.lane-1,v)){v.pend=v.lane-1;v.bT=1.8;v.bdir=-1;}
       else if(v.lane<2&&gap>90&&Math.random()<0.35&&laneSafe(v.lane+1,v)){v.pend=v.lane+1;v.bT=1.8;v.bdir=1;}}
     v.bl=v.pend!=null||v.bT2>0?v.bdir:0;}
-  if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min(9*dt,v.v-target);v.v=Math.max(0,v.v);
+  if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min((v.panicT>0?7:9)*dt,v.v-target);v.v=Math.max(0,v.v);
   v.s+=v.v*dt;v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
+// Seltene Notbremsung vor einem Fahrer (gut an den Bremslichtern zu erkennen)
+let panicCd=rnd(70,140);
+function wreckVeh(o){o.v=0;o.vt=0;o.wreck=true;o.bl=2;o.tail=false;o.pend=null;if(TG.v===o)TG.v=null;}
 function updateTraffic(dt){
+  if(NET.host&&drivers.length){panicCd-=dt;if(panicCd<=0){panicCd=rnd(80,160);const d=drivers[Math.floor(Math.random()*drivers.length)];
+    const c=traffic.filter(v=>v.active&&!v.tail&&!v.wreck&&v.s-d.s>60&&v.s-d.s<150);if(c.length){const v=c[Math.floor(Math.random()*c.length)];v.panicT=rnd(1.8,3);v.panicMin=v.v*rnd(0.35,0.55);}}}
   if(NET.host){for(const v of traffic){if(!v.active){spawn(v);continue;}vehAI(v,dt);
       let near=1e9;for(const d of drivers)near=Math.min(near,Math.abs(v.s-d.s)+(v.s<d.s&&v.v<d.v?700:0));if(drivers.length&&near>1150)spawn(v);}}
   else for(const v of traffic){const c=(v.es||0)*Math.min(1,dt*4);v.s+=v.v*dt+c;v.es-=c;v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
@@ -566,7 +588,7 @@ function collide(){
   const XL=RAIL_L+P.w/2,XR=RAIL_R-P.w/2;
   if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns];
-  for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
+  for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;P.lastHit=o;
     const m=VT[o.type].mass;
     if(os/(o.len+P.len)<ox/(o.w+P.w)){
       if(ds>0){const rel=P.v-o.v;P.s=o.s-(o.len+P.len)/2-0.05;const nv=(P.v+o.v*m)/(1+m);P.v=Math.max(0,nv-Math.abs(rel)*0.15);o.v=nv+Math.abs(rel)*0.1/m;crash(Math.abs(rel)*3.6,false);}
@@ -575,7 +597,21 @@ function collide(){
   for(const b of breakdowns)b.v=0;}
 function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(EYE.x,1.25,EYE.z-1.25)));
   const ry=rig.rotation.y;bodyVel.set(-Math.sin(ry),0,-Math.cos(ry)).multiplyScalar(P.v*0.85).add(new V3(rnd(-1,1),3+kmh/25,0));bodySpin.set(rnd(-8,8),rnd(-4,4),rnd(-8,8));
-  body.visible=true;setView('eject');msg('🚑 Durch die Frontscheibe geflogen!\n'+(P.belt?'Selbst der Gurt hat bei dem Tempo nicht gereicht.':'Du warst nicht angeschnallt (G).'),4.5);}
+  body.visible=true;setView('eject');msg('🚑 Durch die Frontscheibe geflogen!\n'+(P.belt?'Selbst der Gurt hat bei dem Tempo nicht gereicht.':'Du warst nicht angeschnallt (G).'),4.5);
+  P.fates.add(myId());send({t:'crash',fate:1,car:carId()});endCar(4);}
+// ---- Rundenende: eigenes Auto und Unfallgegner bleiben stehen, danach Auswertung ----
+const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
+function newRound(){P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
+function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
+    if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
+  if(!P.over){P.over=true;P.overT=t;}}
+function showOver(){state='over';show('over');persist();AC&&AC.suspend();hornRelease();if(document.pointerLockElement)document.exitPointerLock();
+  const m=Math.floor(P.runT/60),s=Math.floor(P.runT%60),cid=carId();
+  const occ=NET.online?NET.players.filter(p=>p.id===cid||(p.mode==='ride'&&p.ride===cid)):[{id:myId(),name:save.name||'Du'}];
+  $('overStats').innerHTML=`⏱ Durchgehalten: <b>${m}:${String(s).padStart(2,'0')} min</b> · ${(P.dist/1000).toFixed(1)} km<br>💰 Verdient: <b>${fmt(Math.max(0,Math.round(save.points-P.startPts)))} Punkte</b>`;
+  $('overPeople').innerHTML=occ.map(p=>`${P.fates.has(p.id)?'💀':'🩹'} ${esc(p.name||'Fahrer')}${p.id===myId()?' (du)':''} – ${P.fates.has(p.id)?'tot':'überlebt'}`).join('<br>');}
+$('bAgain').onclick=()=>{respawn();newRound();P.dist=0;startPlay();};
+$('bOverMenu').onclick=()=>{respawn();newRound();toMenu();};
 function respawn(){meOut=false;body.visible=false;
   if(NET.mode==='drive'){P.alive=true;P.x=LANE_X[1];P.yaw=0;P.steer=0;P.v=90/3.6;if(NET.host)for(const v of traffic)if(v.active&&Math.abs(v.s-P.s)<90)spawn(v);
     for(const v of localVeh)if(Math.abs(v.s-P.s)<90)v.s-=150;msg('Weiter geht’s!');}
@@ -662,7 +698,8 @@ function update(dt){
   if(NET.mode==='drive')driveUpdate(dt);else if(NET.mode==='ride')rideUpdate();
   if(NET.mode!=='ride')lastRideS=null;
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
-    if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}if(P.ejectT>5)respawn();}
+    if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
+  if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0&&state==='play')showOver();}
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
   const mySeat=NET.mode==='ride'?NET.seat:0,tgt=[22,30,37,46][mySeat<2?P.heat[mySeat]:0];P.myT+=(tgt-P.myT)*dt/35;
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
@@ -672,8 +709,10 @@ function update(dt){
   const bo=!!P.blink&&blinkOn();if(bo!==P.lastBo){P.lastBo=bo;if(P.blink&&AC&&state==='play')tone(bo?1400:1000,AC.currentTime,0.025,'square',0.05,sfx);}
   sendState(dt);sendTraffic(dt);
   if(AC&&state==='play'){const t=AC.currentTime,f=rpm/60*2,open=P.win.reduce((a,b)=>a+b,0),vv=Math.pow(P.v/50,2),thr=P.thr,ego=view==='ego';
-    engO1.frequency.setTargetAtTime(f,t,0.05);engO2.frequency.setTargetAtTime(f*0.5,t,0.05);engF.frequency.setTargetAtTime(300+(thr?900:200),t,0.1);
-    engG.gain.setTargetAtTime(P.alive?(ego?0.05:0.08)+(thr?0.05:0):0,t,0.1);
+    const wob=1+0.012*Math.sin(t*2.3)+0.007*Math.sin(t*6.1+1);P.eLoad=(P.eLoad||0)+((thr?1:0)-(P.eLoad||0))*0.05;
+    engO1.frequency.setTargetAtTime(f*wob,t,0.12);engO2.frequency.setTargetAtTime(f*0.5*wob,t,0.12);engO3.frequency.setTargetAtTime(f*1.007,t,0.12);engN.frequency.setTargetAtTime(f*0.5,t,0.12);
+    engF.frequency.setTargetAtTime(180+rpm*0.07+P.eLoad*350,t,0.25);
+    engG.gain.setTargetAtTime(P.alive?(ego?0.07:0.1)*(0.75+P.eLoad*0.35):0,t,0.2);
     windG.gain.setTargetAtTime((ego?0.015:0.04)*vv+open*0.22*vv,t,0.15);windF.frequency.setTargetAtTime(500+P.v*15,t,0.2);
     const single=P.win.filter(w=>w>0.3).length===1;buffG.gain.setTargetAtTime(single&&P.v>22?1.6*clamp((P.v-22)/20,0,1):0,t,0.2);buffLfo.frequency.setTargetAtTime(12+P.v*0.06,t,0.2);
     radioGain.gain.setTargetAtTime(radio.on?radio.vol*1.4*(ego?1:0.6):0,t,0.05);}
@@ -690,7 +729,7 @@ function render(dt){
 
 // ================= MENÜS & SITZWAHL =================
 let state='loading',started=false;
-const screens=['menu','shop','invite','pause','seats','connect','settings'];
+const screens=['menu','shop','invite','pause','seats','connect','settings','over'];
 function applySeat(){EYE.copy(SEATS[NET.mode==='ride'?NET.seat:0]);EYE.y+=save.set.seatH/100;EYE.z+=save.set.seatZ/100;}
 function renderSettings(){const S=save.set;
   const bind=(id,key,fmtv)=>{const el=$(id);el.value=S[key];const out=$('v'+id[0].toUpperCase()+id.slice(1));out.textContent=fmtv(S[key]);
@@ -722,8 +761,8 @@ function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
     if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=0;P.x=LANE_X[1];P.v=100/3.6;}}
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
-  P.blink=0;buildCarMesh(myCar());applySeat();startPlay();}
-function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;
+  P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
+function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
   const r=NET.remotes.get(id);if(r&&r.car)buildCarMesh(r.car);hornRelease();
   const d=NET.players.find(p=>p.id===id);msg(`Du fährst mit bei ${d?d.name:'?'} (Platz ${seat+1}). Anschnallen mit G!`,3.5);startPlay();}
 function startPlay(){if(NET.host&&!traffic.length)initTraffic();setView(meOut?'eject':camPref);drawRadio();drawDisplay();syncLeds();state='play';show(null);AC&&AC.resume();last=performance.now();updateRoster();lockMouse();}
