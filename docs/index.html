@@ -607,8 +607,13 @@ const winMeshes=[[-0.875,0.0,0.95],[0.875,0.0,0.95],[-0.875,1.1,0.8],[0.875,1.1,
 // Innenspiegel (echte Rückansicht)
 const mirrorRT=new THREE.WebGLRenderTarget(512,140);mirrorRT.texture.wrapS=THREE.RepeatWrapping;mirrorRT.texture.repeat.set(-1,1);mirrorRT.texture.offset.set(1,0);
 const mirrorCam=new THREE.PerspectiveCamera(26,512/140,0.5,700);mirrorCam.position.set(0,1.35,0.9);mirrorCam.rotation.y=Math.PI;rig.add(mirrorCam);
-bx(interior,0.32,0.095,0.02,0.02,1.45,-0.575,M.plast);bx(interior,0.03,0.12,0.03,0.02,1.54,-0.58,M.plast);
-const mirror=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));mirror.position.set(0.02,1.45,-0.562);interior.add(mirror);
+bx(interior,0.03,0.12,0.03,0.02,1.54,-0.58,M.plast);
+// Spiegel drehbar: Mitfahrer verdrehen ihn (Streich), nur der Fahrer stellt ihn zurück
+const mirG=new THREE.Group();mirG.position.set(0.02,1.45,-0.575);interior.add(mirG);bx(mirG,0.32,0.095,0.02,0,0,0,M.plast);
+const mirror=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));mirror.position.set(0,0,0.013);mirG.add(mirror);
+let mirTw=0;// 0 = richtig eingestellt, sonst Drehwinkel (zur Seite)
+mirG.traverse(o=>{if(o.isMesh)o.userData={label:()=>mySeat()===0?(mirTw?'🪞 Spiegel wieder richtig einstellen':'🪞 Innenspiegel'):'🪞 Spiegel verdrehen 😈',fn:()=>act('mirror',0)};});
+clickables.push(...mirG.children);
 // Seitenspiegel (links/rechts, echte Rückansicht)
 const sideRT=[0,1].map(()=>{const rt=new THREE.WebGLRenderTarget(256,170);rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.set(-1,1);rt.texture.offset.set(1,0);return rt;});
 const sideCams=[-1,1].map((sd,i)=>{const c=new THREE.PerspectiveCamera(32,256/170,0.5,500);c.position.set(sd*1.05,1.05,-0.45);c.rotation.y=Math.PI+sd*0.15;rig.add(c);
@@ -776,10 +781,12 @@ function act(a,arg){click();
   if(a==='heat'&&arg!==NET.seat){msg('Das ist nicht dein Sitz.');return;}
   send({t:'carAct',to:NET.ride,act:a,arg});predict(a,arg);}
 // Mitfahrer sieht das Ergebnis sofort (der Fahrer bestätigt kurz danach)
-function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glove'].includes(a))return;applyCarAct(a,arg,0);P.predT=0.8;}
+function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glove','mirror'].includes(a))return;applyCarAct(a,arg,a==='mirror'?mySeat():0);P.predT=0.8;}
 function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
+  else if(a==='mirror'){if(seat===0){if(mirTw){mirTw=0;msg('🪞 Spiegel wieder richtig eingestellt');}}
+    else if(!mirTw){mirTw=(seat%2?-1:1)*(0.55+Math.random()*0.15);msg(seat===mySeat()?'🪞 Du hast den Rückspiegel verdreht 😈':'😠 Jemand hat den Rückspiegel verdreht! Fahrer: Spiegel antippen');}}
   else if(a==='glove'){if(seat>1)return;gloveOpen=!gloveOpen;manualM.visible=gloveOpen;}
   else if(a==='hb'){if(!fr)return;P.hbLock=!P.hbLock;msg((seat?'Beifahrer: ':'')+(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst'));}
   else if(a==='pedal'){if(!fr)return;P.force=arg;P.forceT=1.4;if(seat)msg(arg==='gas'?'😱 Der Beifahrer tritt aufs Gas!':'😱 Der Beifahrer tritt auf die Bremse!',1.5);}
@@ -850,7 +857,7 @@ function handleState(m){const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode
     r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);buildRemoteParts(r,m.car[0],rc);
     const tag=nameTag(m.n||'Fahrer');tag.position.y=2.4;r.mesh.add(tag);scene.add(r.mesh);if(NET.mode==='ride'&&NET.ride===r.id)buildCarMesh(r.car);}
   if(r.fresh||Math.abs(m.s-r.s)>12){r.s=m.s;r.x=m.x;r.yaw=m.yaw;r.fresh=false;r.es=0;}else r.es=m.s+m.v*0.05-r.s;
-  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
+  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
   // Warndreieck anderer Spieler auf der Straße
   if(!(NET.mode==='ride'&&NET.ride===r.id)){const on=m.cs&&m.cs.tri===2;if(on&&!r.triM){r.triM=makeTri();scene.add(r.triM);}if(r.triM){r.triM.visible=!!on;if(on)placeOnRoad(r.triM,m.cs.triS,m.cs.triX);}
     r.coneM=r.coneM||[];syncCones(r.coneM,(m.cs&&m.cs.cp)||[],false);}}
@@ -860,7 +867,7 @@ function updateRemotes(dt){const now=performance.now();
     r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);if(r.mesh.visible)updateRemoteParts(r,dt);}}
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
-    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,bt:P.belt?1:0,sm:smokeT>0?1:0});}
+    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),bt:P.belt?1:0,sm:smokeT>0?1:0});}
 function sendTraffic(dt){if(!NET.online||!NET.host||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 function applyTraffic(l){const map=new Map(traffic.map(v=>[v.id,v])),seen=new Set();
@@ -1052,7 +1059,7 @@ function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
 function newRound(){resetCar();P.hbLock=false;
   // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
-  P.drunk=0;P.drunkV=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
+  P.drunk=0;P.drunkV=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
@@ -1473,7 +1480,10 @@ function makePerson(col,seat=0){const g=new THREE.Group(),cm=lam(col),skin=lam(0
   const sd=seat%2?-1:1,arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*0.23,-0.17,0.02);g.add(a);bx(a,0.09,0.09,0.42,0,0,-0.2,cm);const hd=new THREE.Mesh(new THREE.SphereGeometry(0.05,8,6),skin);hd.position.z=-0.43;a.add(hd);return a;});
   const arm=arms[sd>0?1:0],hand=new THREE.Group();hand.position.z=-0.45;arm.add(hand);// Hand zur Wagenmitte hin
   const it={cup:new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.03,0.11,10),lam(0xf2efe6)),phone:bx(hand,0.07,0.13,0.012,0,0.03,0,lam(0x111318)),
-    cig:(()=>{const c=new THREE.Group(),s=new THREE.Mesh(new THREE.CylinderGeometry(0.005,0.005,0.08,6),lam(0xf4f4f0));s.rotation.x=Math.PI/2;c.add(s);const t=new THREE.Mesh(new THREE.SphereGeometry(0.007,6,4),new THREE.MeshBasicMaterial({color:0xff4a10}));t.position.z=-0.04;c.add(t);return c;})()};
+    cig:(()=>{const c=new THREE.Group(),s=new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,0.11,8),lam(0xf4f4f0));s.rotation.x=Math.PI/2;c.add(s);
+      const f=new THREE.Mesh(new THREE.CylinderGeometry(0.0095,0.0095,0.03,8),lam(0xc88a3a));f.rotation.x=Math.PI/2;f.position.z=0.045;c.add(f);// Filter
+      const t=new THREE.Mesh(new THREE.SphereGeometry(0.012,8,6),new THREE.MeshBasicMaterial({color:0xff4a10}));t.position.z=-0.056;c.add(t);// Glut
+      const sm=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xbfbfbf,transparent:true,opacity:0.45,depthWrite:false}));sm.position.set(0,0.06,-0.06);sm.scale.setScalar(0.09);c.add(sm);c.position.set(0.03,0.02,-0.03);return c;})()};
   it.cup.position.y=0.04;hand.add(it.cup,it.cig);for(const k in it)it[k].visible=false;
   g.userData={head:h,arms,arm,it,item:'',drv:seat===0};poseHand(g,'');return g;}
 // Arme: Fahrer hält das Lenkrad, andere liegen im Schoß; mit Gegenstand geht die Hand Richtung Gesicht
@@ -1818,7 +1828,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
 function rideUpdate(){const r=NET.remotes.get(NET.ride);if(!r)return;
   P.s=r.s;P.x=r.x;P.yaw=r.yaw;P.v=r.v;P.steer=r.steer;P.alive=!!r.al;P.brk=!!r.br;P.win=r.win||P.win;if(r.cs)Object.assign(CS,r.cs);
   // eigene Eingabe gerade erst gemacht: kurz nicht vom (älteren) Fahrer-Stand überschreiben
-  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
+  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;mirTw=r.mr||0;if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
   if(r.ra&&!(P.predT>0)){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
   if(lastRideS!==null){const ds=P.s-lastRideS;if(ds>0&&ds<50)addDist(ds);}lastRideS=P.s;rpm=1200+((P.v*3.6)%45)/45*3800;P.thr=false;}
 function addDist(ds){P.dist+=ds;P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
@@ -1830,7 +1840,9 @@ function update(dt){
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
     if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
-  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);hbG.rotation.x+=((P.hbLock?0.4:0)-hbG.rotation.x)*Math.min(1,dt*10);
+  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);
+  // Spiegel dreht sich zur Seite (Spiegelbild dreht doppelt so weit mit) und kippt leicht nach unten
+  mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock?0.4:0)-hbG.rotation.x)*Math.min(1,dt*10);
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
   const mySeat=NET.mode==='ride'?NET.seat:0,tgt=[22,30,37,46][mySeat<2?P.heat[mySeat]:0];P.myT+=(tgt-P.myT)*dt/35;
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
