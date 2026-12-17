@@ -673,6 +673,50 @@ const cl=canvasTex(256,96),disp=canvasTex(256,144),rad=canvasTex(256,64);
 screenPlane(cl,0.46,0.17,-0.38,1.04,-0.6,-0.15);
 screenPlane(disp,0.26,0.145,0.06,1.0,-0.605,-0.2);
 screenPlane(rad,0.24,0.07,0.06,0.9,-0.604,-0.05);
+// ---- Ladekabel: liegt im Handschuhfach → in die 12-V-Steckdose unter dem Radio → ans Handy ----
+let cab=0;// 0 im Handschuhfach · 1 in der Hand · 2 steckt in der Steckdose · 3 lädt das Handy
+const cabMat=lam(0xf4f4f4),tube=(pts,r=0.006)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new V3(...p))),24,r,6,false),cabMat);
+const SOCK=[0.0,0.66,-0.585];
+const cabCoil=new THREE.Group();cabCoil.position.set(0.36,0.728,-0.6);interior.add(cabCoil);
+{const t=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.006,6,16),cabMat);t.rotation.x=Math.PI/2;cabCoil.add(t);const t2=t.clone();t2.scale.setScalar(0.8);t2.position.y=0.008;cabCoil.add(t2);bx(cabCoil,0.022,0.012,0.03,0.04,0.004,0.02,cabMat);}
+const sock=new THREE.Group();sock.position.set(...SOCK);interior.add(sock);{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.02,14),lam(0x111214));c.rotation.x=Math.PI/2;sock.add(c);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.02,0.003,6,16),new THREE.MeshBasicMaterial({color:0xff8a00}));ring.position.z=0.011;sock.add(ring);}
+const cabHang=tube([SOCK,[0.0,0.6,-0.55],[0.03,0.5,-0.5],[0.05,0.46,-0.46]]);interior.add(cabHang);
+const cabPlug=tube([SOCK,[0.02,0.62,-0.5],[-0.04,0.78,-0.47],[-0.11,0.9,-0.5],[-0.13,0.955,-0.535]]);interior.add(cabPlug);
+cabCoil.traverse(o=>{if(o.isMesh){o.userData={label:'🔌 Ladekabel nehmen',fn:()=>act('cable',1),on:()=>cabCoil.visible};clickables.push(o);}});
+sock.traverse(o=>{if(o.isMesh){o.userData={label:()=>cab===1?'🔌 Kabel in die Steckdose stecken':cab>=2?'🔌 Ladekabel abziehen':'12-V-Steckdose',fn:()=>act('cable',cab===1?2:cab>=2?0:-1)};clickables.push(o);}});
+for(const m of[cabHang,cabPlug]){m.userData={label:'🔌 Ladekabel abziehen',fn:()=>act('cable',0),on:()=>m.visible};clickables.push(m);}
+function updateCable(){cabCoil.visible=gloveOpen&&cab===0;cabHang.visible=cab===2;cabPlug.visible=cab===3;}
+for(const o of[cabCoil,sock,cabHang,cabPlug])setLayer(o,1);
+// ---- Kleine Fundstücke im Auto: Kuli (aufheben und werfen), Notizzettel, kuriose Rechnung ----
+const PENPOS=[[0.42,0.37,-0.32],[-0.28,0.37,-0.28],[0.25,0.37,0.86],[-0.3,0.37,0.9]];// Fußraum Beifahrer, Fahrer, hinten rechts, hinten links
+let penAt=0,penHeld=false;
+const pen=new THREE.Group();interior.add(pen);{const b=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.14,8),lam(0x1d4fa8));b.rotation.z=Math.PI/2;pen.add(b);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.006,0.02,8),lam(0xc0c0c0));tip.rotation.z=-Math.PI/2;tip.position.x=0.08;pen.add(tip);bx(pen,0.03,0.01,0.004,-0.045,0.008,0,lam(0xc0c0c0));}
+pen.rotation.y=0.7;const penFly={t:-1,a:new V3(),b:new V3()};
+pen.traverse(o=>{if(o.isMesh){o.userData={label:'🖊 Kugelschreiber aufheben',fn:()=>{penHeld=true;send({t:'crash',pen:-1,car:carId()});msg('🖊 Kuli in der Hand – klick auf den Kopf von jemandem im Auto, um ihn zu werfen 😏',3);},on:()=>!penHeld&&penFly.t<0&&penAt>=0};clickables.push(o);}});
+// Köpfe der anderen im Auto sind Ziele, solange man den Kuli hat
+dummies.forEach((d,i)=>{const h=d.userData.head;h.userData={label:'🖊 Kuli an den Kopf werfen',fn:()=>throwPen(i),on:()=>penHeld&&d.visible};clickables.push(h);});
+function placePen(){if(penAt<0){pen.visible=false;return;}const p=PENPOS[penAt];pen.position.set(p[0],p[1],p[2]);pen.visible=!penHeld&&penFly.t<0&&penAt>=0;}
+function throwPen(seat){if(!penHeld)return;penHeld=false;const land=seat===0?1:seat===1?0:seat===2?2:3;flyPen(mySeat(),seat,land);send({t:'crash',pen:1,from_s:mySeat(),to_s:seat,land,car:carId()});}
+function flyPen(fromS,toS,land){const a=SEATS[fromS]||SEATS[1],b=SEATS[toS];penFly.a.set(a.x,a.y-0.15,a.z-0.2);penFly.b.set(b.x,b.y,b.z);penFly.t=0;penAt=land;penFly.to=toS;
+  if(toS===mySeat()){P.slapY=(Math.random()<0.5?-1:1)*0.14;P.hurtT=Math.max(P.hurtT||0,0.6);msg(pk(['🖊 Aua! Ein Kuli am Kopf!','🖊 Bonk! Wer war das?!','🖊 Treffer – mitten an die Stirn.']),2);}
+  else if(fromS===mySeat())msg(pk(['🖊 Treffer! 😂','🖊 Volltreffer am Hinterkopf.','🖊 Bonk!']),1.5);AC&&tone(1600,AC.currentTime+0.25,0.05,'square',0.05,sfx);}
+function updatePen(dt){if(penFly.t>=0){penFly.t+=dt*2.8;const k=Math.min(1,penFly.t);pen.visible=true;pen.position.lerpVectors(penFly.a,penFly.b,k);pen.position.y+=Math.sin(k*Math.PI)*0.15;pen.rotation.z+=dt*25;
+    if(k>=1){penFly.t=-1;pen.rotation.set(0,0.7,0);}}else placePen();}
+// Zettel und Rechnungen: jede Runde ein anderer Inhalt
+const NOTES=[()=>`📝 Einkaufszettel:\n– Milch\n– ${pk(['Eier','Klopapier','Gurken'])}\n– neues Warndreieck (${pk(['Ralf','Uwe','Tante Gisela'])} hat's verloren)\n– ${pk(['Geduld für die A7','Duftbaum „Neuwagen“','Ersatz-Kuli'])}`,
+  ()=>`📝 „Nicht vergessen: ${pk(['Tankdeckel zudrehen!!!','Oma anrufen','den Hund NICHT an der Raststätte lassen','Blinker geht auch nach links'])}“`,
+  ()=>`📝 Kinderzeichnung: ein Auto mit ${nr(5,9)} Rädern und der Aufschrift „Papa fährt zu schnell“.`,
+  ()=>`📝 Strafzettel-Kopie: ${nr(12,31)} km/h zu schnell in einer ${pk(['Spielstraße','Waschanlage','Tiefgarage'])}. Kommentar des Fahrers: „${pk(['Ich hatte Rückenwind.','Der Kaffee wurde kalt.','Ich dachte, das ist ein Rennen.'])}“`];
+const BILLS=[()=>`🧾 RECHNUNG Nr. ${nr(1000,9999)}\n1× ${pk(['Gummi-Ente XXL','Lenkradbezug „Leopard“','Hupe mit Kuhgeräusch','aufblasbarer Beifahrer'])} … ${nr(9,59)},${nr(10,99)} €\n1× ${pk(['Duftbaum „Döner“','Wackeldackel (Ersatzkopf)','Sitzbezug aus Kunstrasen','Kaffeebecher mit Deckel-Garantie'])} … ${nr(2,19)},${nr(10,99)} €\nGesamt: zu viel. Danke für Ihren Einkauf!`,
+  ()=>`🧾 Kassenbon Raststätte ${pk(['Waldblick','Lindenhof','Am Hasenberg'])}:\n${nr(2,9)}× Bockwurst\n1× ${pk(['Senf extra','Kaffee „groß“ (war klein)','Lottoschein (verloren)','Postkarte mit Leitplanke'])}\nBar bezahlt: ${nr(11,48)},${nr(10,90)} €`,
+  ()=>`🧾 Werkstatt-Rechnung: „Kunde meldet seltsames Geräusch. Ursache: ${pk(['ein Kuli im Lüftungsschlitz','Kinder auf der Rückbank','Radio auf Schlager','der Kunde selbst'])}.“ Arbeitszeit: ${nr(1,4)} Std.`];
+let noteTxt=null,billTxt=null;
+const noteM=bx(interior,0.1,0.004,0.13,-0.32,0.576,1.28,lam(0xfff6a8)),billM=bx(interior,0.07,0.004,0.17,0.36,0.576,1.42,lam(0xf7f7f2));noteM.rotation.y=0.3;billM.rotation.y=-0.5;
+bx(interior,0.05,0.005,0.004,0.36,0.579,1.38,lam(0x999999));// Druckzeilen
+noteM.userData={label:'📝 Zettel lesen',fn:()=>{noteTxt=noteTxt||pk(NOTES)();msg(noteTxt,6);}};billM.userData={label:'🧾 Rechnung lesen',fn:()=>{billTxt=billTxt||pk(BILLS)();msg(billTxt,6);}};clickables.push(noteM,billM);
+for(const o of[pen,noteM,billM])setLayer(o,1);
 // Radio-Knöpfe
 const rb=(i,label,op,sym)=>button(0.036,0.024,0.02,-0.025+i*0.042,0.835,-0.6,0x2a2f36,label,()=>act('radio',op),[sym,'#2a2f36',i===0?'#ff6b6b':'#ffffff']);
 rb(0,()=>radio.on?'Radio ausschalten':'Radio einschalten','pow','⏻');rb(1,'Vorheriger Sender','prev','◀◀');rb(2,'Nächster Sender','next','▶▶');rb(3,'Leiser','down','−');rb(4,'Lauter','up','+');
@@ -713,11 +757,11 @@ const PHW=180,PHH=360,phc=canvasTex(PHW*2,PHH*2);phc.ctx.scale(2,2);
 const phMatOn=new THREE.MeshBasicMaterial({map:phc.tex}),phMatOff=new THREE.MeshBasicMaterial({color:0x050506});
 const phHold=new THREE.Group();phHold.position.set(-0.13,1.09,-0.555);phHold.scale.setScalar(1.3);phHold.rotation.order='YXZ';phHold.rotation.set(-0.1,-0.3,0);interior.add(phHold);
 bx(phHold,0.102,0.2,0.012,0,0,-0.008,lam(0x111214));bx(phHold,0.11,0.02,0.03,0,-0.1,-0.006,lam(0x24262b));bx(phHold,0.02,0.02,0.07,0,-0.07,-0.045,lam(0x24262b));
-let phPw='on',phRideLast='on',phRideT=0,phRideDraw=0;// Zustand des Fahrer-Handys, wie ihn Mitfahrer sehen
+let phPw='on',phBat=1,phRideLast='on',phRideT=0,phRideDraw=0;// Zustand des Fahrer-Handys, wie ihn Mitfahrer sehen
 const phc2=canvasTex(PHW*2,PHH*2);phc2.ctx.scale(2,2);const phMatRide=new THREE.MeshBasicMaterial({map:phc2.tex});
 const phScreen=new THREE.Mesh(new THREE.PlaneGeometry(0.092,0.184),phMatOn);phScreen.position.z=0.0005;phHold.add(phScreen);
-phScreen.userData={label:()=>NET.mode==='ride'?(phPw==='on'?'📱 Handy des Fahrers ausschalten 😈':'📱 Handy ist aus'):PH.pw==='off'?'📱 Handy einschalten':PH.pw!=='on'?'📱 …':'Handy antippen · Mausrad = ranzoomen',
-  fn:()=>{if(NET.mode==='ride'){if(phPw==='on'){act('phoneOff',0);phPw='down';msg('📱 Du hast das Handy des Fahrers heruntergefahren 😈',2.5);}return;}if(NET.mode==='drive'&&pickUV)phoneTap(pickUV.x*PHW,(1-pickUV.y)*PHH);}};clickables.push(phScreen);
+phScreen.userData={label:()=>cab===2?'🔌 Ladekabel ans Handy stecken':NET.mode==='ride'?(phPw==='on'?'📱 Handy des Fahrers ausschalten 😈':'📱 Handy ist aus'):PH.pw==='off'?'📱 Handy einschalten':PH.pw!=='on'?'📱 …':'Handy antippen · Mausrad = ranzoomen',
+  fn:()=>{if(cab===2){act('cable',3);return;}if(NET.mode==='ride'){if(phPw==='on'){act('phoneOff',0);phPw='down';msg('📱 Du hast das Handy des Fahrers heruntergefahren 😈',2.5);}return;}if(NET.mode==='drive'&&pickUV)phoneTap(pickUV.x*PHW,(1-pickUV.y)*PHH);}};clickables.push(phScreen);
 setLayer(interior,1);
 // Lichthupe auch aus der Ego-Perspektive sichtbar (Lichtschein vor dem Auto)
 const egoFlash=new THREE.Group();rig.add(egoFlash);
@@ -873,11 +917,17 @@ function act(a,arg){click();
   if(a==='heat'&&arg!==NET.seat){msg('Das ist nicht dein Sitz.');return;}
   send({t:'carAct',to:NET.ride,act:a,arg});predict(a,arg);}
 // Mitfahrer sieht das Ergebnis sofort (der Fahrer bestätigt kurz danach)
-function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glove','mirror'].includes(a))return;applyCarAct(a,arg,a==='mirror'?mySeat():0);P.predT=0.8;}
+function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glove','mirror','cable'].includes(a))return;applyCarAct(a,arg,a==='mirror'||a==='cable'?mySeat():0);P.predT=0.8;}
 function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
   else if(a==='phoneOff'){if(seat>0)phonePower('down');}
+  else if(a==='cable'){const mine=seat===mySeat();
+    if(arg===1&&cab===0&&gloveOpen){cab=1;if(mine)msg('🔌 Ladekabel in der Hand – jetzt die Steckdose unter dem Radio anklicken.',3);}
+    else if(arg===2&&cab===1){cab=2;if(mine)msg('🔌 Steckt in der Steckdose – jetzt das Handy in der Halterung anklicken.',3);}
+    else if(arg===3&&cab===2){cab=3;msg('🔋 Handy lädt …',2);}
+    else if(arg===0&&cab>=2){cab=0;if(mine)msg('🔌 Kabel abgezogen und ins Handschuhfach gelegt.',2);}
+    else if(arg===-1&&mine)msg('Eine 12-V-Steckdose. Ein Ladekabel liegt im Handschuhfach.',2.5);}
   else if(a==='mirror'){if(seat===0){if(mirTw){mirTw=0;msg('🪞 Spiegel wieder richtig eingestellt');}}
     else if(!mirTw){mirTw=(seat%2?-1:1)*(0.55+Math.random()*0.15);msg(seat===mySeat()?'🪞 Du hast den Rückspiegel verdreht 😈':'😠 Jemand hat den Rückspiegel verdreht! Fahrer: Spiegel antippen');}}
   else if(a==='glove'){if(seat>1)return;gloveOpen=!gloveOpen;manualM.visible=gloveOpen;}
@@ -925,6 +975,7 @@ function onNet(m){
     case 'traffic':if(!NET.host)applyTraffic(m.l);break;
     case 'crash':
       if(m.walk!==undefined){onWalk(m);break;}
+      if(m.pen!=null){if(m.car===carId()&&NET.mode!=='choose'){if(m.pen===-1)penAt=-1;else flyPen(m.from_s,m.to_s,m.land);}break;}
       if(m.bseat!=null){if(m.car===carId()){seatBelts[m.bseat]=m.bon;seatHands[m.bseat]=m.hand||'';}const rr=NET.remotes.get(m.car);if(rr){rr.belts=rr.belts||{};rr.belts[m.bseat]=m.bon;rr.hands=rr.hands||{};rr.hands[m.bseat]=m.hand||'';}break;}
       if(m.unbelt!=null){if(m.unbelt===NET.id&&P.belt&&!meOut){P.belt=false;P.beltT=0;sendBelt();AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
       if(m.gl!=null){if(m.car===carId()){glassesBy=m.gl?m.from:null;glassesM.visible=!glassesOn&&!glassesBy;}break;}
@@ -950,7 +1001,7 @@ function handleState(m){const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode
     r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);buildRemoteParts(r,m.car[0],rc);
     const tag=nameTag(m.n||'Fahrer');tag.position.y=2.4;r.mesh.add(tag);scene.add(r.mesh);if(NET.mode==='ride'&&NET.ride===r.id)buildCarMesh(r.car);}
   if(r.fresh||Math.abs(m.s-r.s)>12){r.s=m.s;r.x=m.x;r.yaw=m.yaw;r.fresh=false;r.es=0;}else r.es=m.s+m.v*0.05-r.s;
-  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,pp:m.pp||'on',gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
+  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,pp:m.pp||'on',pb:m.pb??1,cb:m.cb||0,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
   // Warndreieck anderer Spieler auf der Straße
   if(!(NET.mode==='ride'&&NET.ride===r.id)){const on=m.cs&&m.cs.tri===2;if(on&&!r.triM){r.triM=makeTri();scene.add(r.triM);}if(r.triM){r.triM.visible=!!on;if(on)placeOnRoad(r.triM,m.cs.triS,m.cs.triX);}
     r.coneM=r.coneM||[];syncCones(r.coneM,(m.cs&&m.cs.cp)||[],false);}}
@@ -960,7 +1011,7 @@ function updateRemotes(dt){const now=performance.now();
     r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);if(r.mesh.visible)updateRemoteParts(r,dt);}}
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
-    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,bt:P.belt?1:0,sm:smokeT>0?1:0});}
+    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,pb:+PH.bat.toFixed(3),cb:cab,bt:P.belt?1:0,sm:smokeT>0?1:0});}
 function sendTraffic(dt){if(!NET.online||!NET.host||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 function applyTraffic(l){const map=new Map(traffic.map(v=>[v.id,v])),seen=new Set();
@@ -1152,7 +1203,7 @@ function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
 function newRound(){resetCar();P.hbLock=false;
   // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
-  P.drunk=0;P.drunkV=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
+  P.drunk=0;P.drunkV=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
@@ -1305,7 +1356,7 @@ function camMeshes(grp,k){const cs=camS(k),cam=new THREE.Group();
   placeOnRoad(sg,cs-160,RAIL_R+1.1,0);grp.add(sg);}
 
 // ================= HANDY =================
-const PH={pw:'on',pwT:0,app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
+const PH={pw:'on',pwT:0,bat:0.55+Math.random()*0.4,app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
 const APPS=[['flip','FlipFlop','#111','🎵'],['blitz','Blitzer.ai','#f5c400','📸'],['ttt','Tic-Tac-Toe','#2d6cdf','⭕'],['tel','Telefon','#27ae60','📞'],['news','Kurios24','#d6001c','📰']];
 const appXY=i=>[14+(i%3)*54,135+Math.floor(i/3)*82];
 const VIDS=[['#ff3d7f','#7a2cff','🐱','Katze vs. Gurke 😂','@miau.tv','128K'],['#00c6ff','#0072ff','🚗','POV: Linke Spur blockiert 😤','@autobahn_alex','54K'],
@@ -1328,7 +1379,13 @@ function drawVid(c,i,y,t){const v=VIDS[((i%VIDS.length)+VIDS.length)%VIDS.length
 // Handy an/aus: Mitfahrer fahren das Fahrer-Handy herunter (Streich), nur der Fahrer kann es wieder hochfahren (dauert 5 s)
 function phonePower(m){if(m==='down'&&PH.pw!=='on')return;if(m==='up'&&PH.pw!=='off')return;PH.pw=m;PH.pwT=0;PH.drawT=0;
   if(m==='down'){PH.ring=null;msg(NET.mode==='drive'?'📱 Jemand hat dein Handy ausgeschaltet! Antippen zum Einschalten':'📱 Du hast das Handy des Fahrers heruntergefahren 😈',3);}}
-function drawPowerScreen(c,W,H,t,pw=PH.pw,pwT=PH.pwT){c.fillStyle='#000';c.fillRect(0,0,W,H);if(pw==='off')return;c.textAlign='center';
+// Akku-Symbol (Statusleiste oder groß bei leerem Akku)
+function drawBat(c,x,y,w,h,lvl,chg){c.strokeStyle=lvl<0.15&&!chg?'#ff3b30':'#fff';c.lineWidth=Math.max(1,w/18);c.strokeRect(x,y,w,h);c.fillStyle=c.strokeStyle;c.fillRect(x+w,y+h*0.3,w*0.08,h*0.4);
+  c.fillStyle=chg?'#34c759':lvl<0.15?'#ff3b30':'#fff';c.fillRect(x+w*0.08,y+h*0.15,Math.max(0,(w*0.84)*lvl),h*0.7);
+  if(chg){c.fillStyle='#fff';c.font=`bold ${h*0.9}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('⚡',x+w/2,y+h/2+1);c.textBaseline='alphabetic';}}
+function drawPowerScreen(c,W,H,t,pw=PH.pw,pwT=PH.pwT,bat=PH.bat,chg=cab===3){c.fillStyle='#000';c.fillRect(0,0,W,H);if(pw==='off')return;c.textAlign='center';
+  if(pw==='dead'){if(chg||Math.sin(t*4)>-0.3)drawBat(c,W/2-36,H/2-20,72,34,Math.max(bat,0.03),chg);c.fillStyle=chg?'#34c759':'#ff3b30';c.font='bold 12px sans-serif';c.textAlign='center';
+    c.fillText(chg?'Wird geladen …':'Akku leer',W/2,H/2+40);if(!chg){c.fillStyle='#888';c.font='10px sans-serif';c.fillText('Bitte Ladekabel anschließen',W/2,H/2+58);}return;}
   if(pw==='up'){const k=Math.min(1,pwT/5);c.fillStyle='#fff';c.font='44px sans-serif';c.fillText('📱',W/2,H/2-30);c.font='bold 13px sans-serif';c.fillText('Wird hochgefahren …',W/2,H/2+22);
     rrect(c,30,H/2+40,W-60,6,3,'#333');rrect(c,30,H/2+40,(W-60)*k,6,3,'#4a90ff');return;}
   c.fillStyle='#ddd';c.font='bold 13px sans-serif';c.fillText('Wird heruntergefahren …',W/2,H/2+40);// Lade-Kreisel
@@ -1390,7 +1447,7 @@ function tttTap(x,y){if(PH.tttEnd){PH.ttt=Array(9).fill(0);PH.tttEnd='';return;}
   const i=cy*3+cx;if(PH.ttt[i])return;PH.ttt[i]=1;let w=tttWin(PH.ttt);if(!w){PH.ttt[tttAI(PH.ttt)]=2;w=tttWin(PH.ttt);}if(w)PH.tttEnd=w===1?'🎉 Du gewinnst!':w===2?'🤖 KI gewinnt':'Unentschieden';}
 function telTap(x,y){if(PH.call&&!PH.list){if(y>PHH-76&&y<PHH-36){const j=Math.floor((x-10)/55);if(j===0)PH.list=true;else if(j===1)openChat();else if(j===2)hangup();}return;}
   if(PH.list&&y<56){PH.list=false;return;}const i=Math.floor((y-60)/36),p=y>=60?contacts()[i]:null;if(p&&i<7&&!(PH.call&&PH.call.mem.has(p.id))){dial(p.id);PH.list=false;}}
-function phoneTap(x,y){click();if(PH.pw==='off'){phonePower('up');return;}if(PH.pw!=='on')return;
+function phoneTap(x,y){click();if(PH.pw==='dead'){msg(cab===3?'🔋 Lädt noch …':'🪫 Akku leer. Ladekabel aus dem Handschuhfach in die Steckdose unter dem Radio und ans Handy.',3);return;}if(PH.pw==='off'){phonePower('up');return;}if(PH.pw!=='on')return;
   if(PH.ring){if(y>PHH-110){if(x<PHW/2)acceptCall();else declineCall();}drawPhone();return;}
   if(y>PHH-24&&PH.app!=='home'){PH.app='home';PH.list=false;drawPhone();return;}
   if(PH.app==='home'){APPS.forEach(([id],i)=>{const[ax,ay]=appXY(i);if(x>ax&&x<ax+44&&y>ay&&y<ay+44){PH.app=id;if(id==='news'){PH.nf=null;PH.nsc=0;}}});if(PH.call&&y>PHH-52&&y<PHH-30)PH.app='tel';}
@@ -1442,9 +1499,17 @@ function phoneUpdate(dt){
     if(phRideDraw<=0){phRideDraw=0.1;const c=phc2.ctx,W=PHW,H=PHH;
       if(phPw==='on'){c.fillStyle='#14161a';c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle='#f5c400';c.font='bold 18px sans-serif';c.fillText('📸 Blitzer.ai',W/2,46);
         c.fillStyle='#fff';c.font='bold 40px sans-serif';c.fillText(Math.round(P.v*3.6),W/2,140);c.font='12px sans-serif';c.fillText('km/h',W/2,160);c.fillStyle='#bbb';c.font='bold 13px sans-serif';c.fillText(hhmm(),W/2,24);}
-      else drawPowerScreen(c,W,H,performance.now()/1000,phPw,phRideT);phc2.tex.needsUpdate=true;}}
+      else drawPowerScreen(c,W,H,performance.now()/1000,phPw,phRideT,phBat,cab===3);
+      if(phPw==='on')drawBat(c,W-34,10,22,10,phBat,cab===3);phc2.tex.needsUpdate=true;}}
+  // Akku des Fahrer-Handys: entlädt sich mit der Zeit, lädt nur am Kabel
+  if(NET.mode==='drive'){const chg=cab===3;
+    if(chg)PH.bat=Math.min(1,PH.bat+dt/70);else if(PH.pw!=='off'&&PH.pw!=='dead')PH.bat=Math.max(0,PH.bat-dt/(PH.app==='flip'?260:420));
+    if(PH.bat<=0&&PH.pw!=='dead'){PH.pw='dead';PH.ring=null;PH.drawT=0;msg('🪫 Der Handy-Akku ist leer! Ein Ladekabel liegt im Handschuhfach.',3.5);}
+    if(PH.pw==='dead'&&chg&&PH.bat>0.05){PH.pw='off';PH.drawT=0;msg('🔋 Handy hat wieder Strom – antippen zum Einschalten.',2.5);}
+    if(PH.bat<0.15&&PH.bat>0&&!chg&&!PH.lowWarn){PH.lowWarn=1;phNote('🪫 Akku schwach ('+Math.round(PH.bat*100)+' %)');}if(PH.bat>0.3)PH.lowWarn=0;}
+  updateCable();
   const hb=$('hotbar');hb.style.display=NET.mode==='ride'?'block':'none';hb.classList.toggle('ringing',!!PH.ring);
-  PH.drawT-=dt;if(PH.drawT<=0){PH.drawT=(PH.app==='flip'||PH.ring||PH.pw==='down'||PH.pw==='up')?0.05:0.25;if(NET.mode==='drive'||PH.open)drawPhone();updateChat();}}
+  PH.drawT-=dt;if(PH.drawT<=0){PH.drawT=(PH.app==='flip'||PH.ring||PH.pw==='down'||PH.pw==='up')?0.05:0.25;if(NET.mode==='drive'||PH.open)drawPhone();if(NET.mode==='drive'&&PH.pw==='on'){drawBat(phc.ctx,PHW-30,4,18,8,PH.bat,cab===3);phc.tex.needsUpdate=true;}updateChat();}}
 
 // ================= WETTER & SCHEIBENWISCHER =================
 // Wetter ist für alle gleich: hängt nur von der Uhrzeit ab (4-Minuten-Abschnitte, fließende Übergänge)
@@ -1519,8 +1584,28 @@ const HEADLINES=[['Rekord-Stau bleibt aus','Experten ratlos: Autobahn seit Tagen
   ['Wetter','Wechselhaft. Scheibenwischer-Hersteller melden Rekordumsätze.'],['Pannenstreifen-Party','Liegengebliebene Fahrer gründen Selbsthilfegruppe mit Warndreieck-Logo.'],
   ['Red Horse unter Verdacht','Verleiht das Getränk wirklich Hufe? Tierärzte prüfen.'],['Geist Energy','Fahrer berichtet: „Seit der dritten Dose sehe ich Gespenster auf der Mittelspur.“'],
   ['Lesebrille im Auto','Optiker warnen: Fremde Brillen bitte nicht beim Fahren aufsetzen.'],['Radio-Hitparade','Schlager Radio 104 überholt Garagen Rock – auf der rechten Spur.']];
+// Zeitungs-Generator: gleiche Grundideen, aber jede Runde neu ausgewürfelte Details
+const pk=a=>a[Math.floor(Math.random()*a.length)],nr=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const NEWS_GEN=[
+  ()=>[pk(['Lesebrille im Auto','Brillen-Alarm','Optiker schlagen Alarm','Sehtest-Skandal']),`${pk(['Optiker','Augenärzte','Der Brillenverband','Ein Optikermeister aus '+pk(['Bielefeld','Castrop-Rauxel','Wanne-Eickel','Buxtehude'])])} warnen: ${pk(['Fremde Brillen','Brillen vom Beifahrer','Sonnenbrillen der Oma','Lesebrillen mit +4 Dioptrien','3D-Kinobrillen'])} bitte nicht beim Fahren aufsetzen. ${pk(['„Die Leitplanke ist kein Lineal.“','Ein Betroffener: „Ich dachte, die Autobahn hat jetzt 9 Spuren.“','Ein Fahrer hielt einen Lkw für eine Wolke.','Ein Mann grüßte 20 Minuten lang ein Verkehrsschild.'])}`],
+  ()=>['Drängler-Studie',`Wer links drängelt, kommt im Schnitt ${nr(2,9)} Sekunden früher an – und ${nr(20,90)} Minuten später zur Ruhe. ${pk(['Puls-Experten sind entsetzt.','Lichthupen-Hersteller melden Rekordumsätze.','Die rechte Spur fühlt sich zunehmend einsam.'])}`],
+  ()=>[pk(['Kaffee am Steuer','Becherhalter-Krise','Heiße Getränke']),`Neue Umfrage: ${nr(7,9)} von 10 Fahrern finden ihren Becherhalter zu ${pk(['klein','rund','wackelig','weit weg','philosophisch'])}. ${pk(['Ein Fahrer klebt seinen Kaffee inzwischen mit Kaugummi fest.','Hersteller empfehlen: einfach weniger Kaffee kaufen.','Die Lösung: Strohhalme mit 2 Metern Länge.'])}`],
+  ()=>['Blitzer-Saison eröffnet',`Behörden versprechen: „Wir sind diesmal ${pk(['besonders fotogen','in 4K','mit Beauty-Filter','auch für Selfies offen'])}.“ ${pk(['Wer lächelt, zahlt trotzdem.','Ein Fahrer bestellte Abzüge in Postergröße.','Bestes Foto des Monats: ein Mann mit Gurke im Mund.'])}`],
+  ()=>['Wetter',`${pk(['Wechselhaft','Sonnig mit Neigung zu Laune','Heiter bis wolkig, nachts dunkel','Regen von oben, Spritzwasser von unten'])}. ${pk(['Scheibenwischer-Hersteller melden Rekordumsätze.','Meteorologen raten: Fenster zu, Schiebedach auch.','Die Wolken über der A'+nr(1,99)+' sehen aus wie ein Lkw.'])}`],
+  ()=>['Pannenstreifen-Party',`Liegengebliebene Fahrer gründen ${pk(['Selbsthilfegruppe','Kegelverein','Chor','WhatsApp-Gruppe'])} mit Warndreieck-Logo. ${pk(['Treffpunkt: Kilometer '+nr(12,480)+'.','Mitgliedsbeitrag: ein Liter Kühlwasser.','Erstes Lied: „Ich steh an der Leitplanke“.'])}`],
+  ()=>[pk(['Red Horse unter Verdacht','Energy-Drink-Studie']),`Verleiht das Getränk wirklich ${pk(['Hufe','eine Mähne','Galopp-Gefühle','das Wiehern'])}? ${pk(['Tierärzte prüfen.','Ein Testfahrer verlangte danach nur noch Heu.','Pferde fühlen sich nicht ernst genommen.'])}`],
+  ()=>['Geist Energy',`Fahrer berichtet: „Seit der ${pk(['dritten','fünften','zwölften'])} Dose sehe ich ${pk(['Gespenster auf der Mittelspur','meinen Onkel im Rückspiegel','tanzende Pylonen','Zahlen, die nach mir rufen'])}.“ ${pk(['Der Hersteller nennt das „Bonus-Feature“.','Exorzisten bieten Rabatt.'])}`],
+  ()=>['Radio-Hitparade',`${pk(['Schlager Radio 104','Garagen Rock','Klassik am Steuer','Polka FM'])} überholt ${pk(['Garagen Rock','Schlager Radio 104','den Verkehrsfunk','die Nachrichten'])} – ${pk(['auf der rechten Spur','ohne zu blinken','mit Lichthupe','im Rückwärtsgang'])}.`],
+  ()=>['Kurioser Einkauf',`Ein Mann kaufte an der Raststätte ${pk([nr(12,40)+' Würstchen','einen Kühlschrank-Magneten in Form der A7','eine Kaffeemaschine für den Zigarettenanzünder','ein Lenkradkissen „für unterwegs“'])}. Begründung: „${pk(['Man weiß ja nie.','War im Angebot.','Für die Rückfahrt.','Meine Frau hat Nein gesagt.'])}“`],
+  ()=>['Navi verwirrt',`Ein Navigationsgerät schickte ${nr(3,40)} Autos ${pk(['in einen Maisfeld-Kreisverkehr','zu einem Bauernhof in '+pk(['Holland','Hessen','Tirol']),'auf eine Fähre ohne Wasser','dreimal um eine Tankstelle'])}. Das Gerät entschuldigte sich: „${pk(['Bitte wenden.','Route wird neu berechnet … für immer.','Sie haben Ihr Ziel erreicht. Vielleicht.'])}“`],
+  ()=>['Beifahrer-Report',`Studie: Beifahrer drücken pro Fahrt im Schnitt ${nr(14,90)}-mal auf eine imaginäre Bremse. ${pk(['Fußmatten-Hersteller fordern Verstärkung.','Der Rekord liegt bei 312 Mal – Strecke Köln–Bonn.','Fahrlehrer fühlen sich bestätigt.'])}`],
+  ()=>['Pylonen-Diebstahl',`Unbekannte entwenden ${nr(3,60)} Pylonen von der A${nr(1,99)}. ${pk(['Ein Zeuge: „Sie trugen Warnwesten, deshalb fiel es niemandem auf.“','Die Pylonen wurden später als Partyhüte gesichtet.','Die Polizei bittet um orange Hinweise.'])}`],
+  ()=>['Handyverbot am Steuer',`Ein Fahrer wurde erwischt, wie er ${pk(['ein Tic-Tac-Toe-Turnier','ein FlipFlop-Video über Autofahren','eine Sprachnachricht an seine Katze','den Blitzer-Warner'])} bediente. Er sagte: „${pk(['Das war wichtig.','Ich war fast am Gewinnen.','Die Katze hat zuerst geschrieben.'])}“`],
+  ()=>['Zigaretten im Auto',`Nichtraucher-Verband: Beifahrer, die rauchen, sollen künftig ${pk(['das Fenster selbst kurbeln','einen Duftbaum spenden','im Kofferraum sitzen','Lüftung auf Stufe 4 stellen'])}. ${pk(['Raucher kontern: „Wir haben doch extra Kippen gekauft.“','Die Duftbaum-Industrie jubelt.'])}`]];
+let roundNews=null;// pro Runde einmal gewürfelt, damit die Zeitung beim erneuten Aufschlagen gleich bleibt
+function makeNews(){const g=NEWS_GEN.slice().sort(()=>Math.random()-0.5).slice(0,4);return g.map(f=>f());}
 function toggleNews(){const n=$('news'),on=!n.classList.contains('open');
-  if(on){const pick=HEADLINES.slice().sort(()=>Math.random()-0.5).slice(0,4);
+  if(on){if(!roundNews)roundNews=makeNews();const pick=roundNews;
     n.innerHTML=`<div class="nh">AUTOBAHN-BLATT <small>${new Date().toLocaleDateString('de-DE')} · 1,20 €</small></div>`+pick.map(([h,t])=>`<h4>${h}</h4><p>${t}</p>`).join('')+
       `<h4>Leser-Statistik</h4><p>In deinem Fußraum liegen ${save.trash.length} leere Getränke. Reinigungsfirmen jubeln.</p><p class="nc">(Klick = Zeitung weglegen)</p>`;}
   n.classList.toggle('open',on);click();}
@@ -1939,7 +2024,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
 function rideUpdate(){const r=NET.remotes.get(NET.ride);if(!r)return;
   P.s=r.s;P.x=r.x;P.yaw=r.yaw;P.v=r.v;P.steer=r.steer;P.alive=!!r.al;P.brk=!!r.br;P.win=r.win||P.win;if(r.cs)Object.assign(CS,r.cs);
   // eigene Eingabe gerade erst gemacht: kurz nicht vom (älteren) Fahrer-Stand überschreiben
-  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;mirTw=r.mr||0;phPw=r.pp||'on';if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
+  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;mirTw=r.mr||0;phPw=r.pp||'on';phBat=r.pb??1;cab=r.cb||0;if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
   if(r.ra&&!(P.predT>0)){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
   if(lastRideS!==null){const ds=P.s-lastRideS;if(ds>0&&ds<50)addDist(ds);}lastRideS=P.s;rpm=1200+((P.v*3.6)%45)/45*3800;P.thr=false;}
 function addDist(ds){P.dist+=ds;P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
@@ -1951,7 +2036,7 @@ function update(dt){
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
     if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
-  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);
+  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);
   // Spiegel dreht sich zur Seite (Spiegelbild dreht doppelt so weit mit) und kippt leicht nach unten
   mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock||(keys.Space&&state==='play'&&NET.mode==='drive'&&!foot.on)?0.4:0)-hbG.rotation.x)*Math.min(1,dt*12);// Leertaste zieht den Hebel sichtbar hoch
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
@@ -2150,8 +2235,20 @@ requestAnimationFrame(function frame(now){requestAnimationFrame(frame);const rdt
   const others=NET.online&&NET.players.some(p=>p.id!==NET.id);
   funOverlay(rdt);
   // ein Fehler im Update darf das Bild nicht einfrieren: weiter rendern, Fehler nur einmal melden
-  if(state==='play'||(started&&others&&NET.mode!=='choose'&&state!=='connect'))try{update(dt);}catch(e){if(!window.__upErr){window.__upErr=e;console.error(e);}}
-  render(dt);});
+  if(state==='play'||(started&&others&&NET.mode!=='choose'&&state!=='connect'))try{update(dt);}catch(e){if(!window.__upErr){window.__upErr=e;console.error(e);diag('U',e);}}
+  // Selbstheilung: ungültige Position (NaN) würde nur noch Himmel zeigen („hellblauer Bildschirm“)
+  if([P.s,P.x,P.yaw,P.v].every(Number.isFinite)){goodP.s=P.s;goodP.x=P.x;goodP.yaw=P.yaw;goodP.v=P.v;}
+  else{diag('N',new Error('Position ungültig: s='+P.s+' x='+P.x+' yaw='+P.yaw+' v='+P.v+' view='+view));P.s=goodP.s;P.x=goodP.x;P.yaw=goodP.yaw;P.v=0;P.steer=0;}
+  if(![body.position.x,body.position.y,body.position.z].every(Number.isFinite)){diag('B',new Error('Körper ungültig'));rig.updateMatrixWorld(true);body.position.copy(rig.position);bodyVel.set(0,0,0);}
+  try{render(dt);if(![camera.position.x,camera.position.y,camera.position.z].every(Number.isFinite)){diag('C',new Error('Kamera ungültig, view='+view));setView(view);}}
+  catch(e){diag('R',e);try{setView(view==='eject'?'eject':'ego');}catch(_){}}});
+const goodP={s:0,x:0,yaw:0,v:0},diagSeen=new Set();
+// kleine Fehlerzeile unten links (für Screenshots an den Entwickler), jede Art nur einmal
+function diag(k,e){const key=k+String(e&&e.message);if(diagSeen.has(key))return;diagSeen.add(key);console.error(e);let d=$('diag');
+  if(!d){d=document.createElement('div');d.id='diag';d.style.cssText='position:fixed;left:6px;bottom:22px;z-index:50;max-width:60vw;font:11px monospace;color:#ff6b6b;background:#000a;padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap';document.body.appendChild(d);}
+  const st=String(e&&e.stack||'').split('\n').slice(1,3).map(s=>s.trim().replace(/https?:\/\/[^ )]*\//,'')).join(' | ');
+  d.textContent=(d.textContent?d.textContent+'\n':'')+`⚠ ${k}: ${String(e&&e.message).slice(0,140)} ${st.slice(0,140)}`;}
+addEventListener('error',e=>diag('E',e.error||new Error(e.message+' @'+e.lineno)));
 setTimeout(()=>{$('loader').classList.remove('show');toMenu();},500);
 </script>
 </body>
