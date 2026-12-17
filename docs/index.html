@@ -392,8 +392,8 @@ function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.gras
 // ---- Deutscher Streifenwagen (Kombi, silber mit blauen Flächen, „POLIZEI“, Blaulichtbalken auf dem Dach) ----
 const polTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle='#1b4fb8';x.font='bold 72px Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('POLIZEI',256,52);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
-const polTxtMat=new THREE.MeshBasicMaterial({map:polTex,transparent:true,depthWrite:false}),polBlue=lam(0x1b4fb8),polLights=[];
-function makePolice(){const g=makeVehicleMesh('car',0xdfe3e6,0x9aa0a6,'kombi'),W=1.85,L=4.6,bh=0.62,top=0.3+bh;
+const polTxtMat=new THREE.MeshBasicMaterial({map:polTex,transparent:true,depthWrite:false}),polLights=[];
+function makePolice(){const polBlue=lam(0x1b4fb8),g=makeVehicleMesh('car',0xdfe3e6,0x9aa0a6,'kombi'),W=1.85,L=4.6,bh=0.62,top=0.3+bh;
   for(const sd of[-1,1]){bx(g,0.02,0.2,L*0.9,sd*(W/2+0.006),0.62,0,polBlue);// blaue Seitenfläche
     const t=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.28),polTxtMat);t.position.set(sd*(W/2+0.02),0.63,0.1);t.rotation.y=sd*Math.PI/2;g.add(t);}
   {const t=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.2),polTxtMat);t.position.set(0,0.82,L/2+0.035);g.add(t);}// hinten
