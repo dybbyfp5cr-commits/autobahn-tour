@@ -169,14 +169,14 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <div id="spd">0<small>km/h</small></div>
   <div id="msg"></div>
   <div id="tip"></div><div id="cross"></div>
-  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Y/C Blinker · Q Hupe+Lichthupe · H Hupe · Tür anklicken: Aus-/Einsteigen · G Gurt · J Mittelfinger · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
+  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Q/E Blinker · F Hupe · R Lichthupe ·Tür anklicken: Aus-/Einsteigen · G Gurt · J Mittelfinger · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
   <div id="hotbar">📱<small>P</small></div>
   <div id="tUI">
     <div id="tSteer"><div class="tb" data-k="KeyA">◀</div><div class="tb" data-k="KeyD">▶</div></div>
     <div id="tPed"><div class="tb brk" data-k="KeyS">🛑</div><div class="tb gas" data-k="KeyW">⏫</div></div>
     <div id="tJoy"><i></i></div>
-    <div id="tTop"><div class="tb" data-k="Escape">⏸</div><div class="tb" data-k="KeyG">⛓</div><div class="tb" data-k="KeyX">🎥</div><div class="tb dr" data-k="KeyH">📯</div>
-      <div class="tb dr" data-k="KeyQ">💡</div><div class="tb dr" data-k="KeyY">⬅</div><div class="tb dr" data-k="KeyC">➡</div><div class="tb" data-k="KeyJ">🖕</div><div class="tb" data-k="Space" id="tHb">(P)</div></div>
+    <div id="tTop"><div class="tb" data-k="Escape">⏸</div><div class="tb" data-k="KeyG">⛓</div><div class="tb" data-k="KeyX">🎥</div><div class="tb dr" data-k="KeyF">📯</div>
+      <div class="tb dr" data-k="KeyR">💡</div><div class="tb dr" data-k="KeyQ">⬅</div><div class="tb dr" data-k="KeyE">➡</div><div class="tb" data-k="KeyJ">🖕</div><div class="tb" data-k="Space" id="tHb">(P)</div></div>
   </div>
   <div id="chat"></div>
 </div>
@@ -335,9 +335,10 @@ const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.05,1600);ca
 scene.add(new THREE.HemisphereLight(0xdceeff,0x55703a,1.0));const sun=new THREE.DirectionalLight(0xffffff,1.3);sun.position.set(120,250,80);scene.add(sun);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 
-const cx=s=>90*Math.sin(s/1100)+35*Math.sin(s/480+1.3);
-const dcx=s=>90/1100*Math.cos(s/1100)+35/480*Math.cos(s/480+1.3);
-const ddcx=s=>-90/1210000*Math.sin(s/1100)-35/230400*Math.sin(s/480+1.3);
+// leichte Kurven: Straßenverlauf seitlich (Kurvenradius mindestens ca. 1 km)
+const cx=s=>170*Math.sin(s/750)+55*Math.sin(s/340+1.3);
+const dcx=s=>170/750*Math.cos(s/750)+55/340*Math.cos(s/340+1.3);
+const ddcx=s=>-170/562500*Math.sin(s/750)-55/115600*Math.sin(s/340+1.3);
 const LANE_X=[-3.75,0,3.75];
 const RAIL_L=-6.3,RAIL_R=9.3;
 
@@ -713,7 +714,7 @@ function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,25
   c.font='bold 13px sans-serif';c.textAlign='left';let ix=8;for(const[on,col,t]of ic){c.fillStyle=on?col:'#1c232c';c.fillText(t,ix,18);ix+=c.measureText(t).width+9;}
   c.textAlign='right';c.fillStyle='#8ab';c.font='12px sans-serif';c.fillText((P.dist/1000).toFixed(1)+' km',248,36);cl.tex.needsUpdate=true;}
 function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256,144);c.fillStyle='#cfe3ff';c.font='bold 18px sans-serif';c.textAlign='left';
-  const d=new Date();c.fillText(d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'),10,24);c.textAlign='right';c.fillText('14 °C',246,24);c.textAlign='left';c.font='14px sans-serif';
+  const d=new Date();c.fillText(d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'),10,24);c.textAlign='right';c.fillText((WEA.rain>0.5?'🌧 11':WEA.rain>0.1?'🌦 13':(WEA.cloud||0)>0.4?'☁ 16':'☀ 22')+' °C',246,24);c.textAlign='left';c.font='14px sans-serif';
   const dots=l=>'●'.repeat(l)+'○'.repeat(3-l);c.fillText('Sitzheizung  F '+dots(P.heat[0])+'   B '+dots(P.heat[1]),10,52);
   c.fillText('Fenster: '+P.win.map(w=>w>0.05?'▼':'▲').join(' ')+(P.childLock?'   🔒 hinten':''),10,76);
   if(P.myT>41){c.fillStyle='#ff7a3a';c.font='bold 16px sans-serif';c.fillText('🥵 Sitz zu heiß – du schwitzt!',10,108);}
@@ -1036,11 +1037,12 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   const k=(e.key||'').toLowerCase();
   if(k==='x'&&!meOut&&!foot.on){camPref=camPref==='ego'?'third':'ego';setView(camPref);}
   if(e.code==='KeyV'){look.y=0;look.p=-0.08;}
-  if(drv&&(k==='y'||k==='c')){const d=k==='y'?-1:1;P.blink=P.blink===d?0:d;P.blinkOff=0;}
-  if(k==='q'&&drv&&P.alive&&!foot.on)playerFlash();
-  if((k==='h'||k==='q')&&drv&&!foot.on&&AC&&!hornHold){hornHold=hornOn(HORNS[save.horn][2]);send({t:'honk',on:1,f:HORNS[save.horn][2]});if(k==='h')nudgeAhead();}});
+  // Q/E = Blinker links/rechts, F = Hupe, R = Lichthupe
+  if(drv&&(e.code==='KeyQ'||e.code==='KeyE')){const d=e.code==='KeyQ'?-1:1;P.blink=P.blink===d?0:d;P.blinkOff=0;}
+  if(e.code==='KeyR'&&drv&&P.alive&&!foot.on)playerFlash();
+  if(e.code==='KeyF'&&drv&&!foot.on&&AC&&!hornHold){hornHold=hornOn(HORNS[save.horn][2]);send({t:'honk',on:1,f:HORNS[save.horn][2]});nudgeAhead();}});
 function hornRelease(){if(hornHold){hornOff(hornHold);hornHold=null;send({t:'honk',on:0});}}
-addEventListener('keyup',e=>{keys[e.code]=false;const k=(e.key||'').toLowerCase();if(k==='h'||k==='q')hornRelease();});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')hornRelease();});
 // Maus ist fixiert (Pointer Lock): bewegen = umsehen, Linksklick = Knopf in der Bildmitte drücken
 const ray=new THREE.Raycaster();ray.layers.enableAll();const CENTER=new THREE.Vector2(0,0);
 let pickUV=null;
@@ -1252,8 +1254,17 @@ function phoneUpdate(dt){
   PH.drawT-=dt;if(PH.drawT<=0){PH.drawT=(PH.app==='flip'||PH.ring)?0.05:0.25;if(NET.mode==='drive'||PH.open)drawPhone();updateChat();}}
 
 // ================= WETTER & SCHEIBENWISCHER =================
-// Wetter ist für alle gleich: hängt nur von der Uhrzeit ab (3-Minuten-Abschnitte, fließende Übergänge)
-function weatherAt(ms){const r=hash01(Math.floor(ms/180000)*7.3+1);return r<0.55?0:r<0.8?0.4:1;}
+// Wetter ist für alle gleich: hängt nur von der Uhrzeit ab (4-Minuten-Abschnitte, fließende Übergänge)
+// [Regen, Wolken]: meist sonnig, manchmal bewölkt, ab und zu Niesel oder starker Regen
+function weatherAt(ms){const r=hash01(Math.floor(ms/240000)*7.3+1);return r<0.5?[0,0]:r<0.7?[0,0.65]:r<0.87?[0.4,1]:[1,1];}
+const sunSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xfff2c0,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));sunSpr.scale.setScalar(160);scene.add(sunSpr);
+const cloudSky=new THREE.Color(0xaeb7c0);
+// Tropfen-Bild: dunkler Rand, helle Lichtbrechung unten, Glanzpunkt oben (wie echte Wassertropfen auf Glas)
+const dropSpr=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');
+  let g=x.createRadialGradient(16,17,4,16,16,15);g.addColorStop(0,'rgba(235,242,250,0.10)');g.addColorStop(0.7,'rgba(200,215,230,0.22)');g.addColorStop(0.9,'rgba(40,52,64,0.45)');g.addColorStop(1,'rgba(40,52,64,0)');
+  x.fillStyle=g;x.beginPath();x.arc(16,16,15,0,7);x.fill();
+  g=x.createRadialGradient(16,22,1,16,22,9);g.addColorStop(0,'rgba(255,255,255,0.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.ellipse(16,22,9,5,0,0,7);x.fill();
+  x.fillStyle='rgba(255,255,255,0.85)';x.beginPath();x.arc(11,10,2.2,0,7);x.fill();return c;})();
 const WIPN=['Aus','Automatik','Normal','Schnell'];
 const WEA={rain:0,mode:0,eff:0,ph:0,pause:0,autoT:0,prevX:0.95};
 const rainCv=$('rainCv'),rcx=rainCv.getContext('2d');let drops=[];
@@ -1270,8 +1281,9 @@ const WIP=[-0.62,0.05].map(x=>({x,cx:(x+0.84)*WS_PX,cy:(0.325+0.3)*WS_PX}));
 const wipers=WIP.map(w=>{const p=new THREE.Group();p.position.set(w.x,-0.3,-0.012);wsG.add(p);bx(p,0.58,0.012,0.012,0.29,0,0,lam(0x111111));bx(p,0.55,0.026,0.008,0.31,0.016,-0.004,lam(0x222222));return p;});
 setLayer(wsG,1);
 let rainSnd=null;const skyCol=new THREE.Color(SKY),rainSky=new THREE.Color(0x7c8590);
-function updateWeather(dt){WEA.rain+=(weatherAt(Date.now())-WEA.rain)*Math.min(1,dt/15);const R=WEA.rain;rainLvl=R;
-  scene.background.copy(skyCol).lerp(rainSky,Math.min(1,R*1.2));scene.fog.color.copy(scene.background);scene.fog.near=250-R*190;scene.fog.far=1250-R*800;sun.intensity=1.3-R*0.75;
+function updateWeather(dt){const w=weatherAt(Date.now()),kk=Math.min(1,dt/15);WEA.rain+=(w[0]-WEA.rain)*kk;WEA.cloud=(WEA.cloud??w[1])+(w[1]-(WEA.cloud??w[1]))*kk;const R=WEA.rain,C=WEA.cloud;rainLvl=R;
+  scene.background.copy(skyCol).lerp(cloudSky,C*0.75).lerp(rainSky,Math.min(1,R*1.2));scene.fog.color.copy(scene.background);scene.fog.near=250-R*190;scene.fog.far=1250-R*800;sun.intensity=1.6-C*0.45-R*0.6;
+  sunSpr.visible=C<0.95;sunSpr.material.opacity=1-C;sunSpr.position.set(rig.position.x+420,rig.position.y+260,rig.position.z-700);
   rainLines.visible=R>0.03;if(rainLines.visible){rainMat.opacity=Math.min(0.6,R*0.7);const fall=(14+R*8)*dt;
     for(let i=0;i<RAIN_N;i++){const o=rainOff[i];o[1]-=fall;if(o[1]<0){const[x,z]=rainSpot();o[0]=x;o[2]=z;o[1]=14;}
       const j=i*6,wx=rig.position.x+o[0],wz=rig.position.z+o[2],wy=rig.position.y-2+o[1];rainPos[j]=wx;rainPos[j+1]=wy;rainPos[j+2]=wz;rainPos[j+3]=wx+0.05;rainPos[j+4]=wy+0.55;rainPos[j+5]=wz-P.v*0.012;}
@@ -1284,11 +1296,26 @@ function updateWeather(dt){WEA.rain+=(weatherAt(Date.now())-WEA.rain)*Math.min(1
   if(per){if(WEA.pause>0)WEA.pause-=dt;else{WEA.ph+=dt/per;if(WEA.ph>=1){WEA.ph=0;WEA.pause=WEA.eff===2?0.9:0;}}}else if(WEA.ph>0){WEA.ph+=dt/1.2;if(WEA.ph>=1)WEA.ph=0;}
   const f=Math.sin(WEA.ph*Math.PI),a=0.05+f*2.5;for(const w of wipers)w.rotation.z=a;
   // Tropfen auf der Frontscheibe; der Wischer räumt seinen Halbkreis frei
-  if(R>0.03||drops.length){const add=R*(30+P.v*1.5)*dt;for(let i=0;i<add;i++)if(drops.length<380)drops.push({x:Math.random()*512,y:Math.random()*200,r:1.5+Math.random()*3.5});
-    if(f>0.01||WEA.prevX!==a){const lo=Math.min(a,WEA.prevX)-0.07,hi=Math.max(a,WEA.prevX)+0.07;
-      drops=drops.filter(d=>!WIP.some(w=>{const dx=d.x-w.cx,dy=w.cy-d.y,an=Math.atan2(dy,dx);return Math.hypot(dx,dy)<186&&an>=lo&&an<=hi;}));}
-    for(const d of drops)d.y-=P.v*1.1*dt;drops=drops.filter(d=>d.y>-5);
-    const c=wsTex.ctx;c.clearRect(0,0,512,200);for(const d of drops){c.fillStyle='rgba(205,225,255,0.45)';c.beginPath();c.arc(d.x,d.y,d.r,0,7);c.fill();c.fillStyle='rgba(255,255,255,0.7)';c.beginPath();c.arc(d.x-d.r*0.3,d.y-d.r*0.3,d.r*0.35,0,7);c.fill();}
+  // Tropfen: kleine bleiben kleben, große laufen bei wenig Tempo nach unten, bei viel Fahrtwind ruckelnd nach oben und außen,
+  // berühren sich zwei, fließen sie zusammen; laufende Tropfen hinterlassen feine Spuren; der Wischer hinterlässt kurz einen Wasserfilm
+  if(R>0.03||drops.length||WEA.film>0){const add=R*(22+P.v*1.3)*dt;for(let i=0;i<add;i++)if(drops.length<340){const q=Math.random();drops.push({x:Math.random()*512,y:Math.random()*200,r:0.8+q*q*4.2,j:Math.random()});}
+    if(f>0.01||WEA.prevX!==a){const lo=Math.min(a,WEA.prevX)-0.07,hi=Math.max(a,WEA.prevX)+0.07;const n0=drops.length;
+      drops=drops.filter(d=>!WIP.some(w=>{const dx=d.x-w.cx,dy=w.cy-d.y,an=Math.atan2(dy,dx);return Math.hypot(dx,dy)<186&&an>=lo&&an<=hi;}));if(drops.length<n0)WEA.film=Math.min(0.22,(WEA.film||0)+0.05);}
+    const wind=Math.pow(P.v/30,2)*26,trails=[];
+    for(const d of drops){if(d.r<2.2&&P.v<32)continue;// kleine Tropfen haften
+      const up=wind*(d.r/4),down=d.r>3.2?22*(d.r/4):0,vy=down-up;if(Math.abs(vy)<6)continue;
+      const jerk=(Math.sin(performance.now()/90+d.j*40)>0.2?1.6:0.25);d.y+=vy*jerk*dt;d.x+=((d.x-256)/256*up*0.35+(Math.random()-0.5)*14)*jerk*dt;d.mv=Math.sign(vy);
+      if(Math.random()<dt*6&&d.r>1.6){d.r*=0.985;trails.push({x:d.x+rnd(-1,1),y:d.y-d.mv*d.r*1.4,r:0.6+Math.random()*0.7,j:Math.random()});}}
+    for(const t of trails)if(drops.length<340)drops.push(t);
+    WEA.mf=(WEA.mf||0)+1;if(WEA.mf%2===0)for(let i=0;i<drops.length;i++){const A=drops[i];if(!A)continue;for(let k=i+1;k<drops.length;k++){const B=drops[k];if(!B)continue;const dx=A.x-B.x,dy=A.y-B.y,rr=(A.r+B.r)*0.8;
+      if(dx*dx+dy*dy<rr*rr){const ra=Math.cbrt(A.r**3+B.r**3);A.x=(A.x*A.r+B.x*B.r)/(A.r+B.r);A.y=(A.y*A.r+B.y*B.r)/(A.r+B.r);A.r=Math.min(7,ra);drops[k]=null;}}}
+    drops=drops.filter(d=>d&&d.y>-8&&d.y<210&&d.x>-8&&d.x<520);
+    if(R<0.03&&drops.length&&Math.random()<dt*0.8)drops.splice(Math.floor(Math.random()*drops.length),1);// trocknet langsam ab
+    WEA.film=Math.max(0,(WEA.film||0)-dt*0.35);
+    const c=wsTex.ctx;c.clearRect(0,0,512,200);
+    if(R>0.03){c.fillStyle=`rgba(185,200,215,${(0.05*R+drops.length/340*0.05).toFixed(3)})`;c.fillRect(0,0,512,200);}// leichter Wasserschleier
+    if(WEA.film>0){c.fillStyle=`rgba(200,215,230,${WEA.film.toFixed(3)})`;for(const w of WIP){c.beginPath();c.moveTo(w.cx,w.cy);c.arc(w.cx,w.cy,186,-a-0.05,-0.02,false);c.closePath();c.fill();}}
+    for(const d of drops){const s=d.r*2.2,st=d.mv?1.35:1;c.drawImage(dropSpr,d.x-s/2,d.y-s*st/2,s,s*st);}
     wsTex.tex.needsUpdate=true;}
   WEA.prevX=a;}
 
