@@ -88,6 +88,11 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
 #news.open{bottom:-4vh;transform:translateX(-50%) perspective(900px) rotateX(8deg)}
 #news .nh{column-span:all;font:900 34px Georgia,serif;border-bottom:3px double #222;margin-bottom:10px;letter-spacing:1px}#news .nh small{font:12px sans-serif;float:right;margin-top:16px}
 #news h4{margin:8px 0 3px;font-size:17px}#news p{margin:0 0 6px;font-size:13px;line-height:1.35;text-align:justify}#news .nc{color:#777;font-style:italic}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4;background:radial-gradient(ellipse at center,#ff000022 20%,#a00000ee 100%)}
+#eyes{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;background:radial-gradient(ellipse 18% 3% at 50% 46%,#0000 40%,#000e 100%);overflow:hidden}
+#eyes span{position:absolute;top:-8vh;font-size:78vh;line-height:1;filter:saturate(.8) brightness(.9)}#eyes span:first-child{left:-12vw;transform:rotate(-8deg)}#eyes span:last-child{right:-12vw;transform:rotate(8deg)}
+#funFx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4;overflow:hidden}
+#funFx i{position:absolute;top:-5vh;font-style:normal;font-size:4vh;animation:conf 2.6s linear forwards}@keyframes conf{to{transform:translateY(112vh) rotate(720deg)}}
 #sweat{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,#ff5a0055 100%)}
 #err{color:#f88;margin-top:14px;max-width:600px;text-align:center}
 </style>
@@ -153,7 +158,7 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <div id="spd">0<small>km/h</small></div>
   <div id="msg"></div>
   <div id="tip"></div><div id="cross"></div>
-  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Y/C Blinker · Q Hupe+Lichthupe · H Hupe · Tür anklicken: Aus-/Einsteigen · G Gurt · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
+  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Y/C Blinker · Q Hupe+Lichthupe · H Hupe · Tür anklicken: Aus-/Einsteigen · G Gurt · J Mittelfinger · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
   <div id="hotbar">📱<small>P</small></div>
   <div id="chat"></div>
 </div>
@@ -165,7 +170,7 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <input id="nameIn" maxlength="16" placeholder="Spielername" style="width:80%;font-size:18px;padding:8px;text-align:center"><br><br>
   <button class="btn" id="bNameOk">Los geht’s</button></div></div>
 <div id="flash"></div>
-<div id="sweat"></div><canvas id="rainCv"></canvas><div id="specs"><i></i><i></i><b></b></div><div id="frost"></div><div id="news"></div><div id="manual"></div>
+<div id="sweat"></div><canvas id="rainCv"></canvas><div id="specs"><i></i><i></i><b></b></div><div id="frost"></div><div id="news"></div><div id="manual"></div><div id="hurt"></div><div id="eyes"><span>✋</span><span>🤚</span></div><div id="funFx"></div>
 
 <script>
 window.addEventListener('error',e=>{const el=document.getElementById('err');if(el)el.textContent='Fehler: '+e.message;});
@@ -442,7 +447,7 @@ for(const sd of[-1,1]){const f=sd<0?0:1,r=sd<0?2:3;doorTrim[f].push(bx(interior,
   bx(interior,0.08,0.5,0.66,sd*0.88,0.86,-0.8,M.trim);bx(interior,0.1,0.06,0.66,sd*0.86,1.1,-0.8,M.plast);
   const qg=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.5),new THREE.MeshLambertMaterial({color:0x88aacc,transparent:true,opacity:0.18,depthWrite:false,side:THREE.DoubleSide}));qg.rotation.y=Math.PI/2;qg.position.set(sd*0.875,1.36,-0.8);interior.add(qg);
   // Türgriffe, Lautsprecher, Ablagefächer
-  bx(interior,0.03,0.04,0.12,sd*0.835,0.95,-0.25,lam(0x8a919c));bx(interior,0.02,0.16,0.16,sd*0.835,0.45,-0.2,lam(0x1a1c20));bx(interior,0.07,0.06,0.35,sd*0.82,0.38,0.05,M.plast);}
+  bx(interior,0.03,0.04,0.12,sd*0.835,0.95,-0.25,lam(0x8a919c));bx(interior,0.02,0.16,0.16,sd*0.835,0.45,-0.2,lam(0x1a1c20));bx(interior,0.07,0.06,0.35,sd*0.82,0.38,0.05,M.plast);bx(interior,0.07,0.06,0.3,sd*0.82,0.4,1.15,M.plast);}
 bx(interior,1.76,0.05,2.0,0,1.62,0.45,lam(0x9a9690));bx(interior,1.76,0.08,0.1,0,1.58,-0.56,M.plast);
 for(const sd of[-1,1]){const a=bx(interior,0.07,0.8,0.07,sd*0.8,1.3,-0.7,M.plast);a.rotation.x=-0.62;a.rotation.z=sd*0.1;bx(interior,0.07,0.7,0.12,sd*0.86,1.27,0.55,M.plast);
   // Sonnenblenden, Haltegriffe
@@ -456,12 +461,17 @@ for(const sx of[-0.38,0.38]){bx(interior,0.5,0.14,0.55,sx,0.5,0.25,M.seat);bx(in
   bx(back,0.5,0.72,0.13,0,0,0,M.seat);bx(back,0.26,0.62,0.02,0,0,-0.07,seatMid);for(const s2 of[-1,1])bx(back,0.08,0.6,0.08,s2*0.22,0,-0.08,M.seat);
   bx(back,0.27,0.008,0.02,0,0.12,-0.082,seatSeam);bx(back,0.27,0.008,0.02,0,-0.12,-0.082,seatSeam);
   for(const s2 of[-1,1])bx(interior,0.015,0.1,0.015,sx+s2*0.07,1.33,0.67,lam(0xb0b4ba));
-  bx(interior,0.27,0.19,0.1,sx,1.46,0.68,M.seat);bx(interior,0.2,0.12,0.01,sx,1.46,0.628,seatMid);
+  const hr=bx(interior,0.27,0.19,0.1,sx,1.46,0.68,M.seat);bx(interior,0.2,0.12,0.01,sx,1.46,0.628,seatMid);
+  // von der Rückbank aus: Lehne = rütteln, Kopfstütze = Augen zuhalten
+  const fi=sx<0?0:1,behind=()=>mySeat()===fi+2;
+  back.children.forEach(c=>{c.userData={label:()=>'🫨 Am Sitz rütteln',fn:()=>prank('shake',fi),on:behind};clickables.push(c);});
+  hr.userData={label:()=>'🙈 Von hinten die Augen zuhalten',fn:()=>prank('eyes',fi),on:behind};clickables.push(hr);
 }
 bx(interior,1.5,0.14,0.55,0,0.5,1.35,M.seat);bx(interior,1.5,0.7,0.13,0,0.9,1.7,M.seat);
 for(const x of[-0.42,0,0.42]){bx(interior,0.36,0.02,0.48,x,0.575,1.35,seatMid);bx(interior,0.34,0.6,0.02,x,0.92,1.63,seatMid);bx(interior,0.24,0.16,0.09,x,1.33,1.72,M.seat);}
 // Pedale
-for(const[x,w]of[[-0.5,0.06],[-0.38,0.09],[-0.26,0.1]]){const p=bx(interior,w,0.1,0.02,x,0.42,-0.75,lam(0x222428));p.rotation.x=-0.5;}
+for(const[x,w,k]of[[-0.5,0.06,''],[-0.38,0.09,'brk'],[-0.26,0.1,'gas']]){const p=bx(interior,w,0.1,0.02,x,0.42,-0.75,lam(0x222428));p.rotation.x=-0.5;
+  if(k){p.userData={label:k==='gas'?'Gaspedal: Vollgas geben 😈':'Bremspedal: voll bremsen 😈',fn:()=>act('pedal',k)};clickables.push(p);}}
 // Handschuhfach-Fuge, Schalthebel-Knauf
 // Handschuhfach: Klappe öffnet nach unten, darin das Handbuch
 bx(interior,0.48,0.11,0.012,0.48,0.765,-0.664,lam(0x0b0c0e));
@@ -503,18 +513,19 @@ glassesM.children.forEach(c=>{c.userData={label:'Lesebrille aufsetzen 🤓',fn:(
 // Handbremse (klickbar)
 const hbG=new THREE.Group();hbG.position.set(0.02,0.57,0.24);interior.add(hbG);
 const hbLever=bx(hbG,0.045,0.04,0.3,0,0.02,-0.13,lam(0x24262b));bx(hbG,0.055,0.05,0.08,0,0.02,-0.27,lam(0x8a919c));
-hbG.children.forEach(c=>{c.userData={label:()=>P.hbLock?'Handbremse lösen':'Handbremse ziehen',fn:()=>{if(NET.mode!=='drive'){msg('Die Handbremse bedient nur der Fahrer.');return;}P.hbLock=!P.hbLock;click();msg(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst');}};clickables.push(c);});
+hbG.children.forEach(c=>{c.userData={label:()=>P.hbLock?'Handbremse lösen':'Handbremse ziehen',fn:()=>act('hb',0)};clickables.push(c);});
 const hood=bx(interior,1.75,0.1,1.45,0,0.94,-1.65,lam(0xb8bcc2));
 bx(interior,0.04,0.2,0.04,0.05,0.66,-0.37,M.plast);
 // Mitfahrer-Figuren (zeigen, wer sonst noch im Auto sitzt)
-const dummies=SEATS.map((e,i)=>{const g=new THREE.Group();bx(g,0.42,0.55,0.25,0,-0.32,0.08,lam([0x2e6bd1,0xc0392b,0x27ae60,0x8e44ad][i]));const h=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),lam(0xe0b090));g.add(h);g.position.copy(e);g.position.y-=0.03;g.visible=false;interior.add(g);return g;});
+const dummies=SEATS.map((e,i)=>{const g=new THREE.Group();bx(g,0.42,0.55,0.25,0,-0.32,0.08,lam([0x2e6bd1,0xc0392b,0x27ae60,0x8e44ad][i]));const h=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),lam(0xe0b090));g.add(h);g.position.copy(e);g.position.y-=0.03;g.visible=false;interior.add(g);
+  if(i===0){h.userData={label:'👋 Dem Fahrer eine klatschen',fn:()=>prank('slap',0),on:()=>mySeat()===1&&g.visible};clickables.push(h);}return g;});
 // Lenkrad
 const wheelG=new THREE.Group();wheelG.position.set(-0.38,0.98,-0.42);wheelG.rotation.x=-0.35;interior.add(wheelG);
 const steerW=new THREE.Group();wheelG.add(steerW);
 steerW.add(new THREE.Mesh(new THREE.TorusGeometry(0.18,0.022,8,28),M.seat));
 bx(steerW,0.33,0.035,0.03,0,0,0,M.plast);bx(steerW,0.035,0.15,0.03,0,-0.08,0,M.plast);
 const hornPad=new THREE.Mesh(BOX,M.trim);hornPad.scale.set(0.11,0.08,0.05);steerW.add(hornPad);
-hornPad.userData={label:'Hupe',fn:()=>{if(NET.mode==='ride'){msg('Hupen darf nur der Fahrer.');return;}if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}};clickables.push(hornPad);
+hornPad.userData={label:'Hupe',fn:()=>act('horn',0)};clickables.push(hornPad);
 // Anzeigen
 const cl=canvasTex(256,96),disp=canvasTex(256,144),rad=canvasTex(256,64);
 screenPlane(cl,0.46,0.17,-0.38,1.04,-0.6,-0.15);
@@ -614,14 +625,14 @@ function trashPos(i,z){const r=mulberry(i*31+5),zn=trashZone(z);return{r,p:new V
 function addTrash(e){const[id,z]=e,{r,p}=trashPos(trash.length,z),m=drinkMesh(id),outer=new THREE.Group(),inner=new THREE.Group();if(m.userData.lvl)m.userData.lvl.visible=false;
   m.position.y=-0.06;inner.add(m);outer.add(inner);outer.rotation.order='YXZ';outer.rotation.set(0,r()*6.28,Math.PI/2);p.y=0.36;outer.position.copy(p);
   const t={outer,inner,zn:trashZone(z),z,vx:0,vy:0,vz:0,e,fly:false};
-  const ud={label:()=>P.v<0.8?'🗑 Rauswerfen (an den Straßenrand)':'Müll – zum Rauswerfen erst anhalten',fn:()=>throwOut(t)};m.traverse(o=>{if(o.isMesh){o.userData=ud;clickables.push(o);}});
+  const ud={label:'🗑 Rauswerfen (aus dem Fenster)',fn:()=>throwOut(t)};m.traverse(o=>{if(o.isMesh){o.userData=ud;clickables.push(o);}});
   setLayer(outer,1);interior.add(outer);trash.push(t);}
 if(!save.trash){save.trash=[];for(let i=0;i<(save.cups||0);i++)save.trash.push(['kaffee',0]);}
 save.trash.slice(0,60).forEach(e=>addTrash(e));
 const TRASH_CAP=18,thrown=[];let lastYaw=0;
-function throwOut(t){if(P.v>=0.8){msg('Erst anhalten, dann kannst du Müll rauswerfen.');return;}const i=trash.indexOf(t);if(i<0)return;trash.splice(i,1);
+function throwOut(t){const i=trash.indexOf(t);if(i<0)return;trash.splice(i,1);
   const k=save.trash.indexOf(t.e);if(k>=0)save.trash.splice(k,1);persist();t.outer.traverse(o=>{const j=clickables.indexOf(o);if(j>=0)clickables.splice(j,1);});
-  rig.updateMatrixWorld(true);const from=t.outer.getWorldPosition(new V3()),tg=new THREE.Object3D(),s=P.s+rnd(-2,2),tx=P.x<1.5?RAIL_L+0.4:RAIL_R-0.4;placeOnRoad(tg,s,tx);
+  rig.updateMatrixWorld(true);const from=t.outer.getWorldPosition(new V3()),tg=new THREE.Object3D(),s=P.s+P.v*0.5+rnd(-2,2),tx=P.x<1.5?RAIL_L+0.4:RAIL_R-0.4;placeOnRoad(tg,s,tx);
   interior.remove(t.outer);scene.add(t.outer);setLayer(t.outer,0);t.outer.position.copy(from);thrown.push({o:t.outer,from,to:tg.position.clone(),k:0,s});
   AC&&tone(300,AC.currentTime,0.12,'triangle',0.08,sfx);msg('🗑 Rausgeworfen – ab an den Straßenrand. (Umweltsünder!)',2);}
 function updateTrash(dt){const lat=(P.yaw-lastYaw)/Math.max(dt,0.001)*P.v;lastYaw=P.yaw;const mv=P.v>1?1:0;
@@ -701,18 +712,23 @@ function syncLeds(){heatBtn.forEach((b,i)=>{b.material.emissive.setHex(HEATCOL[P
 // ---- Bedienung im Auto (Fahrer direkt, Mitfahrer über den Fahrer) ----
 function act(a,arg){click();
   if(NET.mode!=='ride'){applyCarAct(a,arg,0);return;}
+  if(NET.seat!==1&&(a==='hb'||a==='pedal'||a==='horn')){msg('Da kommst du von hinten nicht ran.');return;}
+  if(NET.seat===1){send({t:'carAct',to:NET.ride,act:a,arg});return;}// Beifahrer kommt an alles ran wie der Fahrer
   if(a==='win'){if(arg!==NET.seat){msg('Das ist nicht dein Fenster.');return;}if(P.childLock&&arg>=2){msg('🔒 Kindersicherung ist aktiv.');return;}}
   if(a==='lock'){msg('Die Kindersicherung bedient nur der Fahrer.');return;}
   if(a==='heat'&&arg!==NET.seat){msg('Das ist nicht dein Sitz.');return;}
   send({t:'carAct',to:NET.ride,act:a,arg});}
-function applyCarAct(a,arg,seat){
-  if(a==='win'){if(seat!==0&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
-  else if(a==='heat'){if(seat!==0&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
+function applyCarAct(a,arg,seat){const fr=seat<2;
+  if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
+  else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
+  else if(a==='hb'){if(!fr)return;P.hbLock=!P.hbLock;msg((seat?'Beifahrer: ':'')+(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst'));}
+  else if(a==='pedal'){if(!fr)return;P.force=arg;P.forceT=1.4;if(seat)msg(arg==='gas'?'😱 Der Beifahrer tritt aufs Gas!':'😱 Der Beifahrer tritt auf die Bremse!',1.5);}
+  else if(a==='horn'){if(!fr)return;if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}
   else if(a==='cs')applyCS(arg[0],arg[1],arg[2]);
   else if(a==='haz'){P.blink=P.blink===2?0:2;P.blinkOff=0;}
   else if(a==='ac'){P.acT=clamp((P.acT||0)+arg,-3,3);msg(`❄🔥 Klimaanlage: ${acTemp()} °C`,1.5);}
   else if(a==='wiper'){WEA.mode=(WEA.mode+1)%4;msg('Scheibenwischer: '+WIPN[WEA.mode],1.5);}
-  else if(a==='lock'){if(seat!==0)return;P.childLock=!P.childLock;msg(P.childLock?'Kindersicherung hinten AN 🔒':'Kindersicherung hinten AUS');}
+  else if(a==='lock'){if(!fr)return;P.childLock=!P.childLock;msg(P.childLock?'Kindersicherung hinten AN 🔒':'Kindersicherung hinten AUS');}
   else if(a==='radio'){if(arg==='pow')radio.on=!radio.on;else if(arg==='prev'){radio.st=(radio.st+STATIONS.length-1)%STATIONS.length;radio.on=true;}
     else if(arg==='next'){radio.st=(radio.st+1)%STATIONS.length;radio.on=true;}else if(arg==='down')radio.vol=clamp(radio.vol-0.08,0,1);else if(arg==='up')radio.vol=clamp(radio.vol+0.08,0,1);}
   syncLeds();drawRadio();drawDisplay();}
@@ -753,8 +769,11 @@ function onNet(m){
       if(m.nudge!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.nudge);if(o)nudge(o,false);}break;}
       if(m.wreck!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.wreck);if(o)wreckVeh(o);}break;}
       if(m.fate){if(m.car===carId()&&NET.mode!=='choose'){P.fates.add(m.from);const p=NET.players.find(q=>q.id===m.from);
-        if(!P.over)msg(`🚑 ${p?p.name:'Jemand'} ist durch die Scheibe geflogen!`,3);endCar(3.5);}break;}
-      if(NET.mode==='ride'&&m.from===NET.ride)passengerCrash(m.kmh,m.rear);break;
+        if(!P.over)msg(`🚑 ${p?p.name:'Jemand'} ist durch die Scheibe geflogen!`,3);if(wsG.visible)shatter();endCar(3.5);}
+        else addNews(`${pname(m.from)} ist bei einem Unfall durch die Frontscheibe geflogen – nicht überlebt.`,true);break;}
+      if(m.prank){onPrank(m);break;}if(m.fun){if(m.car===carId()&&NET.mode!=='choose')funFx(m.fun,m.from);break;}if(m.fing){showFinger(m);break;}
+      if(NET.mode==='ride'&&m.from===NET.ride)passengerCrash(m.kmh,m.rear,m.rail);
+      else if(m.kmh>=25)addNews(`Unfall bei ${Math.round(m.kmh)} km/h: Das Auto von ${pname(m.from)} hat ${m.rail?'die Leitplanke geküsst':'ein anderes Fahrzeug erwischt'}.`,true);break;
     case 'honk':remoteHorn(m);break;
     case 'ph':onPhone(m);break;
     case 'carAct':if(NET.mode==='drive'){const p=NET.players.find(q=>q.id===m.from);if(p&&p.ride===NET.id)applyCarAct(m.act,m.arg,p.seat);}break;
@@ -899,18 +918,40 @@ function nudge(v,mine){const now=performance.now();if(now-(v.lastNudge||0)<350)r
 // ================= KOLLISION & AUSWURF =================
 let shake=0;
 const limit=()=>P.belt?110:35;
-function crash(kmh,rear){if(P.crashCd>0)return;P.crashCd=0.6;
+function crash(kmh,rear,rail){if(P.crashCd>0)return;P.crashCd=0.6;
   if(kmh<12){shake=Math.max(shake,0.2);AC&&noise(AC.currentTime,0.25,0.15,1500,sfx);return;}
-  send({t:'crash',kmh:Math.round(kmh),rear:rear?1:0});
+  send({t:'crash',kmh:Math.round(kmh),rear:rear?1:0,rail:rail?1:0,car:carId()});
   P.clean=0;crashSnd(Math.min(1,kmh/120));shake=Math.min(1.2,kmh/70);
+  if(rail){railHit(kmh);return;}
   if(!rear&&kmh>limit())eject(kmh);else crashMsg(kmh,rear);}
-function passengerCrash(kmh,rear){if(meOut)return;P.clean=0;crashSnd(Math.min(1,kmh/120));shake=Math.min(1.2,kmh/70);
+function passengerCrash(kmh,rear,rail){if(meOut)return;P.clean=0;crashSnd(Math.min(1,kmh/120));shake=Math.min(1.2,kmh/70);
+  if(rail){railHit(kmh);return;}
   if(!rear&&kmh>limit())eject(kmh);else crashMsg(kmh,rear);}
-// Schwerer Unfall ohne Rauswurf = Totalschaden, Runde endet trotzdem
-function crashMsg(kmh,rear){const tot=!rear&&kmh>=70;msg((tot?'💥 Totalschaden! ':'💥 Unfall! ')+`Aufprall mit ${Math.round(kmh)} km/h`+(P.belt&&kmh>35?'\nDer Gurt hat dich gehalten.':''),3);if(tot)endCar(3);}
+// Schwerer Unfall ohne Rauswurf = Totalschaden, Runde endet trotzdem. Airbags gehen auf.
+function crashMsg(kmh,rear){const tot=!rear&&kmh>=70;msg((tot?'💥 Totalschaden! ':'💥 Unfall! ')+`Aufprall mit ${Math.round(kmh)} km/h`+(P.belt&&kmh>35?'\nDer Gurt hat dich gehalten.':''),3);
+  if(kmh>=25&&!rear)fireAirbags();if(NET.mode==='drive')addNews(`${tot?'Totalschaden':'Auffahrunfall'} auf der A${7+Math.floor(P.dist/9000)%90}: ${save.name||'Ein Fahrer'} kracht mit ${Math.round(kmh)} km/h in ein anderes Fahrzeug`+occText(),true);if(tot)endCar(3);}
+// Leitplanke zu schnell touchiert: kein Rauswurf, kein Airbag – Kopf knallt aufs Lenkrad / Armaturenbrett / Vordersitz
+function railHit(kmh){if(kmh<25){msg('💥 Leitplanke gestreift!',1.6);return;}const s=mySeat(),where=s===0?'aufs Lenkrad':s===1?'aufs Armaturenbrett':'auf den Vordersitz';
+  P.hurtT=10;P.headT=0;AC&&noise(AC.currentTime,0.18,0.5,300,sfx);msg(`🤕 Leitplanke mit ${Math.round(kmh)} km/h! Dein Kopf knallt ${where}.`,3.5);
+  if(NET.mode==='drive')addNews(`Leitplanken-Kuss bei ${Math.round(kmh)} km/h: ${save.name||'Fahrer'} und Mitfahrer mit Beulen am Kopf`+occText(),true);}
+// Airbags (Lenkrad + Beifahrer), nach 5 Sekunden wieder weg
+const bagMat=new THREE.MeshLambertMaterial({color:0xf4f4f0});
+const bags=[[-0.38,1.06,-0.27,0.3,0.27,0.2],[0.38,1.12,-0.42,0.42,0.32,0.28]].map(([x,y,z,a,b,c])=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),bagMat);m.position.set(x,y,z);m.userData.s=[a,b,c];m.visible=false;interior.add(m);setLayer(m,1);return m;});
+function fireAirbags(){P.bagT=5;AC&&noise(AC.currentTime,0.3,0.6,800,sfx);}
+function updateBags(dt){if(!(P.bagT>0)){bags.forEach(b=>b.visible=false);return;}P.bagT-=dt;const e=5-P.bagT,k=Math.min(1,e/0.08)*Math.min(1,P.bagT/0.6);
+  bags.forEach(b=>{b.visible=k>0.02;const[a,c,d]=b.userData.s;b.scale.set(a*k,c*k,d*k*(1+0.03*Math.sin(e*30)*(e<0.4?1:0)));});}
+// Glassplitter der Frontscheibe beim Rauswurf
+const shards=[];const shardMat=new THREE.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:0.7,side:THREE.DoubleSide});const shardGeo=new THREE.PlaneGeometry(0.06,0.05);
+function shatter(){rig.updateMatrixWorld(true);const c=rig.localToWorld(new V3(0,1.3,-0.85)),ry=rig.rotation.y,fx=-Math.sin(ry),fz=-Math.cos(ry);wsG.visible=false;
+  for(let i=0;i<70;i++){const m=new THREE.Mesh(shardGeo,shardMat);m.position.copy(c).add(new V3(rnd(-0.8,0.8),rnd(-0.3,0.3),rnd(-0.8,0.8)));m.scale.setScalar(rnd(0.4,1.6));scene.add(m);
+    shards.push({m,v:new V3(fx*P.v*rnd(0.5,0.9)+rnd(-3,3),rnd(1,5),fz*P.v*rnd(0.5,0.9)+rnd(-3,3)),r:new V3(rnd(-12,12),rnd(-12,12),rnd(-12,12)),t:0});}
+  AC&&noise(AC.currentTime,0.6,0.5,5000,sfx);}
+function updateShards(dt){for(let i=shards.length-1;i>=0;i--){const s=shards[i];s.t+=dt;s.v.y-=9.81*dt;s.m.position.addScaledVector(s.v,dt);if(s.m.position.y<0.05){s.m.position.y=0.05;s.v.multiplyScalar(0.3);s.v.y=0;s.r.multiplyScalar(0);}
+  s.m.rotation.x+=s.r.x*dt;s.m.rotation.y+=s.r.y*dt;if(s.t>12){scene.remove(s.m);shards.splice(i,1);}}}
+function occText(){const cid=carId(),n=NET.online?NET.players.filter(p=>p.id===cid||(p.mode==='ride'&&p.ride===cid)).length:1;return n>1?` – ${n} Personen im Auto`:' – allein im Auto';}
 function collide(){
   const XL=RAIL_L+P.w/2,XR=RAIL_R-P.w/2;
-  if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false);}
+  if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns];
   for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;P.lastHit=o;
     const m=VT[o.type].mass;
@@ -919,13 +960,17 @@ function collide(){
       else{const rel=o.v-P.v;P.s=o.s+(o.len+P.len)/2+0.05;P.v+=Math.abs(rel)*0.6;o.v=P.v-1.5;crash(Math.abs(rel)*3.6,true);}
     }else{const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*1.5+5;P.x=o.x-Math.sign(dx)*((o.w+P.w)/2+0.05);P.yaw=-P.yaw*0.4;if(!breakdowns.includes(o))o.x+=Math.sign(dx)*0.25;crash(imp,false);}}
   for(const b of breakdowns)if(!b.fixed)b.v=0;}
-function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(EYE.x,1.25,EYE.z-1.25)));
+function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if(wsG.visible)shatter();
+  addNews(`Schwerer Unfall: ${mySeat()?'Mitfahrer':'Fahrer'} ${save.name||''} fliegt bei ${Math.round(kmh)} km/h durch die Frontscheibe${P.belt?' – trotz Gurt':' – nicht angeschnallt'}. Nicht überlebt.`,true);rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(EYE.x,1.25,EYE.z-1.25)));
   const ry=rig.rotation.y;bodyVel.set(-Math.sin(ry),0,-Math.cos(ry)).multiplyScalar(P.v*0.85).add(new V3(rnd(-1,1),3+kmh/25,0));bodySpin.set(rnd(-8,8),rnd(-4,4),rnd(-8,8));
   body.visible=true;setView('eject');msg('🚑 Durch die Frontscheibe geflogen!\n'+(P.belt?'Selbst der Gurt hat bei dem Tempo nicht gereicht.':'Du warst nicht angeschnallt (G).'),4.5);
   P.fates.add(myId());send({t:'crash',fate:1,car:carId()});endCar(4);}
 // ---- Rundenende: eigenes Auto und Unfallgegner bleiben stehen, danach Auswertung ----
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
-function newRound(){resetCar();P.hbLock=false;P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
+function newRound(){resetCar();P.hbLock=false;
+  // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
+  P.drunk=0;P.drunkV=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;P.forceT=0;shake=0;if(glassesOn)wearGlasses(false);wsG.visible=true;
+  for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
   if(!P.over){P.over=true;P.overT=t;}}
@@ -933,6 +978,7 @@ function showOver(){state='over';show('over');closePhone(true);persist();AC&&AC.
   const m=Math.floor(P.runT/60),s=Math.floor(P.runT%60),cid=carId();
   const occ=NET.online?NET.players.filter(p=>p.id===cid||(p.mode==='ride'&&p.ride===cid)):[{id:myId(),name:save.name||'Du'}];
   $('overStats').innerHTML=`⏱ Durchgehalten: <b>${m}:${String(s).padStart(2,'0')} min</b> · ${(P.dist/1000).toFixed(1)} km<br>💰 Verdient: <b>${fmt(Math.max(0,Math.round(save.points-P.startPts)))} Punkte</b>`;
+  if(P.fates.size)addNews('Unfall-Bilanz: '+occ.map(p=>`${p.name||'Fahrer'} ${P.fates.has(p.id)?'† tot':'überlebt'}`).join(', '),true);
   $('overPeople').innerHTML=occ.map(p=>`${P.fates.has(p.id)?'💀':'🩹'} ${esc(p.name||'Fahrer')}${p.id===myId()?' (du)':''} – ${P.fates.has(p.id)?'tot':'überlebt'}`).join('<br>');}
 $('bAgain').onclick=()=>{respawn();newRound();P.dist=0;startPlay();};
 $('bOverMenu').onclick=()=>{respawn();newRound();toMenu();};
@@ -966,6 +1012,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   if(e.code==='KeyP'&&NET.mode!=='drive'){if(PH.open)closePhone();else openPhone();}
   if(e.code==='Enter'||e.code==='NumpadEnter')openChat();
   if(e.code==='KeyG')toggleBelt();
+  if(e.code==='KeyJ'&&!meOut&&!foot.on)flipOff();
   const k=(e.key||'').toLowerCase();
   if(k==='x'&&!meOut&&!foot.on){camPref=camPref==='ego'?'third':'ego';setView(camPref);}
   if(e.code==='KeyV'){look.y=0;look.p=-0.08;}
@@ -977,7 +1024,7 @@ addEventListener('keyup',e=>{keys[e.code]=false;const k=(e.key||'').toLowerCase(
 // Maus ist fixiert (Pointer Lock): bewegen = umsehen, Linksklick = Knopf in der Bildmitte drücken
 const ray=new THREE.Raycaster();ray.layers.enableAll();const CENTER=new THREE.Vector2(0,0);
 let pickUV=null;
-function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false),ok=h.length&&h[0].distance<(ft?2.8:2);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
+function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:2);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
 const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDefault());
 const locked=()=>document.pointerLockElement===cvs;
 function lockMouse(){try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
@@ -1023,7 +1070,8 @@ function camMeshes(grp,k){const cs=camS(k),cam=new THREE.Group();
 
 // ================= HANDY =================
 const PH={app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
-const APPS=[['flip','FlipFlop','#111','🎵'],['blitz','Blitzer.ai','#f5c400','📸'],['ttt','Tic-Tac-Toe','#2d6cdf','⭕'],['tel','Telefon','#27ae60','📞']];
+const APPS=[['flip','FlipFlop','#111','🎵'],['blitz','Blitzer.ai','#f5c400','📸'],['ttt','Tic-Tac-Toe','#2d6cdf','⭕'],['tel','Telefon','#27ae60','📞'],['news','Kurios24','#d6001c','📰']];
+const appXY=i=>[14+(i%3)*54,135+Math.floor(i/3)*82];
 const VIDS=[['#ff3d7f','#7a2cff','🐱','Katze vs. Gurke 😂','@miau.tv','128K'],['#00c6ff','#0072ff','🚗','POV: Linke Spur blockiert 😤','@autobahn_alex','54K'],
   ['#f7971e','#ffd200','🍕','Pizza in 30 Sekunden 🔥','@chefkoch99','302K'],['#11998e','#38ef7d','🐶','Hund lernt Skateboard fahren','@dogpark','88K'],
   ['#fc466b','#3f5efb','💃','Neuer Dance-Trend #flipflop','@lena.moves','1,2M'],['#232526','#5a5d63','🎮','Speedrun-Weltrekord?!','@pxlgamer','41K'],
@@ -1050,7 +1098,7 @@ function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.text
     c.font='10px sans-serif';c.fillText('Annehmen',45,H-38);c.fillText('Ablehnen',W-45,H-38);}
   else if(PH.app==='home'){const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#1e3c72');g.addColorStop(1,'#6a3093');c.fillStyle=g;c.fillRect(0,0,W,H);
     c.fillStyle='#fff';c.textAlign='center';c.font='bold 40px sans-serif';c.fillText(hhmm(),W/2,85);c.font='11px sans-serif';c.fillText(new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),W/2,104);
-    APPS.forEach(([id,n,col,ic],i)=>{const x=22+(i%2)*80,y=140+Math.floor(i/2)*100;rrect(c,x,y,56,56,14,col);c.font='30px sans-serif';c.fillText(ic,x+28,y+39);c.fillStyle='#fff';c.font='10px sans-serif';c.fillText(n,x+28,y+72);});
+    APPS.forEach(([id,n,col,ic],i)=>{const[x,y]=appXY(i);rrect(c,x,y,44,44,12,col);c.font='24px sans-serif';c.fillText(ic,x+22,y+31);c.fillStyle='#fff';c.font='9px sans-serif';c.fillText(n,x+22,y+58);});
     if(PH.call){rrect(c,30,H-52,W-60,22,11,'#27ae60');c.fillStyle='#fff';c.font='bold 10px sans-serif';c.fillText('📞 Anruf läuft – tippen',W/2,H-37);}}
   else if(PH.app==='flip'){const s=PH.slide;drawVid(c,PH.feed,s*H,t);if(s>0)drawVid(c,PH.feed-1,(s-1)*H,t);
     c.fillStyle='#fff';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('Für dich',W/2,36);c.fillStyle='#ffffffaa';c.fillRect(0,H-15,W*(PH.feedT/5),2);}
@@ -1076,6 +1124,14 @@ function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.text
       cs.slice(0,7).forEach((p,i)=>{const y=60+i*36;rrect(c,6,y,W-12,32,8,'#fff');c.fillStyle='#111';c.font='bold 12px sans-serif';c.textAlign='left';c.fillText(p.name||'?',14,y+15);
         c.font='9px sans-serif';c.fillStyle='#777';c.fillText(PH.call&&PH.call.mem.has(p.id)?'im Anruf':p.mode==='drive'?'fährt gerade':p.mode==='ride'?'fährt mit':'im Menü',14,y+27);
         circle(c,W-26,y+16,11,'#27ae60');c.fillStyle='#fff';c.textAlign='center';c.font='11px sans-serif';c.fillText('📞',W-26,y+20);});}}
+  else if(PH.app==='news'){c.fillStyle='#f3f3f3';c.fillRect(0,0,W,H);c.save();c.beginPath();c.rect(0,54,W,H-54);c.clip();let y=62-(PH.nsc||0);
+    for(const it of newsFeed()){c.textAlign='left';
+      if(it.hl!==undefined){c.font='bold 11px sans-serif';const h0=y;const yy=wrapText({measureText:s=>c.measureText(s),fillText:()=>{}},it.t,0,0,W-30,13);rrect(c,6,y,W-12,yy+26,6,'#fff0f0');c.fillStyle='#d6001c';c.fillRect(6,y,4,yy+26);
+        c.font='bold 8px sans-serif';c.fillText('⚠ EILMELDUNG · '+it.at,16,y+12);c.fillStyle='#111';c.font='bold 11px sans-serif';y=wrapText(c,it.t,16,y+26,W-30,13)+8;}
+      else{c.font='11px sans-serif';rrect(c,6,y,W-12,4,0,'#f3f3f3');c.font='22px sans-serif';c.fillStyle='#000';c.fillText(it.ic,10,y+22);c.fillStyle='#222';c.font='11px sans-serif';
+        const y2=wrapText(c,it.t,40,y+12,W-50,13);c.fillStyle='#999';c.font='8px sans-serif';c.fillText('vor '+it.ago+' Min',40,y2);y=y2+12;c.fillStyle='#ddd';c.fillRect(10,y-6,W-20,1);}}
+    PH.nmax=y+(PH.nsc||0);c.restore();c.fillStyle='#d6001c';c.fillRect(0,0,W,54);c.fillStyle='#fff';c.font='bold 17px sans-serif';c.textAlign='left';c.fillText('Kurios24',10,44);
+    c.font='8px sans-serif';c.textAlign='right';c.fillText('oben/unten tippen = scrollen',W-8,44);}
   // Statusleiste, Benachrichtigung, Home-Balken
   const dark=PH.app==='tel'&&!(PH.call&&!PH.list)&&!PH.ring;c.fillStyle=dark?'#111':'#fff';c.font='bold 10px sans-serif';c.textAlign='left';c.fillText(hhmm(),12,14);c.textAlign='right';c.fillText('5G ▮▮▮',W-10,14);
   if(PH.notT>0&&PH.note){rrect(c,6,20,W-12,36,10,'#f2f2f2f0');c.fillStyle='#111';c.font='bold 10px sans-serif';c.textAlign='left';wrapText(c,PH.note,14,34,W-28,11);}
@@ -1092,8 +1148,9 @@ function telTap(x,y){if(PH.call&&!PH.list){if(y>PHH-76&&y<PHH-36){const j=Math.f
 function phoneTap(x,y){click();
   if(PH.ring){if(y>PHH-110){if(x<PHW/2)acceptCall();else declineCall();}drawPhone();return;}
   if(y>PHH-24&&PH.app!=='home'){PH.app='home';PH.list=false;drawPhone();return;}
-  if(PH.app==='home'){APPS.forEach(([id],i)=>{const ax=22+(i%2)*80,ay=140+Math.floor(i/2)*100;if(x>ax&&x<ax+56&&y>ay&&y<ay+56)PH.app=id;});if(PH.call&&y>PHH-52&&y<PHH-30)PH.app='tel';}
+  if(PH.app==='home'){APPS.forEach(([id],i)=>{const[ax,ay]=appXY(i);if(x>ax&&x<ax+44&&y>ay&&y<ay+44){PH.app=id;if(id==='news'){PH.nf=null;PH.nsc=0;}}});if(PH.call&&y>PHH-52&&y<PHH-30)PH.app='tel';}
   else if(PH.app==='flip'){PH.feed++;PH.feedT=0;PH.slide=1;}else if(PH.app==='ttt')tttTap(x,y);else if(PH.app==='tel')telTap(x,y);
+  else if(PH.app==='news')PH.nsc=clamp((PH.nsc||0)+(y<PHH/2?-110:110),0,Math.max(0,(PH.nmax||0)-PHH+80));
   drawPhone();}
 function phNote(t){PH.note=t;PH.notT=4;}
 // ---- Anrufe (über den Server weitergeleitet) ----
@@ -1250,23 +1307,25 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   const liq=new THREE.Mesh(new THREE.CylinderGeometry(0.058,0.058,1,14),lam(0xff4fa0));const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.03,12),lam(0x1d4fa8));cap.position.y=0.175;res.add(liq,sh,cap);
   ck(res,()=>CS.cool?'Kühlwasserbehälter (voll ✔)':hold==='bottle'?'Wasser in den Kühlwasserbehälter schütten':'Kühlwasser fehlt! Hol eine Wasserflasche aus dem Kofferraum',()=>pourWater());
   // Kofferraum: Warndreieck (in Verpackung), Wasserkasten, Taschenlampe
-  const pkg=bx(G,0.5,0.07,0.14,-0.45,0.535,1.65,lam(0xc81e1e));
-  const triIn=new THREE.Group();triIn.position.set(-0.45,0.575,1.65);triIn.rotation.x=-Math.PI/2;triIn.scale.setScalar(0.5);G.add(triIn);
+  // erhöhter Ladeboden, damit alles über der Ladekante liegt und von hinten erreichbar ist
+  const FL=Math.max(0.5,top-0.34);bx(G,W-0.16,0.03,0.74,0,FL-0.015,1.9,lam(0x26292e));
+  const pkg=bx(G,0.46,0.4,0.05,-0.52,FL+0.2,1.62,lam(0xc81e1e));// Hülle des Warndreiecks (steht an der Rückbank-Lehne)
+  const triIn=new THREE.Group();triIn.position.set(-0.52,FL+0.21,1.66);triIn.scale.setScalar(0.48);G.add(triIn);
   triIn.add(new THREE.Mesh(triGeo,triRed));{const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;triIn.add(w);}
   const triLbl=()=>hold==='tri'?'Warndreieck zurücklegen':CS.tri===0?'Warndreieck herausnehmen':'Leere Verpackung – das Warndreieck ist schon draußen';ck(pkg,triLbl,()=>take('tri'));ck(triIn,triLbl,()=>take('tri'));
-  const crate=new THREE.Group();crate.position.set(0.3,0.5,1.85);G.add(crate);const cb=lam(0x2a6fb0);
+  const crate=new THREE.Group();crate.position.set(0.3,FL,1.75);G.add(crate);const cb=lam(0x2a6fb0);
   bx(crate,0.42,0.03,0.3,0,0.015,0,cb);for(const sx of[-1,1]){bx(crate,0.02,0.2,0.3,sx*0.2,0.1,0,cb);bx(crate,0.42,0.2,0.02,0,0.1,sx*0.14,cb);}
   const bg=new THREE.CylinderGeometry(0.035,0.035,0.26,10),bmat=new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.75}),bottles=[];
   for(let i=0;i<6;i++){const b=new THREE.Group();b.position.set(-0.13+(i%3)*0.13,0.13,i<3?-0.065:0.065);b.add(new THREE.Mesh(bg,bmat));bx(b,0.03,0.025,0.03,0,0.14,0,lam(0x1d4fa8));crate.add(b);bottles.push(b);}
   ck(crate,()=>hold==='bottle'?'Flasche zurückstellen':CS.bottles>0?`Wasserflasche nehmen (${CS.bottles} übrig)`:'Der Kasten ist leer',()=>take('bottle'));
-  const lamp=new THREE.Group();lamp.position.set(-0.3,0.53,2.08);lamp.rotation.y=0.4;G.add(lamp);const lc=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),blk);lc.rotation.x=Math.PI/2;lamp.add(lc);bx(lamp,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));
+  const lamp=new THREE.Group();lamp.position.set(-0.12,FL+0.035,1.75);lamp.rotation.y=0.4;G.add(lamp);const lc=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),blk);lc.rotation.x=Math.PI/2;lamp.add(lc);bx(lamp,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));
   ck(lamp,()=>hold==='lamp'?'Taschenlampe zurücklegen':'Taschenlampe nehmen',()=>take('lamp'));
   // Benzinkanister (immer voll), Hammer, 2 Warnwesten
-  const can=new THREE.Group();can.position.set(0.72,0.5,1.95);G.add(can);bx(can,0.17,0.3,0.3,0,0.15,0,lam(0xc81e1e));bx(can,0.05,0.06,0.05,0,0.33,-0.09,lam(0x222222));bx(can,0.04,0.03,0.16,0,0.32,0.05,lam(0x8a1010));
+  const can=new THREE.Group();can.position.set(0.68,FL,2.05);G.add(can);bx(can,0.17,0.3,0.3,0,0.15,0,lam(0xc81e1e));bx(can,0.05,0.06,0.05,0,0.33,-0.09,lam(0x222222));bx(can,0.04,0.03,0.16,0,0.32,0.05,lam(0x8a1010));
   ck(can,()=>hold==='can'?'Kanister zurückstellen':'Benzinkanister nehmen (voll)',()=>take('can'));
-  const ham=new THREE.Group();ham.position.set(0.05,0.52,2.17);G.add(ham);bx(ham,0.32,0.03,0.03,0,0,0,lam(0x8b5a2b));bx(ham,0.06,0.05,0.12,0.15,0.01,0,lam(0x777c84));
+  const ham=new THREE.Group();ham.position.set(-0.12,FL+0.02,2.08);G.add(ham);bx(ham,0.32,0.03,0.03,0,0,0,lam(0x8b5a2b));bx(ham,0.06,0.05,0.12,0.15,0.01,0,lam(0x777c84));
   ck(ham,()=>hold==='ham'?'Hammer zurücklegen':'Hammer nehmen',()=>take('ham'));
-  const vests=[0,1].map(i=>{const v=new THREE.Group();v.position.set(-0.62,0.52+i*0.035,1.98);G.add(v);bx(v,0.3,0.03,0.24,0,0,0,lam(0xf2e600));bx(v,0.3,0.032,0.03,0,0,-0.05,lam(0xd0d0d0));bx(v,0.3,0.032,0.03,0,0,0.06,lam(0xd0d0d0));
+  const vests=[0,1].map(i=>{const v=new THREE.Group();v.position.set(-0.55,FL+0.02+i*0.035,2.05);G.add(v);bx(v,0.3,0.03,0.24,0,0,0,lam(0xf2e600));bx(v,0.3,0.032,0.03,0,0,-0.05,lam(0xd0d0d0));bx(v,0.3,0.032,0.03,0,0,0.06,lam(0xd0d0d0));
     ck(v,()=>foot.vest?'Warnweste ausziehen und zurücklegen':CS.vests>0?`Warnweste anziehen 🦺 (${CS.vests} da)`:'Keine Warnweste mehr da',()=>takeVest());return v;});
   // Tankdeckel hinten rechts
   const capG=new THREE.Group(),cy=0.3+bh-0.16;capG.position.set(W/2+0.014,cy,1.22);G.add(capG);bx(capG,0.02,0.13,0.15,0,0,0.075,cm);bx(G,0.01,0.1,0.1,W/2+0.006,cy,1.3,blk);
@@ -1330,7 +1389,7 @@ function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;le
   const fs=P.s-foot.z,fx=P.x+foot.x,own=NET.mode==='ride'?NET.remotes.get(NET.ride):null;
   for(const o of[...traffic,...localVeh,...NET.remotes.values()]){if(o===own||!o.active||!o.mesh||o.v<1.5)continue;if(Math.abs(o.s-fs)<o.len/2+0.25&&Math.abs(o.x-fx)<o.w/2+0.25){runOver(o);return;}}}
 function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
-  T.hd.rotation.x+=((CS.hood?1.15:0)-T.hd.rotation.x)*k;T.tk.rotation.x+=((CS.trunk?-1.25:0)-T.tk.rotation.x)*k;
+  T.hd.rotation.x+=((CS.hood?1.15:0)-T.hd.rotation.x)*k;T.tk.rotation.x+=((CS.trunk?-1.85:0)-T.tk.rotation.x)*k;
   T.doors.forEach((d,i)=>{d.rotation.y+=((CS.door[i]?(i%2?1:-1)*1.05:0)-d.rotation.y)*k;});
   const th=T.hd.rotation.x;hood.position.set(0,0.94+0.725*Math.sin(th),-0.925-0.725*Math.cos(th));hood.rotation.x=th;
   glove.rotation.x+=((gloveOpen?1.25:0)-glove.rotation.x)*k;
@@ -1352,6 +1411,80 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   // reparierte Pannenfahrzeuge fahren wieder los
   for(const b of breakdowns)if(b.fixed&&b.mesh){b.v=Math.min(b.v+2.5*dt,27);b.s+=b.v*dt;if(b.v>6)b.x+=(LANE_X[2]-b.x)*Math.min(1,dt*0.4);placeOnRoad(b.mesh,b.s,b.x);setLights(b.mesh,false,b.v<12?-1:0);}}
 
+// ================= STREICHE, FUN-ARTIKEL, MITTELFINGER, NEWS =================
+const prankCd={};
+function occupantId(seat){const cid=carId();if(seat===0)return NET.mode==='ride'?NET.ride:null;const p=NET.players.find(q=>q.mode==='ride'&&q.ride===cid&&q.seat===seat);return p?p.id:null;}
+function prank(kind,seat){const now=performance.now(),cd=(prankCd[kind]||0)-now;if(cd>0){msg(`⏳ Noch ${Math.ceil(cd/1000)} s warten.`,1.2);return;}
+  const id=NET.online?occupantId(seat):null;if(id==null){msg('Da sitzt niemand.');return;}
+  prankCd[kind]=now+10000;send({t:'crash',prank:kind,to:id,car:carId()});
+  msg(kind==='eyes'?'🙈 Du hältst '+pname(id)+' die Augen zu!':kind==='slap'?'👋 Du klatschst '+pname(id)+' eine!':'🫨 Du rüttelst am Sitz von '+pname(id)+'!',2);
+  if(AC)noise(AC.currentTime,0.08,kind==='slap'?0.6:0.2,2500,sfx);}
+function onPrank(m){if(m.to!==NET.id)return;const n=pname(m.from);
+  if(m.prank==='eyes'){P.eyesT=2;msg('🙈 '+n+' hält dir die Augen zu!',2);}
+  else if(m.prank==='slap'){P.slapY=0.55;shake=Math.max(shake,0.6);P.hurtT=Math.max(P.hurtT||0,1.5);AC&&noise(AC.currentTime,0.1,0.7,2500,sfx);msg('👋 AUA! '+n+' hat dir eine geklatscht!',2.2);
+    addNews(`Ohrfeige während der Fahrt: ${n} schlägt ${save.name||'den Fahrer'} auf den Kopf`,true);}
+  else if(m.prank==='shake'){P.seatShakeT=2;msg('🫨 '+n+' rüttelt an deinem Sitz!',2);}}
+// Fun-Artikel: im Shop kaufen, max. 2 pro Runde ausrüsten, liegen im eigenen Türfach (Fahrer kommt nicht ran)
+const FUN={feuerwerk:{n:'Mini-Feuerwerk',p:150,ic:'🎆',d:'Knallt und blitzt im ganzen Auto – alle sehen nur noch Farben.'},
+  stink:{n:'Stinkbombe',p:100,ic:'🤢',d:'Grüne Wolke im Auto, alle müssen würgen.'},
+  konfetti:{n:'Konfetti-Kanone',p:80,ic:'🎉',d:'Konfetti überall – auch vor den Augen des Fahrers.'},
+  nebel:{n:'Nebelmaschine',p:120,ic:'🌫',d:'Dichter Nebel im Innenraum, man sieht kaum noch was.'},
+  troete:{n:'Stadion-Tröte',p:40,ic:'📯',d:'Ohrenbetäubend laut. Ohne Vorwarnung.'}};
+if(!save.fun)save.fun={};if(!save.funEq)save.funEq=[];
+let funLeft=[];const pocketMs=[];
+function buildPocket(){for(const m of pocketMs){interior.remove(m);const k=clickables.indexOf(m);if(k>=0)clickables.splice(k,1);}pocketMs.length=0;
+  const s=mySeat();if(s===0)return;const sd=s%2?1:-1,z=s<2?0.05:1.15,n0=clickables.length;
+  funLeft.forEach((id,j)=>{const f=FUN[id];button(0.06,0.06,0.07,sd*0.8,0.45,z-0.07+j*0.13,0x333333,()=>`${f.ic} ${f.n} zünden (Türfach)`,()=>useFun(j),[f.ic,'#222','#fff'],'y');});
+  for(const m of clickables.slice(n0)){pocketMs.push(m);setLayer(m,1);}}
+function useFun(j){const id=funLeft[j];if(!id)return;if(mySeat()===0){msg('Da kommt der Fahrer nicht ran.');return;}
+  funLeft.splice(j,1);save.fun[id]=Math.max(0,(save.fun[id]||0)-1);persist();buildPocket();send({t:'crash',fun:id,car:carId()});funFx(id,myId());}
+function funFx(id,from){const f=FUN[id];if(!f)return;P.funK=id;P.funT=id==='troete'?1.5:id==='konfetti'?4:7;const who=from===myId()?'Du hast':pname(from)+' hat';
+  msg(`${f.ic} ${who} ${f.n==='Stadion-Tröte'?'die '+f.n+' benutzt':'eine '+f.n+' gezündet'}!`,2.5);
+  if(from!==myId())addNews(`${f.n} im fahrenden Auto: ${pname(from)} sorgt für Chaos bei Tempo ${Math.round(P.v*3.6)}`,true);
+  if(id==='konfetti'){const fx=$('funFx');for(let i=0;i<70;i++){const e=document.createElement('i');e.textContent=['🟥','🟨','🟦','🟩','🟪','✨'][i%6];e.style.left=Math.random()*100+'vw';e.style.animationDelay=Math.random()*1.4+'s';e.style.fontSize=(1.5+Math.random()*3)+'vh';fx.appendChild(e);}setTimeout(()=>{fx.innerHTML='';},4500);}
+  if(AC){const t=AC.currentTime;if(id==='troete'){for(let i=0;i<3;i++)tone(233+i*3,t,1.4,'sawtooth',0.12,sfx);}
+    else if(id==='feuerwerk'){tone(1200,t,0.5,'sine',0.06,sfx);for(let i=0;i<16;i++)noise(t+0.4+i*0.3+Math.random()*0.2,0.12,0.45,2000+Math.random()*4000,sfx);}
+    else if(id==='konfetti')noise(t,0.2,0.6,1200,sfx);else noise(t,0.6,0.2,600,sfx);}}
+// Mittelfinger (Taste J): Arm, Hand und Finger zeigen in Blickrichtung – alle sehen es
+const fingList=[];
+function makeFinger(){const g=new THREE.Group(),sk=lam(0xe0b090),sl=lam(0x2e6bd1),arm=new THREE.Group();g.add(arm);bx(arm,0.09,0.09,0.42,0,0,-0.21,sl);
+  const hand=new THREE.Group();hand.position.z=-0.44;arm.add(hand);bx(hand,0.1,0.04,0.1,0,0,-0.03,sk);
+  const fingers=[];for(let i=0;i<4;i++){const f=new THREE.Group();f.position.set(-0.036+i*0.024,0,-0.08);hand.add(f);bx(f,0.02,0.022,i===2?0.09:0.07,0,0,i===2?-0.045:-0.035,sk);fingers.push(f);}
+  const th=new THREE.Group();th.position.set(-0.055,0,-0.02);hand.add(th);bx(th,0.022,0.022,0.06,0,0,-0.03,sk);g.userData={arm,hand,fingers,th};return g;}
+function flipOff(){const now=performance.now();if(now-(P.fingT||0)<2800)return;P.fingT=now;
+  const m={seat:mySeat(),yaw:+look.y.toFixed(2),pitch:+clamp(look.p,-0.5,0.6).toFixed(2),car:carId(),from:myId()};send(Object.assign({t:'crash',fing:1},m));showFinger(m);}
+function showFinger(m){let par=null,ly=1;if(m.car===carId()&&NET.mode!=='choose')par=interior;else{const r=NET.remotes.get(m.car);if(r&&r.mesh){par=r.mesh;ly=0;}}if(!par)return;
+  const g=makeFinger(),S=SEATS[m.seat]||SEATS[0],sd=m.seat%2?1:-1;g.position.set(S.x+sd*0.12,S.y-0.28,S.z-0.05);g.rotation.order='YXZ';g.rotation.set(m.pitch||0,m.yaw||0,0);
+  if(!ly)g.scale.setScalar(1.3);par.add(g);setLayer(g,ly);fingList.push({g,par,t:0});}
+// Kurios24 – News-App: kuriose Meldungen, dazwischen echte Schlagzeilen aus der Runde
+const KURIOS=[['🐱','Katze klaut Feuerwehrauto – und dreht damit eine Ehrenrunde um den Marktplatz'],['🐄','Kuh blockiert Autobahn-Auffahrt und verlangt offenbar Maut'],
+  ['🥖','Rentner parkt rückwärts in Bäckerei: „Ich wollte nur Brötchen“'],['🦆','Ente regelt Verkehr an Kreuzung – Polizei: „Besser als die Ampel“'],
+  ['🚽','Mann verkauft Dixi-Klo als Ferienwohnung mit Meerblick'],['🐿','Eichhörnchen versteckt 300 Nüsse im Auspuff eines Sportwagens'],
+  ['🎺','Blaskapelle verfährt sich und spielt drei Stunden auf dem Standstreifen'],['🦔','Igel löst Radarfalle aus – mit 4 km/h'],
+  ['🍝','Nudelwagen verliert Ladung: Autobahn 2 Stunden lang „al dente“'],['👵','Oma überholt Polizei auf dem E-Scooter – „Hatte es eilig“'],
+  ['🐕','Hund lernt Hupen und weckt die ganze Nachbarschaft'],['🛒','Einkaufswagen fährt allein 12 km bergab – Finderlohn: ein Pfund Kaffee'],
+  ['🦩','Plastik-Flamingo als Beifahrer: Fahrer wollte Fahrgemeinschaftsspur nutzen'],['🧀','Käselaster kippt um – Feuerwehr spricht von „Fondue-Lage“'],
+  ['🐌','Schnecke überquert die A7 – Stau von 40 Metern'],['🎈','Kindergeburtstag: 500 Luftballons legen Flughafen lahm']];
+if(!save.news)save.news=[];
+function addNews(t,hl){save.news.unshift({t,hl:!!hl,at:hhmm()});if(save.news.length>25)save.news.length=25;persist();PH.nf=null;if(hl)phNote('📰 Kurios24: '+t.slice(0,70));}
+function newsFeed(){if(PH.nf)return PH.nf;const k=KURIOS.slice().sort(()=>Math.random()-0.5),out=[];let r=0;
+  k.forEach((it,i)=>{out.push({ic:it[0],t:it[1],ago:3+i*7});if(i%2===0&&r<save.news.length)out.push(save.news[r++]);});while(r<save.news.length)out.push(save.news[r++]);return PH.nf=out;}
+// Effekte: Airbags, Splitter, roter Puls, Augen zu, Fun-Overlay, Mittelfinger
+function updateFx(dt){const t=performance.now()/1000,egoV=(view==='ego'||view==='foot')&&!meOut&&state==='play';updateBags(dt);updateShards(dt);
+  if(P.hurtT>0)P.hurtT-=dt;if(P.headT!=null&&P.headT<1)P.headT+=dt;if(P.eyesT>0)P.eyesT-=dt;if(P.seatShakeT>0)P.seatShakeT-=dt;P.slapY=(P.slapY||0)*Math.max(0,1-dt*2.5);
+  const hp=P.hurtT>0?Math.min(1,P.hurtT/2)*(0.4+0.5*Math.pow(Math.abs(Math.sin(t*3.6)),6)):0;$('hurt').style.opacity=egoV?hp.toFixed(2):0;
+  $('eyes').style.display=egoV&&view==='ego'&&P.eyesT>0?'block':'none';
+  const fx=$('funFx');if(P.funT>0){P.funT-=dt;const k=P.funK,fade=Math.min(1,P.funT/1.5);let bg='transparent',op=1;
+    if(k==='feuerwerk'){if(Math.random()<dt*14)fx.dataset.c='hsl('+Math.floor(Math.random()*360)+',100%,60%)';bg=fx.dataset.c||'#fff';op=(0.25+Math.random()*0.5)*fade;}
+    else if(k==='stink'){bg='radial-gradient(ellipse at center,#6b9a1c99,#3c5a0aee)';op=0.8*fade;}else if(k==='nebel'){bg='#e4e8ec';op=0.88*fade;}else if(k==='troete'){shake=Math.max(shake,0.3);op=0;}
+    fx.style.background=bg;fx.style.opacity=egoV?op:0;}else fx.style.opacity=0;
+  for(let i=fingList.length-1;i>=0;i--){const f=fingList[i];f.t+=dt;const T=2.6,k=sm(Math.min(1,f.t/0.35))*sm(Math.min(1,Math.max(0,T-f.t)/0.35)),u=f.g.userData;f.g.visible=k>0.02;
+    u.arm.position.z=(1-k)*0.35;u.hand.rotation.x=Math.PI/2*k;u.fingers.forEach((q,j)=>q.rotation.x=j===2?0:-2.3*k);u.th.rotation.x=-1.6*k;f.g.rotation.z=Math.sin(f.t*16)*0.06*k;
+    if(f.t>T){f.par.remove(f.g);fingList.splice(i,1);}}}
+function camFx(){if(P.headT!=null&&P.headT<1){const a=Math.sin(Math.min(1,P.headT/0.7)*Math.PI);camera.rotation.x-=a*0.8;camera.position.z-=a*0.25;camera.position.y-=a*0.15;}
+  if(P.seatShakeT>0){const s=0.09;camera.rotation.x+=rnd(-s,s);camera.rotation.y+=rnd(-s,s);camera.rotation.z+=rnd(-s,s);camera.position.x+=rnd(-0.03,0.03);camera.position.y+=rnd(-0.03,0.03);}
+  camera.rotation.y+=P.slapY||0;}
+
 // ================= SPIEL-UPDATE =================
 let rpm=1000,beltBeepT=0,lastRideS=null,frameNo=0;
 function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
@@ -1367,7 +1500,8 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
     if(thr&&CS.rough>0&&Math.random()<0.12)thr=false;// Motor stottert
     if(thr&&(isOpen||P.engOff||CS.fuel<=0)){thr=false;if(!P.noStartT||performance.now()-P.noStartT>2500){P.noStartT=performance.now();
       msg(P.engOff?'🌡 Motor überhitzt – erst Kühlwasser nachfüllen!':CS.fuel<=0?'⛽ Tank leer – Kanister aus dem Kofferraum holen!':'🚫 Auto fährt nicht los: '+openList()+' offen.',2.2);}}
-    const br=ctl&&(keys.KeyS||keys.ArrowDown),hb=(ctl&&keys.Space)||P.hbLock,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
+    if(P.forceT>0){P.forceT-=dt;if(P.force==='gas'&&!isOpen&&!P.engOff&&CS.fuel>0)thr=true;}// Beifahrer tritt aufs Pedal
+    const br=(ctl&&(keys.KeyS||keys.ArrowDown))||(P.forceT>0&&P.force==='brk'),hb=(ctl&&keys.Space)||P.hbLock,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
     P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);if(foot.on)P.v=Math.max(0,P.v-7*dt);
     P.steer+=(steerIn-P.steer)*Math.min(1,dt*(steerIn?12:9));
@@ -1394,7 +1528,7 @@ function update(dt){
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
     if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
-  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);hbG.rotation.x+=((P.hbLock?0.4:0)-hbG.rotation.x)*Math.min(1,dt*10);
+  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);hbG.rotation.x+=((P.hbLock?0.4:0)-hbG.rotation.x)*Math.min(1,dt*10);
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
   const mySeat=NET.mode==='ride'?NET.seat:0,tgt=[22,30,37,46][mySeat<2?P.heat[mySeat]:0];P.myT+=(tgt-P.myT)*dt/35;
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
@@ -1418,7 +1552,7 @@ function drunkSway(){const D=Math.min(4,P.drunkV||0);if(D<0.05)return;const t=pe
   camera.rotation.z+=Math.sin(t*0.8)*0.025*D;camera.rotation.y+=Math.sin(t*0.53)*0.02*D;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D;}
 function render(dt){
   placeOnRoad(rig,P.s,P.x,P.yaw);steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
-  applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);drunkSway();
+  applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);drunkSway();camFx();
     renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);
     frameNo++;const si=frameNo&1;renderer.setRenderTarget(sideRT[si]);renderer.render(scene,sideCams[si]);renderer.setRenderTarget(null);}
   else if(view==='foot'){camera.position.set(foot.x,1.62+Math.sin(foot.bob)*0.03,foot.z);camera.rotation.set(look.p,look.y,0);drunkSway();}
@@ -1492,7 +1626,7 @@ setInterval(()=>{if(state==='play')persist();},5000);
 // ---- Shop ----
 // ---- Shop: Kategorien links, einheitliche Karten mit Vorschau ----
 let shopCat='cars';
-const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['drinks','🥤 Getränke']]]];
+const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['drinks','🥤 Getränke']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
@@ -1504,7 +1638,10 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   else if(shopCat==='horn')g=Object.entries(HORNS).map(([id,[n,p]])=>card('emo:📯',n,p?fmt(p)+' P':'gratis',useB('▶','test:'+id)+(own(id)?(save.horn===id?sel:useB('Einbauen','horn:'+id)):buyB(p,'buy:'+id+':'+p)),save.horn===id)).join('');
   else if(shopCat==='tune'){const f=save.car==='sport'?1.5:1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
     g=card('emo:⚙️','Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('emo:🛑','Bremsen',`Stufe ${c.brake}/3 · stärker bremsen`,c.brake<3?buyB(bp,'brk:'+bp):sel);}
-  if(shopCat==='drinks'){const cur=myDrink();h+='<div class="hint">Getränke gibt’s immer im 2er-Pack. Das ausgewählte steht in deinem Becherhalter. Alkohol macht schwummrig – Wasser hilft dagegen.</div>';
+  if(shopCat==='fun'){h+='<div class="hint">Fun-Artikel liegen im Türfach an deinem Platz – maximal 2 pro Runde ausrüsten. Nur Mitfahrer kommen dran, der Fahrer nicht. Zünden = im Auto auf das Türfach klicken. Wirkt sofort und ohne Vorwarnung auf alle im Auto!</div>';
+    h+='<div class="sgrid">'+Object.entries(FUN).map(([id,f])=>{const n=save.fun[id]||0,eq=save.funEq.includes(id);
+      return card('emo:'+f.ic,f.n,`${f.d}<br>Vorrat: ${n}`,buyB(f.p,'fun:'+id)+(n?(eq?useB('✔ Ausgerüstet (ablegen)','uneq:'+id):useB('Ausrüsten','equip:'+id)):''),eq);}).join('')+'</div>';}
+  else if(shopCat==='drinks'){const cur=myDrink();h+='<div class="hint">Getränke gibt’s immer im 2er-Pack. Das ausgewählte steht in deinem Becherhalter. Alkohol macht schwummrig – Wasser hilft dagegen.</div>';
     for(const[cat,title]of[['heiss','☕ Kaffee & Wasser'],['soft','🥤 Softdrinks'],['energy','⚡ Energy'],['alk','🍺 Alkohol 🔞']]){
       h+=`<h3>${title}</h3><div class="sgrid">`+Object.entries(DRINKS).filter(([,d])=>d.cat===cat).map(([id,d])=>{const n=save.inv[id]||0;
         return card('drk:'+id,`${d.logo} ${d.n}`,`Vorrat: ${n}`+(d.alc?' · Alkohol':'')+(d.water?' · macht nüchtern':''),buyB(d.p,'pack:'+id,'2er')+(n?(cur===id?sel:useB('Nehmen','drk:'+id)):''),cur===id);}).join('')+'</div>';}}
@@ -1540,6 +1677,9 @@ $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]')
   if(k==='cat'){shopCat=id;click();renderShop();return;}
   if(k==='pack'){const d=DRINKS[id];if(save.points<d.p)return;save.points-=d.p;save.inv[id]=(save.inv[id]||0)+2;if(!myDrink()||!(save.inv[save.drink]>0))save.drink=id;}
   else if(k==='buy'){const pr=+p;if(save.points<pr)return;save.points-=pr;save.owned[id]=1;if(CARS[id])save.car=id;else if(COLORS[id])c.color=id;else if(RIMS[id])c.rim=id;else if(HORNS[id])save.horn=id;}
+  else if(k==='fun'){const f=FUN[id];if(save.points<f.p)return;save.points-=f.p;save.fun[id]=(save.fun[id]||0)+1;if(save.funEq.length<2&&!save.funEq.includes(id))save.funEq.push(id);}
+  else if(k==='equip'){if(!save.funEq.includes(id)){if(save.funEq.length>=2)save.funEq.shift();save.funEq.push(id);}}
+  else if(k==='uneq')save.funEq=save.funEq.filter(x=>x!==id);
   else if(k==='drk')save.drink=id;else if(k==='car')save.car=id;else if(k==='col')c.color=id;else if(k==='rim')c.rim=id;else if(k==='horn')save.horn=id;
   else if(k==='eng'){if(save.points<+id)return;save.points-=+id;c.engine++;}else if(k==='brk'){if(save.points<+id)return;save.points-=+id;c.brake++;}
   else if(k==='test'){honk(HORNS[id][2],0.5,0.16,sfx);return;}
