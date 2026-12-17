@@ -1295,7 +1295,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
   if(P.alive){
     let thr=ctl&&(keys.KeyW||keys.ArrowUp);const isOpen=CS.door.some(x=>x)||CS.hood||CS.trunk;
     if(thr&&(isOpen||P.engOff)){thr=false;if(!P.noStartT||performance.now()-P.noStartT>2500){P.noStartT=performance.now();msg(P.engOff?'🌡 Motor überhitzt – erst Kühlwasser nachfüllen!':'🚫 Auto fährt nicht los: '+openList()+' offen.',2.2);}}
-    constbr=ctl&&(keys.KeyS||keys.ArrowDown),hb=(ctl&&keys.Space)||P.hbLock,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
+    const br=ctl&&(keys.KeyS||keys.ArrowDown),hb=(ctl&&keys.Space)||P.hbLock,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
     P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);if(foot.on)P.v=Math.max(0,P.v-7*dt);
     P.steer+=(steerIn-P.steer)*Math.min(1,dt*(steerIn?12:9));
