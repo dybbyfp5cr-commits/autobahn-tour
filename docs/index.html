@@ -2039,7 +2039,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
