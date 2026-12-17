@@ -77,7 +77,7 @@ wss.on('connection', ws => {
       case 'traffic':
         if (room.host === me.id) bc(room, m, me);
         break;
-      case 'st': case 'crash': case 'honk':
+      case 'st': case 'crash': case 'honk': case 'ph':
         bc(room, m, me);
         break;
     }
