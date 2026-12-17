@@ -376,7 +376,7 @@ function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.gras
   const grp=new THREE.Group();restChunk(grp,g,s0,s1,k);
   grp.userData.road=new THREE.Mesh(g.build(),roadMat);grp.add(grp.userData.road);
   const r=mulberry(k*7919+13);
-  for(let i=0;i<14;i++){const s=s0+r()*CH,side=r()<0.5?-1:1,x=side<0?-(16+r()*60):(19+r()*60),sc=0.7+r()*0.8,p=P3(s,x,0);
+  for(let i=0;i<14;i++){const s=s0+r()*CH,side=r()<0.5?-1:1,x=side<0?-(16+r()*60):(19+r()*60),sc=0.7+r()*0.8,p=P3(s,x,0);if(side>0&&RS!=null&&s>RS-30&&s<RS+1030&&x<70)continue;// nicht auf den Rastplatz
     const t=new THREE.Mesh(trunkGeo,trunkMat);t.position.set(p[0],1.5*sc,p[2]);t.scale.setScalar(sc);
     const c=new THREE.Mesh(crownGeo,crownMats[Math.floor(r()*3)]);c.position.set(p[0],6.5*sc,p[2]);c.scale.setScalar(sc);grp.add(t,c);}
   // Pannenfahrzeug auf dem Standstreifen (für alle Spieler gleich, da aus dem Streckenabschnitt berechnet)
@@ -489,7 +489,8 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
   for(const u of[380,430,520,570])if(at(u)){const G=new THREE.Group(),wd=lam(0x8b5a2b);bx(G,0.8,0.08,2,0,0.75,0,wd);bx(G,0.35,0.06,2,-0.75,0.45,0,wd);bx(G,0.35,0.06,2,0.75,0.45,0,wd);bx(G,0.1,0.75,0.1,0,0.37,0.8,wd);bx(G,0.1,0.75,0.1,0,0.37,-0.8,wd);placeOnRoad(G,S+u,68,0);grp.add(G);}
   for(let u=200;u<640;u+=60)if(at(u))for(const x of[29.5,47.5,66]){const G=new THREE.Group();bx(G,0.15,7,0.15,0,3.5,0,lam(0x6d7277));bx(G,0.9,0.12,0.3,-0.4,7,0,lam(0x6d7277));bx(G,0.5,0.05,0.25,-0.7,6.93,0,new THREE.MeshBasicMaterial({color:0xfff6d8}));placeOnRoad(G,S+u,x,0);grp.add(G);}
   // Bäume zwischen Autobahn und Platz sowie dahinter
-  for(let u=40;u<800;u+=14)if(at(u)){const p1=P3(S+u,14+r()*10,0),p2=P3(S+u+5,72+r()*12,0);for(const p of[p1,p2]){const sc=0.7+r()*0.6,t=new THREE.Mesh(trunkGeo,trunkMat);t.position.set(p[0],1.5*sc,p[2]);t.scale.setScalar(sc);
+  for(let u=-60;u<1060;u+=14)if(at(u)){const a=r(),b=r();// zwischen Autobahn und Platz nur dort, wo keine Rampe verläuft
+    const ps=[P3(S+u+5,72+b*12,0)];if(u>215&&u<610)ps.push(P3(S+u,13+a*12,0));else if(u<-10||u>1010)ps.push(P3(S+u,16+a*20,0));for(const p of ps){const sc=0.7+r()*0.6,t=new THREE.Mesh(trunkGeo,trunkMat);t.position.set(p[0],1.5*sc,p[2]);t.scale.setScalar(sc);
     const c=new THREE.Mesh(crownGeo,crownMats[Math.floor(r()*3)]);c.position.set(p[0],6.5*sc,p[2]);c.scale.setScalar(sc);grp.add(t,c);}}
   // geparkte Autos (stehen quer in den Buchten) – man kann sie anfahren
   for(let u=341.5;u<610;u+=3)if(at(u))for(const x of[32,63])if(hash01(u*7.1+x)<0.33){const typ=hash01(u+x)<0.15?'sprinter':'car',col=[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d,0x1f6b3a,0xc9a227][Math.floor(hash01(u*3.3+x)*7)];
