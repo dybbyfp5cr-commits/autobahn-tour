@@ -713,11 +713,13 @@ function syncLeds(){heatBtn.forEach((b,i)=>{b.material.emissive.setHex(HEATCOL[P
 function act(a,arg){click();
   if(NET.mode!=='ride'){applyCarAct(a,arg,0);return;}
   if(NET.seat!==1&&(a==='hb'||a==='pedal'||a==='horn')){msg('Da kommst du von hinten nicht ran.');return;}
-  if(NET.seat===1){send({t:'carAct',to:NET.ride,act:a,arg});return;}// Beifahrer kommt an alles ran wie der Fahrer
+  if(NET.seat===1){send({t:'carAct',to:NET.ride,act:a,arg});predict(a,arg);return;}// Beifahrer kommt an alles ran wie der Fahrer
   if(a==='win'){if(arg!==NET.seat){msg('Das ist nicht dein Fenster.');return;}if(P.childLock&&arg>=2){msg('🔒 Kindersicherung ist aktiv.');return;}}
   if(a==='lock'){msg('Die Kindersicherung bedient nur der Fahrer.');return;}
   if(a==='heat'&&arg!==NET.seat){msg('Das ist nicht dein Sitz.');return;}
-  send({t:'carAct',to:NET.ride,act:a,arg});}
+  send({t:'carAct',to:NET.ride,act:a,arg});predict(a,arg);}
+// Mitfahrer sieht das Ergebnis sofort (der Fahrer bestätigt kurz danach)
+function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock'].includes(a))return;applyCarAct(a,arg,0);P.predT=0.8;}
 function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
@@ -776,7 +778,7 @@ function onNet(m){
       else if(m.kmh>=25)addNews(`Unfall bei ${Math.round(m.kmh)} km/h: Das Auto von ${pname(m.from)} hat ${m.rail?'die Leitplanke geküsst':'ein anderes Fahrzeug erwischt'}.`,true);break;
     case 'honk':remoteHorn(m);break;
     case 'ph':onPhone(m);break;
-    case 'carAct':if(NET.mode==='drive'){const p=NET.players.find(q=>q.id===m.from);if(p&&p.ride===NET.id)applyCarAct(m.act,m.arg,p.seat);}break;
+    case 'carAct':if(NET.mode==='drive'){const p=NET.players.find(q=>q.id===m.from);if(p&&p.ride===NET.id){applyCarAct(m.act,m.arg,p.seat);NET.sendT=0;sendState(0.001);}}break;// sofort zurückmelden
     case 'full':msg('Dieser Raum ist voll (max. 12 Spieler).',4);break;
     case 'seatFull':msg('Dieses Auto ist voll (4 Plätze).');renderSeatPanel();break;}}
 function remoteHorn(m){if(!AC)return;const old=NET.horns.get(m.from);if(old){hornOff(old);NET.horns.delete(m.from);}if(!m.on)return;
@@ -1024,7 +1026,7 @@ addEventListener('keyup',e=>{keys[e.code]=false;const k=(e.key||'').toLowerCase(
 // Maus ist fixiert (Pointer Lock): bewegen = umsehen, Linksklick = Knopf in der Bildmitte drücken
 const ray=new THREE.Raycaster();ray.layers.enableAll();const CENTER=new THREE.Vector2(0,0);
 let pickUV=null;
-function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:2);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
+function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:mySeat()>=2?2.6:2.1);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
 const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDefault());
 const locked=()=>document.pointerLockElement===cvs;
 function lockMouse(){try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
@@ -1516,8 +1518,10 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
   for(let i=0;i<4;i++)if(P.winDir[i]){P.win[i]=clamp(P.win[i]+P.winDir[i]*dt*0.45,0,1);if(P.win[i]===0||P.win[i]===1)P.winDir[i]=0;}
   collide();P.crashCd-=dt;}
 function rideUpdate(){const r=NET.remotes.get(NET.ride);if(!r)return;
-  P.s=r.s;P.x=r.x;P.yaw=r.yaw;P.v=r.v;P.steer=r.steer;P.alive=!!r.al;P.brk=!!r.br;P.blink=r.bl||0;P.win=r.win||P.win;P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;if(r.cs)Object.assign(CS,r.cs);
-  if(r.ra){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
+  P.s=r.s;P.x=r.x;P.yaw=r.yaw;P.v=r.v;P.steer=r.steer;P.alive=!!r.al;P.brk=!!r.br;P.win=r.win||P.win;if(r.cs)Object.assign(CS,r.cs);
+  // eigene Eingabe gerade erst gemacht: kurz nicht vom (älteren) Fahrer-Stand überschreiben
+  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
+  if(r.ra&&!(P.predT>0)){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
   if(lastRideS!==null){const ds=P.s-lastRideS;if(ds>0&&ds<50)addDist(ds);}lastRideS=P.s;rpm=1200+((P.v*3.6)%45)/45*3800;P.thr=false;}
 function addDist(ds){P.dist+=ds;P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
 function update(dt){
