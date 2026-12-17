@@ -1771,13 +1771,16 @@ function updateFx(dt){const t=performance.now()/1000,egoV=(view==='ego'||view===
   if(P.hurtT>0)P.hurtT-=dt;if(P.headT!=null&&P.headT<1)P.headT+=dt;if(P.eyesT>0)P.eyesT-=dt;if(P.seatShakeT>0)P.seatShakeT-=dt;P.slapY=(P.slapY||0)*Math.max(0,1-dt*2.5);
   const hp=P.hurtT>0?Math.min(1,P.hurtT/2)*(0.4+0.5*Math.pow(Math.abs(Math.sin(t*3.6)),6)):0;$('hurt').style.opacity=egoV?hp.toFixed(2):0;
   $('eyes').style.display=egoV&&view==='ego'&&P.eyesT>0?'block':'none';
-  const fx=$('funFx');if(P.funT>0){P.funT-=dt;const k=P.funK,fade=Math.min(1,P.funT/1.5);let bg='transparent',op=1;
-    if(k==='feuerwerk'){if(Math.random()<dt*14)fx.dataset.c='hsl('+Math.floor(Math.random()*360)+',100%,60%)';bg=fx.dataset.c||'#fff';op=(0.25+Math.random()*0.5)*fade;}
-    else if(k==='stink'){bg='radial-gradient(ellipse at center,#6b9a1c99,#3c5a0aee)';op=0.8*fade;}else if(k==='nebel'){bg='#e4e8ec';op=0.88*fade;}else if(k==='troete'){shake=Math.max(shake,0.3);op=0;}
-    fx.style.background=bg;fx.style.opacity=egoV?op:0;}else fx.style.opacity=0;
   for(let i=fingList.length-1;i>=0;i--){const f=fingList[i];f.t+=dt;const T=2.6,k=sm(Math.min(1,f.t/0.35))*sm(Math.min(1,Math.max(0,T-f.t)/0.35)),u=f.g.userData;f.g.visible=k>0.02;
     u.arm.position.z=(1-k)*0.35;u.hand.rotation.x=Math.PI/2*k;u.fingers.forEach((q,j)=>q.rotation.x=j===2?0:-2.3*k);u.th.rotation.x=-1.6*k;f.g.rotation.z=Math.sin(f.t*16)*0.06*k;
     if(f.t>T){f.par.remove(f.g);fingList.splice(i,1);}}}
+// Fun-Effekte (Feuerwerk, Stinkbombe, Nebel): läuft in JEDEM Bild, unabhängig vom Spiel-Update –
+// so bleibt die Farbfläche nie stehen (z. B. bei Unfall, Menü oder einem Fehler im Update)
+function funOverlay(dt){const fx=$('funFx');if(!(P.funT>0)){if(fx.style.opacity!=='0')fx.style.opacity=0;return;}
+  P.funT=Math.min(P.funT-dt,7);const egoV=(view==='ego'||view==='foot')&&!meOut&&state==='play',k=P.funK,fade=Math.max(0,Math.min(1,P.funT/1.5));let bg='transparent',op=1;
+  if(k==='feuerwerk'){if(Math.random()<dt*14)fx.dataset.c='hsl('+Math.floor(Math.random()*360)+',100%,60%)';bg=fx.dataset.c||'#fff';op=(0.25+Math.random()*0.5)*fade;}
+  else if(k==='stink'){bg='radial-gradient(ellipse at center,#6b9a1c99,#3c5a0aee)';op=0.8*fade;}else if(k==='nebel'){bg='#e4e8ec';op=0.88*fade;}else if(k==='troete'){shake=Math.max(shake,0.3);op=0;}
+  fx.style.background=bg;fx.style.opacity=egoV&&P.funT>0?op:0;}
 function camFx(){if(P.headT!=null&&P.headT<1){const a=Math.sin(Math.min(1,P.headT/0.7)*Math.PI);camera.rotation.x-=a*0.8;camera.position.z-=a*0.25;camera.position.y-=a*0.15;}
   if(P.seatShakeT>0){const s=0.09;camera.rotation.x+=rnd(-s,s);camera.rotation.y+=rnd(-s,s);camera.rotation.z+=rnd(-s,s);camera.position.x+=rnd(-0.03,0.03);camera.position.y+=rnd(-0.03,0.03);}
   camera.rotation.y+=P.slapY||0;}
@@ -2022,7 +2025,10 @@ requestAnimationFrame(function frame(now){requestAnimationFrame(frame);const rdt
   let dt=rdt;if(slowT>0&&state==='play'){slowT-=rdt;if(!NET.players.some(p=>p.id!==NET.id))dt=rdt*0.3;}
   // Pause: alles eingefroren (Auto, Verkehr, Wetter). Nur wenn andere Mitspieler im Raum sind, läuft die Welt für sie weiter.
   const others=NET.online&&NET.players.some(p=>p.id!==NET.id);
-  if(state==='play'||(started&&others&&NET.mode!=='choose'&&state!=='connect'))update(dt);render(dt);});
+  funOverlay(rdt);
+  // ein Fehler im Update darf das Bild nicht einfrieren: weiter rendern, Fehler nur einmal melden
+  if(state==='play'||(started&&others&&NET.mode!=='choose'&&state!=='connect'))try{update(dt);}catch(e){if(!window.__upErr){window.__upErr=e;console.error(e);}}
+  render(dt);});
 setTimeout(()=>{$('loader').classList.remove('show');toMenu();},500);
 </script>
 </body>
