@@ -99,6 +99,10 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
 #news.open{bottom:-4vh;transform:translateX(-50%) perspective(900px) rotateX(8deg)}
 #news .nh{column-span:all;font:900 34px Georgia,serif;border-bottom:3px double #222;margin-bottom:10px;letter-spacing:1px}#news .nh small{font:12px sans-serif;float:right;margin-top:16px}
 #news h4{margin:8px 0 3px;font-size:17px}#news p{margin:0 0 6px;font-size:13px;line-height:1.35;text-align:justify}#news .nc{color:#777;font-style:italic}
+/* Kinobalken während der Todes-Szene */
+body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;background:#000;z-index:6;pointer-events:none;transition:height .5s}
+body::before{top:0}body::after{bottom:0}
+body.cine::before,body.cine::after{height:11vh}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4;background:radial-gradient(ellipse at center,#ff000022 20%,#a00000ee 100%)}
 #eyes{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;background:radial-gradient(ellipse 18% 3% at 50% 46%,#0000 40%,#000e 100%);overflow:hidden}
 #eyes span{position:absolute;top:-8vh;font-size:78vh;line-height:1;filter:saturate(.8) brightness(.9)}#eyes span:first-child{left:-12vw;transform:rotate(-8deg)}#eyes span:last-child{right:-12vw;transform:rotate(8deg)}
@@ -378,9 +382,31 @@ function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.gras
     const tri=new THREE.Group(),o=new THREE.Mesh(triGeo,triRed),i2=new THREE.Mesh(triGeo,triWhite);i2.scale.setScalar(0.55);i2.position.z=0.005;tri.add(o,i2);
     const tp=P3(s-28,7.6,0);tri.position.set(tp[0],0.38,tp[2]);tri.rotation.y=-Math.atan(dcx(s-28));grp.add(tri);
     const bd={k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m,prob:hash01(k*3.7)<0.5?'cool':'fuel'};breakdowns.push(bd);
-    m.traverse(o=>{if(o.isMesh)o.userData={label:()=>bdLabel(bd),fn:()=>helpBd(bd)};});}
+    m.traverse(o=>{if(o.isMesh)o.userData={label:()=>bdLabel(bd),fn:()=>helpBd(bd)};});
+    // bei ca. 15 % steht ein Streifenwagen zwischen Warndreieck und Pannenauto und sichert mit Blaulicht ab
+    if(r()<0.15){const pm=makePolice();placeOnRoad(pm,s-13,7.3,0.03);grp.add(pm);
+      const pb={k,s:s-13,x:7.3,v:0,type:'car',len:4.6,w:1.85,active:true,mesh:pm,police:true,fixed:false};breakdowns.push(pb);
+      pm.traverse(o=>{if(o.isMesh)o.userData={label:'🚓 Polizei – die Unfallstelle ist abgesichert',fn:()=>msg('👮 „Bitte weiterfahren, hier gibt es nichts zu sehen!“')};});}}
   if(hasCam(k))camMeshes(grp,k);
   scene.add(grp);return grp;}
+// ---- Deutscher Streifenwagen (Kombi, silber mit blauen Flächen, „POLIZEI“, Blaulichtbalken auf dem Dach) ----
+const polTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.fillStyle='#1b4fb8';x.font='bold 72px Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('POLIZEI',256,52);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+const polTxtMat=new THREE.MeshBasicMaterial({map:polTex,transparent:true,depthWrite:false}),polBlue=lam(0x1b4fb8),polLights=[];
+function makePolice(){const g=makeVehicleMesh('car',0xdfe3e6,0x9aa0a6,'kombi'),W=1.85,L=4.6,bh=0.62,top=0.3+bh;
+  for(const sd of[-1,1]){bx(g,0.02,0.2,L*0.9,sd*(W/2+0.006),0.62,0,polBlue);// blaue Seitenfläche
+    const t=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.28),polTxtMat);t.position.set(sd*(W/2+0.02),0.63,0.1);t.rotation.y=sd*Math.PI/2;g.add(t);}
+  {const t=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.2),polTxtMat);t.position.set(0,0.82,L/2+0.035);g.add(t);}// hinten
+  {const t=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.2),polTxtMat);t.rotation.x=-Math.PI/2;t.rotation.z=Math.PI;t.position.set(0,top+0.005,-L/2+0.55);g.add(t);}// Motorhaube
+  bx(g,1.2,0.07,0.32,0,1.66,0.05,lam(0x22252a));// Lichtbalken
+  const lights=[-1,1].map((sd,i)=>{const mat=new THREE.MeshBasicMaterial({color:0x0a2a80});bx(g,0.42,0.1,0.26,sd*0.36,1.73,0.05,mat);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x2a6bff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.position.set(sd*0.36,1.78,0.05);sp.scale.setScalar(2.2);g.add(sp);return{mat,sp,ph:i};});
+  // blaue Frontblitzer im Kühlergrill
+  for(const sd of[-1,1]){const mat=new THREE.MeshBasicMaterial({color:0x0a2a80});bx(g,0.12,0.05,0.03,sd*0.25,0.6,-L/2-0.03,mat);lights.push({mat,sp:null,ph:sd>0?1:0,fast:true});}
+  lights.g=g;polLights.push(lights);return g;}
+// Blaulicht: abwechselnd links/rechts mit Doppelblitz
+function updatePolice(){const t=performance.now()/1000;for(let i=polLights.length-1;i>=0;i--){const L=polLights[i];if(!L.g.parent||!L.g.parent.parent){polLights.splice(i,1);continue;}
+  for(const l of L){const ph=(t*1.6+l.ph*0.5)%1,on=l.fast?(ph<0.08||(ph>0.16&&ph<0.24)):(ph<0.12||(ph>0.2&&ph<0.32));l.mat.color.setHex(on?0x4d8dff:0x0a2a80);if(l.sp)l.sp.visible=on;}}}
 const triGeo=new THREE.CircleGeometry(0.42,3);triGeo.rotateZ(Math.PI/2);
 const triRed=new THREE.MeshBasicMaterial({color:0xff1a1a,side:THREE.DoubleSide}),triWhite=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
 const breakdowns=[];
@@ -420,7 +446,7 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
   const glows=[],tm=tailMat.clone(),headMat=HEADM.clone(),bm=[0,1].map(()=>new THREE.MeshLambertMaterial({color:0x7a4a00,emissive:0xff9900,emissiveIntensity:0}));
   const ownCar=own&&type==='car';// beim eigenen Auto sitzen die Rückleuchten an der Heckklappe
   for(const sd of[-1,1]){bx(g,0.32,0.13,0.05,sd*(W/2-0.3),hy,-L/2-0.02,headMat);if(!ownCar)bx(g,0.3,0.12,0.05,sd*(W/2-0.3),hy,L/2+0.02,tm);
-    const b=bm[sd<0?0:1];bx(g,0.12,0.1,0.06,sd*(W/2-0.08),hy,-L/2-0.02,b);if(!ownCar)bx(g,0.12,0.1,0.06,sd*(W/2-0.08),hy,L/2+0.02,b);
+    const b=bm[sd<0?0:1];bx(g,0.12,0.1,0.06,sd*(W/2-0.08),hy,-L/2-0.02,b);bx(g,0.03,0.05,0.13,sd*(W/2+0.01),hy+0.1,-L/2+0.6,b);if(!ownCar)bx(g,0.12,0.1,0.06,sd*(W/2-0.08),hy,L/2+0.02,b);
     const s=new THREE.Sprite(glowMat);s.position.set(sd*(W/2-0.3),hy,-L/2-0.3);s.scale.setScalar(4);s.visible=false;g.add(s);glows.push(s);}
   g.userData={glows,tail:tm,blink:bm,head:headMat,dark:Math.random()<0.05};return g;}
 function setFlash(mesh,on,scale=4){if(!mesh)return;for(const s of mesh.userData.glows){s.visible=on;s.scale.setScalar(scale);}}
@@ -505,7 +531,7 @@ bx(interior,0.48,0.11,0.012,0.48,0.765,-0.664,lam(0x0b0c0e));
 const glove=new THREE.Group();glove.position.set(0.48,0.705,-0.652);interior.add(glove);const gLid=bx(glove,0.5,0.125,0.02,0,0.0625,0,M.dash);bx(glove,0.08,0.015,0.01,0,0.105,0.012,lam(0x111214));
 const manualM=bx(interior,0.2,0.025,0.14,0.48,0.722,-0.6,lam(0x1d4fa8));manualM.visible=false;
 let gloveOpen=false;
-gLid.userData={label:()=>gloveOpen?'Handschuhfach schließen':'Handschuhfach öffnen',fn:()=>{gloveOpen=!gloveOpen;manualM.visible=gloveOpen;click();}};clickables.push(gLid);
+gLid.userData={label:()=>gloveOpen?'Handschuhfach schließen':'Handschuhfach öffnen',fn:()=>act('glove',0)};clickables.push(gLid);
 manualM.userData={label:'📖 Handbuch lesen',fn:()=>toggleManual()};clickables.push(manualM);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),lam(0x1b1d21));knob.position.set(0.05,0.79,-0.37);interior.add(knob);
 // Lüftungsdüsen (Klimaanlage)
@@ -544,7 +570,7 @@ hbG.children.forEach(c=>{c.userData={label:()=>P.hbLock?'Handbremse lösen':'Han
 const hood=bx(interior,1.75,0.1,1.45,0,0.94,-1.65,lam(0xb8bcc2));
 bx(interior,0.04,0.2,0.04,0.05,0.66,-0.37,M.plast);
 // Mitfahrer-Figuren (zeigen, wer sonst noch im Auto sitzt)
-const dummies=SEATS.map((e,i)=>{const g=new THREE.Group();bx(g,0.42,0.55,0.25,0,-0.32,0.08,lam([0x2e6bd1,0xc0392b,0x27ae60,0x8e44ad][i]));const h=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),lam(0xe0b090));g.add(h);g.position.copy(e);g.position.y-=0.03;g.visible=false;interior.add(g);
+const dummies=SEATS.map((e,i)=>{const g=makePerson([0x2e6bd1,0xc0392b,0x27ae60,0x8e44ad][i],i),h=g.userData.head;g.position.copy(e);g.position.y-=0.03;g.visible=false;interior.add(g);
   if(i===0){h.userData={label:'👋 Dem Fahrer eine klatschen',fn:()=>prank('slap',0),on:()=>mySeat()===1&&g.visible};clickables.push(h);}return g;});
 // Lenkrad
 const wheelG=new THREE.Group();wheelG.position.set(-0.38,0.98,-0.42);wheelG.rotation.x=-0.35;interior.add(wheelG);
@@ -750,10 +776,11 @@ function act(a,arg){click();
   if(a==='heat'&&arg!==NET.seat){msg('Das ist nicht dein Sitz.');return;}
   send({t:'carAct',to:NET.ride,act:a,arg});predict(a,arg);}
 // Mitfahrer sieht das Ergebnis sofort (der Fahrer bestätigt kurz danach)
-function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock'].includes(a))return;applyCarAct(a,arg,0);P.predT=0.8;}
+function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glove'].includes(a))return;applyCarAct(a,arg,0);P.predT=0.8;}
 function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
+  else if(a==='glove'){if(seat>1)return;gloveOpen=!gloveOpen;manualM.visible=gloveOpen;}
   else if(a==='hb'){if(!fr)return;P.hbLock=!P.hbLock;msg((seat?'Beifahrer: ':'')+(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst'));}
   else if(a==='pedal'){if(!fr)return;P.force=arg;P.forceT=1.4;if(seat)msg(arg==='gas'?'😱 Der Beifahrer tritt aufs Gas!':'😱 Der Beifahrer tritt auf die Bremse!',1.5);}
   else if(a==='horn'){if(!fr)return;if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}
@@ -797,7 +824,9 @@ function onNet(m){
     case 'st':handleState(m);break;
     case 'traffic':if(!NET.host)applyTraffic(m.l);break;
     case 'crash':
-      if(m.unbelt!=null){if(m.unbelt===NET.id&&P.belt&&!meOut){P.belt=false;P.beltT=0;AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
+      if(m.walk!==undefined){onWalk(m);break;}
+      if(m.bseat!=null){if(m.car===carId()){seatBelts[m.bseat]=m.bon;seatHands[m.bseat]=m.hand||'';}const rr=NET.remotes.get(m.car);if(rr){rr.belts=rr.belts||{};rr.belts[m.bseat]=m.bon;rr.hands=rr.hands||{};rr.hands[m.bseat]=m.hand||'';}break;}
+      if(m.unbelt!=null){if(m.unbelt===NET.id&&P.belt&&!meOut){P.belt=false;P.beltT=0;sendBelt();AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
       if(m.gl!=null){if(m.car===carId()){glassesBy=m.gl?m.from:null;glassesM.visible=!glassesOn&&!glassesBy;}break;}
       if(m.nudge!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.nudge);if(o)nudge(o,false);}break;}
       if(m.wreck!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.wreck);if(o)wreckVeh(o);}break;}
@@ -817,20 +846,21 @@ function remoteHorn(m){if(!AC)return;const old=NET.horns.get(m.from);if(old){hor
   NET.horns.set(m.from,hornOn(m.f||[400,500],vol,sfx));setTimeout(()=>{const h=NET.horns.get(m.from);if(h){hornOff(h);NET.horns.delete(m.from);}},4000);}
 function getRemote(id){let r=NET.remotes.get(id);if(!r){r={id,type:'car',len:4.6,w:1.85,active:true,s:0,x:0,xT:0,yaw:0,yawT:0,v:0,steer:0,es:0,al:1,win:[0,0,0,0],lock:0,heat:[0,0],ra:[1,0,0.35],key:'',mesh:null,fresh:true,last:0};NET.remotes.set(id,r);}return r;}
 function handleState(m){const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode!=='drive')return;const r=getRemote(m.from),key=(m.car||[]).join()+m.n;
-  if(key!==r.key){r.key=key;r.car=m.car;if(r.mesh)scene.remove(r.mesh);r.mesh=makeVehicleMesh('car',(COLORS[m.car[1]]||COLORS.c_silber)[2],(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0]);
+  if(key!==r.key){r.key=key;r.car=m.car;if(r.mesh)scene.remove(r.mesh);const rc=(COLORS[m.car[1]]||COLORS.c_silber)[2];
+    r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);buildRemoteParts(r,m.car[0],rc);
     const tag=nameTag(m.n||'Fahrer');tag.position.y=2.4;r.mesh.add(tag);scene.add(r.mesh);if(NET.mode==='ride'&&NET.ride===r.id)buildCarMesh(r.car);}
   if(r.fresh||Math.abs(m.s-r.s)>12){r.s=m.s;r.x=m.x;r.yaw=m.yaw;r.fresh=false;r.es=0;}else r.es=m.s+m.v*0.05-r.s;
-  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
+  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
   // Warndreieck anderer Spieler auf der Straße
   if(!(NET.mode==='ride'&&NET.ride===r.id)){const on=m.cs&&m.cs.tri===2;if(on&&!r.triM){r.triM=makeTri();scene.add(r.triM);}if(r.triM){r.triM.visible=!!on;if(on)placeOnRoad(r.triM,m.cs.triS,m.cs.triX);}
     r.coneM=r.coneM||[];syncCones(r.coneM,(m.cs&&m.cs.cp)||[],false);}}
 function updateRemotes(dt){const now=performance.now();
   for(const[id,r]of NET.remotes){if(!r.mesh)continue;if(now-r.last>4000&&!(NET.mode==='ride'&&NET.ride===id)){scene.remove(r.mesh);for(const m of r.coneM||[])scene.remove(m);if(r.triM)scene.remove(r.triM);NET.remotes.delete(id);continue;}
     const c=r.es*Math.min(1,dt*6);r.s+=r.v*dt+c;r.es-=c;r.x+=(r.xT-r.x)*Math.min(1,dt*8);r.yaw+=(r.yawT-r.yaw)*Math.min(1,dt*8);
-    r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);}}
+    r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);if(r.mesh.visible)updateRemoteParts(r,dt);}}
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
-    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0});}
+    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,bt:P.belt?1:0,sm:smokeT>0?1:0});}
 function sendTraffic(dt){if(!NET.online||!NET.host||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 function applyTraffic(l){const map=new Map(traffic.map(v=>[v.id,v])),seen=new Set();
@@ -877,7 +907,7 @@ function vehAI(v,dt){
   // Unfallwagen werden nach kurzer Zeit auf den Standstreifen geschoben (blockieren keine Spur) und später abgeschleppt
   if(v.wreck){v.v=0;v.brk=false;v.bl=2;v.wT=(v.wT||0)+dt;if(v.wT>5){v.lane=3;v.x+=(7.6-v.x)*Math.min(1,dt*0.6);}if(v.wT>45&&Math.abs(v.s-P.s)>150)spawn(v);return;}let gap=1e9,lv=0,isP=false;
   const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||Math.abs(o.x-v.x)>=(w+v.w)/2+0.3)return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
-  for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const d of drivers)see(d,1.85,4.6,d===P);for(const o of OBST)see(o,o.w,o.len,false);
+  for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const d of drivers)see(d,1.85,d===P?4.6:10,d===P);for(const o of OBST)see(o,o.w,o.len,false);
   let target=v.vt;
   if(v.tail&&isP&&gap<200)target=P.v+clamp((gap-7)*0.7,-12,25);
   else{const safe=v.v*1.1+6;if(gap<safe)target=Math.min(target,lv-(safe-gap)*0.3);}
@@ -930,7 +960,7 @@ function updateTraffic(dt){
     if(v.angryT>0){v.angryT-=dt;if(v.flashN>0){v.flashGap-=dt;if(v.flashGap<=0){v.flashT=0.6;v.flashN--;v.flashGap=1.0;}}}
     if(v.flashT>0){v.flashT-=dt;const e=0.6-v.flashT;setFlash(v.mesh,v.flashT>0&&(e<0.15||(e>0.3&&e<0.45)),5);}
     v.ahead=v.s>P.s;placeOnRoad(v.mesh,v.s,v.x);setLights(v.mesh,v.brk,v.bl);}
-  for(const b of breakdowns)setLights(b.mesh,false,2);}
+  for(const b of breakdowns)setLights(b.mesh,false,b.police?0:2);updatePolice();}
 
 // ---- Drängler mit Lichthupe (lokal für den jeweiligen Fahrer) ----
 const TG={v:null,state:'',t:0,n:0,honkT:0,rollT:0,wasLeft:false,outT:0};
@@ -1001,9 +1031,13 @@ function occText(){const cid=carId(),n=NET.online?NET.players.filter(p=>p.id===c
 function collide(){
   const XL=RAIL_L+P.w/2,XR=RAIL_R-P.w/2;
   if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
-  const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns];
-  for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;P.lastHit=o;
-    const m=VT[o.type].mass;
+  const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns],rem=new Set(NET.remotes.values());
+  for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
+    // Multiplayer: Verkehr (vom Host) und andere Spieler kommen leicht verzögert an. Solche Überlappungen nur sanft auflösen,
+    // sonst wird das eigene Auto jedes Bild seitlich weggeschoben und wackelt von Leitplanke zu Leitplanke.
+    const lag=rem.has(o)||(!NET.host&&traffic.includes(o));
+    if(lag&&(ds<0||foot.on||os/(o.len+P.len)>=ox/(o.w+P.w))){if(!foot.on&&ds>=0)P.x-=Math.sign(dx||1)*Math.min(ox,0.04);continue;}
+    P.lastHit=o;const m=VT[o.type].mass;
     if(os/(o.len+P.len)<ox/(o.w+P.w)){
       if(ds>0){const rel=P.v-o.v;P.s=o.s-(o.len+P.len)/2-0.05;const nv=(P.v+o.v*m)/(1+m);P.v=Math.max(0,nv-Math.abs(rel)*0.15);o.v=nv+Math.abs(rel)*0.1/m;crash(Math.abs(rel)*3.6,false);}
       else{const rel=o.v-P.v;P.s=o.s+(o.len+P.len)/2+0.05;P.v+=Math.abs(rel)*0.6;o.v=P.v-1.5;crash(Math.abs(rel)*3.6,true);}
@@ -1051,7 +1085,16 @@ function updateHUD(dt,rpm){hudT-=dt;if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').styl
   const sw=clamp((P.myT-39)/5,0,1);$('sweat').style.opacity=view==='ego'&&!meOut?Math.max(sw,P.hotK||0):0;
   // Figuren der anderen Insassen
   const occ=new Set();if(NET.mode==='ride'){const dr=NET.remotes.get(NET.ride);if(!dr||!dr.ft)occ.add(0);}const carId=NET.mode==='ride'?NET.ride:NET.id;
-  for(const p of NET.players)if(p.mode==='ride'&&p.ride===carId&&p.id!==NET.id)occ.add(p.seat);dummies.forEach((d,i)=>d.visible=occ.has(i));}
+  for(const p of NET.players)if(p.mode==='ride'&&p.ride===carId&&p.id!==NET.id)occ.add(p.seat);for(const s of walkingSeats(carId))occ.delete(s);dummies.forEach((d,i)=>d.visible=occ.has(i));
+  // Gurte: eigener (P.belt) und die der anderen im Auto (kommen übers Netz) – alle sehen dasselbe
+  if(!seatBeltsG){seatBeltsG=SEATS.map((e,i)=>{const b=makeBelt(i);b.visible=false;interior.add(b);setLayer(b,1);return b;});}
+  const ms=mySeat(),dr=NET.mode==='ride'?NET.remotes.get(NET.ride):null;
+  seatBeltsG.forEach((b,i)=>b.visible=i===ms?P.belt&&!foot.on&&!meOut:occ.has(i)&&(i===0&&dr?!!dr.bt:!!seatBelts[i]));
+  dummies.forEach((d,i)=>{const it=d.visible?seatHands[i]||'':'';if(d.userData.item!==it)poseHand(d,it);});}
+let seatBeltsG=null,seatBelts={},seatHands={},beltSendT=0,lastHand='';
+// was ich gerade in der Hand habe (sehen die anderen im Auto und von außen)
+const myHand=()=>foot.on||meOut?'':smokeT>0?'cig':drink.t>=0?'cup':PH.open?'phone':'';
+function sendBelt(){lastHand=myHand();if(NET.online&&NET.mode!=='choose')send({t:'crash',bseat:mySeat(),bon:P.belt?1:0,hand:lastHand,car:carId()});beltSendT=3;}
 
 // ================= EINGABE =================
 const keys={};let view='third',camPref='ego';const look={y:0,p:-0.08};let hornHold=null;
@@ -1131,7 +1174,11 @@ function updateTip(){const tip=$('tip');updateTouchUI();if(TOUCH){tip.style.disp
   const o=show?pickCenter():null;if(o){const l=o.userData.label;tip.textContent=typeof l==='function'?l():l;tip.style.display='block';$('cross').style.background='#ffd75e';}else{tip.style.display='none';$('cross').style.background='#fffc';}
   if(state==='play'&&!locked()){tip.textContent='Klick ins Bild, um dich mit der Maus umzusehen';tip.style.display='block';}}
 
-function setView(v){view=v;camera.layers.set(0);camera.rotation.order='YXZ';
+// Todes-Szene: kurz Zeitlupe, Kinobalken, Kamera erst neben dem Auto (man sieht sich rausfliegen), dann Fahrt um die Figur
+let cineT=-1,slowT=0;
+function setView(v){if(v==='eject'&&view!=='eject'){cineT=0;slowT=1.8;document.body.classList.add('cine');if(!body.userData.fig){const f=makeWalker(0x2e6bd1);scene.remove(f);f.remove(f.userData.tag);f.visible=true;f.position.y=-0.9;body.children.forEach(c=>c.visible=false);body.add(f);body.userData.fig=f;}}
+  if(v!=='eject'){cineT=-1;slowT=0;document.body.classList.remove('cine');}
+  view=v;camera.layers.set(0);camera.rotation.order='YXZ';
   if(v==='ego'||v==='foot'){rig.add(camera);camera.position.copy(EYE);camera.layers.enable(1);if(v==='foot')camera.layers.enable(2);}
   else{scene.add(camera);camera.layers.enable(2);camera.layers.enable(1);rig.updateMatrixWorld(true);camera.position.copy(rig.localToWorld(new V3(0,2.4,7.5)));}}
 
@@ -1364,12 +1411,12 @@ function toggleNews(){const n=$('news'),on=!n.classList.contains('open');
 let glassesOn=false,glassesBy=null;
 function wearGlasses(on){if(on&&glassesBy){msg(pname(glassesBy)+' hat die Brille gerade auf.');return;}glassesOn=on;glassesM.visible=!on&&!glassesBy;click();
   send({t:'crash',gl:on?1:0,car:carId()});}
-function toggleBelt(){if(meOut)return;P.belt=!P.belt;P.beltT=0;AC&&tone(P.belt?660:440,AC.currentTime,0.08,'square',0.06,sfx);msg(P.belt?'Angeschnallt ✔':'Abgeschnallt!');}
+function toggleBelt(){if(meOut)return;P.belt=!P.belt;P.beltT=0;sendBelt();AC&&tone(P.belt?660:440,AC.currentTime,0.08,'square',0.06,sfx);msg(P.belt?'Angeschnallt ✔':'Abgeschnallt!');}
 function buckle(i){if(i===mySeat()){toggleBelt();return;}let id=null;const cid=carId();
   if(NET.online){if(i===0&&NET.mode==='ride')id=NET.ride;else{const p=NET.players.find(q=>q.mode==='ride'&&q.ride===cid&&q.seat===i);if(p)id=p.id;}}
   if(id==null){msg('Da sitzt niemand.');return;}send({t:'crash',unbelt:id,car:cid});click();msg('😈 Du hast '+pname(id)+' abgeschnallt!');}
 const AC_T=[4,12,18,22,26,32,40],acTemp=()=>AC_T[(P.acT||0)+3];
-function updateCabin(dt){if(dispMsgT>0){dispMsgT-=dt;if(dispMsgT<=0)drawDisplay();}P.cab+=(acTemp()-P.cab)*dt/25;const cold=clamp((12-P.cab)/8,0,1),hot=clamp((P.cab-30)/10,0,1);
+function updateCabin(dt){beltSendT-=dt;if(beltSendT<=0||myHand()!==lastHand)sendBelt();if(dispMsgT>0){dispMsgT-=dt;if(dispMsgT<=0)drawDisplay();}P.cab+=(acTemp()-P.cab)*dt/25;const cold=clamp((12-P.cab)/8,0,1),hot=clamp((P.cab-30)/10,0,1);
   if(cold>0.3&&!P.coldMsg){P.coldMsg=1;msg('🥶 Eiskalt hier drin – die Scheiben frieren zu!',3);}if(cold<0.1)P.coldMsg=0;
   if(hot>0.3&&!P.hotMsg){P.hotMsg=1;msg('🥵 Viel zu heiß im Auto!',3);}if(hot<0.1)P.hotMsg=0;
   const ego=view==='ego'&&!meOut&&state==='play';$('frost').style.opacity=ego?cold.toFixed(2):0;P.hotK=hot;
@@ -1411,15 +1458,53 @@ function applyCS(a,x,y){const C=CS;
   else if(a==='place'){C.tri=2;C.triS=+x.toFixed(1);C.triX=+y.toFixed(2);}else if(a==='pick')C.tri=1;
   else if(a==='fill'){C.cool=1;P.engOff=false;P.coolT=rnd(240,480);}
   AC&&tone(a==='door'||a==='hood'||a==='trunk'?120:700,AC.currentTime,0.08,'square',0.05,sfx);}
+// Heckklappe mit Rückleuchten (Brems- und Blinklicht hängen an den Materialien des Fahrzeugs → leuchten wirklich)
+function makeTailgate(G,top,W,variant,cm,u){const tk=new THREE.Group();tk.position.set(0,top,1.5);bx(tk,W-0.02,0.04,0.8,0,0.02,0.4,cm);G.add(tk);
+  const ph=top-0.5,hy=(variant==='sport'?0.6:0.68)-top;bx(tk,W-0.02,ph,0.05,0,-ph/2+0.02,0.775,cm);
+  for(const sd of[-1,1]){bx(tk,0.3,0.12,0.03,sd*(W/2-0.3),hy,0.81,u&&u.tail||lam(0xb01818));bx(tk,0.14,0.11,0.03,sd*(W/2-0.08),hy,0.81,u&&u.blink?u.blink[sd<0?0:1]:lam(0xc87a00));}
+  bx(tk,0.4,0.1,0.02,0,hy-0.1,0.805,lam(0xf2f2f2));return tk;}
+// Sicherheitsgurt als Dreieck (Schultergurt + Beckengurt) vor der Person auf Platz i
+const beltMat=lam(0x23262b);
+function strap(g,a,b,w=0.05){const d=b.clone().sub(a),m=new THREE.Mesh(new THREE.BoxGeometry(w,0.012,d.length()),beltMat);m.position.copy(a).add(b).multiplyScalar(0.5);m.quaternion.setFromUnitVectors(new V3(0,0,1),d.normalize());g.add(m);}
+function makeBelt(i){const e=SEATS[i],sd=i%2?1:-1,g=new THREE.Group(),S=new V3(e.x+sd*0.17,e.y-0.11,e.z-0.1),B=new V3(e.x-sd*0.16,e.y-0.6,e.z-0.11),H=new V3(e.x+sd*0.2,e.y-0.6,e.z-0.11);
+  strap(g,S,B);strap(g,H,B);bx(g,0.05,0.045,0.03,B.x,B.y,B.z-0.01,lam(0xb81c1c));return g;}
+// Person auf dem Sitz: Körper, Kopf, zwei Arme mit Händen; rechte Hand kann Becher, Zigarette oder Handy halten
+function makePerson(col,seat=0){const g=new THREE.Group(),cm=lam(col),skin=lam(0xe0b090);bx(g,0.42,0.55,0.25,0,-0.32,0.08,cm);const h=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),skin);g.add(h);
+  const sd=seat%2?-1:1,arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*0.23,-0.17,0.02);g.add(a);bx(a,0.09,0.09,0.42,0,0,-0.2,cm);const hd=new THREE.Mesh(new THREE.SphereGeometry(0.05,8,6),skin);hd.position.z=-0.43;a.add(hd);return a;});
+  const arm=arms[sd>0?1:0],hand=new THREE.Group();hand.position.z=-0.45;arm.add(hand);// Hand zur Wagenmitte hin
+  const it={cup:new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.03,0.11,10),lam(0xf2efe6)),phone:bx(hand,0.07,0.13,0.012,0,0.03,0,lam(0x111318)),
+    cig:(()=>{const c=new THREE.Group(),s=new THREE.Mesh(new THREE.CylinderGeometry(0.005,0.005,0.08,6),lam(0xf4f4f0));s.rotation.x=Math.PI/2;c.add(s);const t=new THREE.Mesh(new THREE.SphereGeometry(0.007,6,4),new THREE.MeshBasicMaterial({color:0xff4a10}));t.position.z=-0.04;c.add(t);return c;})()};
+  it.cup.position.y=0.04;hand.add(it.cup,it.cig);for(const k in it)it[k].visible=false;
+  g.userData={head:h,arms,arm,it,item:'',drv:seat===0};poseHand(g,'');return g;}
+// Arme: Fahrer hält das Lenkrad, andere liegen im Schoß; mit Gegenstand geht die Hand Richtung Gesicht
+function poseHand(g,item){const u=g.userData;if(!u.arms)return;u.item=item;
+  for(const a of u.arms){a.rotation.set(u.drv?-0.25:-0.75,0,0);}
+  if(item){u.arm.rotation.set(item==='phone'?0.35:0.75,(u.arm===u.arms[1]?1:-1)*0.55,0);}
+  for(const k in u.it)u.it[k].visible=k===item;}
+const PCOL=[0x2e6bd1,0xc0392b,0x27ae60,0x8e44ad];
+// Autos der anderen Spieler: gleiche Bauweise wie das eigene – durchsichtige Scheiben, Innenraum, Insassen mit Gurt, bewegliche Türen/Hauben
+function buildRemoteParts(r,variant,col){const W=1.85,bh=variant==='sport'?0.5:0.62,top=0.3+bh,ch=1.62-top,cm=lam(col),G=new THREE.Group();r.mesh.add(G);
+  const dgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});
+  const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);G.add(hd);
+  const tk=makeTailgate(G,top,W,variant,cm,r.mesh.userData);
+  const doors=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len])=>{const d=new THREE.Group();d.position.set(sd*(W/2+0.012),0,z0);
+    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.02,ch-0.08,len*0.86,-sd*0.12,top+ch/2,len/2,dgl);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);G.add(d);return d;});
+  const sm=lam(0x2b2f36);for(const e of SEATS){bx(G,0.46,0.1,0.5,e.x,0.66,e.z-0.05,sm);bx(G,0.46,0.62,0.1,e.x,0.98,e.z+0.24,sm);}
+  bx(G,W-0.12,0.26,0.34,0,0.84,-0.78,lam(0x1d1f22));bx(G,0.6,0.3,0.45,0,0.65,-1.62,lam(0x6a6f76));bx(G,W-0.16,0.03,0.72,0,0.505,1.9,lam(0x26292e));
+  const sw=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.022,8,20),lam(0x1d1f22));sw.position.set(-0.38,0.98,-0.42);sw.rotation.x=-0.35;G.add(sw);
+  const ppl=SEATS.map((e,i)=>{const p=makePerson(PCOL[i],i);p.position.copy(e);p.position.y-=0.03;G.add(p);const b=makeBelt(i);G.add(b);return{p,b};});
+  r.parts={hd,tk,doors,ppl};}
+function updateRemoteParts(r,dt){const R=r.parts;if(!R)return;const k=Math.min(1,dt*5),c=r.cs||{};
+  R.hd.rotation.x+=((c.hood?1.15:0)-R.hd.rotation.x)*k;R.tk.rotation.x+=((c.trunk?-1.85:0)-R.tk.rotation.x)*k;
+  R.doors.forEach((d,i)=>{d.rotation.y+=(((c.door||[])[i]?(i%2?1:-1)*1.05:0)-d.rotation.y)*k;});
+  const occ=new Set();if(!r.ft)occ.add(0);for(const p of NET.players)if(p.mode==='ride'&&p.ride===r.id)occ.add(p.seat);for(const s of walkingSeats(r.id))occ.delete(s);
+  R.ppl.forEach((q,i)=>{q.p.visible=occ.has(i);q.b.visible=occ.has(i)&&(i===0?!!r.bt:!!(r.belts&&r.belts[i]));const it=(r.hands&&r.hands[i])||'';if(q.p.userData.item!==it)poseHand(q.p,it);});}
 function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.Group();extClick=[];
   const W=1.85,bh=variant==='sport'?0.5:0.62,top=0.3+bh,ch=1.62-top,cm=lam(col),dgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false}),G=partsG,gray=lam(0x6a6f76),blk=lam(0x1d1f22),sil=lam(0xb9bec4);
   const ck=(o,label,fn)=>o.traverse(c=>{if(c.isMesh){c.userData={label,fn};extClick.push(c);}});
   const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);G.add(hd);ck(hd,()=>CS.hood?'Motorhaube schließen':'Motorhaube öffnen',()=>cAct('hood',CS.hood?0:1));
   // Heckklappe wie beim echten Kombi: Deckel + Rückwand bis zur Stoßstange schwingen zusammen nach oben
-  const tk=new THREE.Group();tk.position.set(0,top,1.5);bx(tk,W-0.02,0.04,0.8,0,0.02,0.4,cm);G.add(tk);
-  {const ph=top-0.5,hy=(variant==='sport'?0.6:0.68)-top;bx(tk,W-0.02,ph,0.05,0,-ph/2+0.02,0.775,cm);
-    for(const sd of[-1,1]){bx(tk,0.3,0.12,0.03,sd*(W/2-0.3),hy,0.81,lam(0xb01818));bx(tk,0.12,0.1,0.03,sd*(W/2-0.08),hy,0.81,lam(0xc87a00));}
-    bx(tk,0.4,0.1,0.02,0,hy-0.1,0.805,lam(0xf2f2f2));}ck(tk,()=>CS.trunk?'Kofferraum schließen':'Kofferraum öffnen',()=>cAct('trunk',CS.trunk?0:1));
+  const tk=makeTailgate(G,top,W,variant,cm,exterior&&exterior.userData);ck(tk,()=>CS.trunk?'Kofferraum schließen':'Kofferraum öffnen',()=>cAct('trunk',CS.trunk?0:1));
   const doors=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len],i)=>{const d=new THREE.Group();d.position.set(sd*(W/2+0.012),0,z0);
     bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.02,ch-0.08,len*0.86,-sd*0.12,top+ch/2,len/2,dgl);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
     G.add(d);ck(d,()=>i===mySeat()&&CS.door[i]?'🚪 Einsteigen':(CS.door[i]?'Tür schließen':'Tür öffnen')+` (Platz ${i+1})`,()=>{if(i===mySeat()&&CS.door[i]){enterCar();return;}cAct('door',i,CS.door[i]?0:1);});return d;});
@@ -1528,6 +1613,32 @@ function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;le
   if(hitT>=0){hitT+=dt;carryG.rotation.x=-Math.sin(Math.min(1,hitT/0.35)*Math.PI)*1.3;if(hitT>0.35){hitT=-1;carryG.rotation.x=0;}}
   const fs=P.s-foot.z,fx=P.x+foot.x,own=NET.mode==='ride'?NET.remotes.get(NET.ride):null;
   for(const o of[...traffic,...localVeh,...NET.remotes.values()]){if(o===own||!o.active||!o.mesh||o.v<1.5)continue;if(Math.abs(o.s-fs)<o.len/2+0.25&&Math.abs(o.x-fx)<o.w/2+0.25){runOver(o);return;}}}
+// ================= SPIELFIGUREN ZU FUSS (für die anderen sichtbar, mit Warnweste) =================
+const walkers=new Map();let walkSendT=0,walkSent=false;
+function makeWalker(col){const g=new THREE.Group(),cm=lam(col),skin=lam(0xe0b090),jeans=lam(0x2c3e5a),shoe=lam(0x1a1a1a);
+  const legs=[-1,1].map(s=>{const l=new THREE.Group();l.position.set(s*0.11,0.88,0);g.add(l);bx(l,0.15,0.84,0.17,0,-0.42,0,jeans);bx(l,0.16,0.08,0.26,0,-0.84,-0.04,shoe);return l;});
+  bx(g,0.44,0.6,0.25,0,1.18,0,cm);const h=new THREE.Mesh(new THREE.SphereGeometry(0.13,12,10),skin);h.position.y=1.62;g.add(h);bx(g,0.27,0.08,0.26,0,1.73,0.01,lam(0x4a3220));
+  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*0.29,1.44,0);g.add(a);bx(a,0.11,0.58,0.12,0,-0.29,0,cm);const hd=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,6),skin);hd.position.y=-0.6;a.add(hd);return a;});
+  // Warnweste: gelb mit silbernen Reflexstreifen
+  const vest=new THREE.Group();g.add(vest);bx(vest,0.47,0.5,0.28,0,1.2,0,lam(0xf2e600));for(const y of[1.05,1.3])bx(vest,0.48,0.04,0.29,0,y,0,lam(0xd8d8d8));vest.visible=false;
+  const tag=nameTag('');tag.position.y=2.05;g.add(tag);g.userData={legs,arms,vest,tag};g.visible=false;scene.add(g);return g;}
+function onWalk(m){let w=walkers.get(m.from);if(!m.walk){if(w){w.g.visible=false;w.on=false;}return;}
+  if(!w){w={g:makeWalker(PCOL[(m.seat||0)%4]),x:m.walk[0],z:m.walk[1],ph:0};walkers.set(m.from,w);w.g.remove(w.g.userData.tag);const t=nameTag(pname(m.from));t.position.y=2.05;w.g.add(t);}
+  Object.assign(w,{on:true,car:m.car,seat:m.seat,tx:m.walk[0],tz:m.walk[1],yaw:m.walk[2],vest:!!m.walk[3],last:performance.now()});}
+const _wv=new V3();
+function updateWalkers(dt){
+  // eigene Position senden (10× pro Sekunde), beim Einsteigen einmal "weg"
+  if(foot.on&&!meOut&&NET.online){walkSendT-=dt;if(walkSendT<=0){walkSendT=0.1;walkSent=true;send({t:'crash',walk:[+foot.x.toFixed(2),+foot.z.toFixed(2),+look.y.toFixed(2),foot.vest?1:0],seat:mySeat(),car:carId()});}}
+  else if(walkSent){walkSent=false;send({t:'crash',walk:0,car:carId()});}
+  const now=performance.now();
+  for(const[id,w]of walkers){if(w.on&&now-w.last>3000)w.on=false;let base=null;
+    if(w.on){if(w.car===carId())base=rig;else{const r=NET.remotes.get(w.car);if(r&&r.mesh)base=r.mesh;}}
+    w.g.visible=!!base;if(!base)continue;const ox=w.x,oz=w.z;w.x+=(w.tx-w.x)*Math.min(1,dt*10);w.z+=(w.tz-w.z)*Math.min(1,dt*10);
+    const sp=Math.hypot(w.x-ox,w.z-oz)/Math.max(dt,1e-3);w.ph+=dt*sp*4;const sw=sp>0.2?Math.sin(w.ph)*Math.min(0.7,sp*0.3):0;
+    const u=w.g.userData;u.legs[0].rotation.x=sw;u.legs[1].rotation.x=-sw;u.arms[0].rotation.x=-sw*0.8;u.arms[1].rotation.x=sw*0.8;u.vest.visible=w.vest;
+    base.updateMatrixWorld();w.g.position.copy(base.localToWorld(_wv.set(w.x,0,w.z)));w.g.rotation.y=base.rotation.y+w.yaw;}}
+// Sitze von Spielern, die gerade draußen herumlaufen (deren Figur im Auto ausblenden)
+const walkingSeats=car=>{const s=new Set();for(const w of walkers.values())if(w.on&&w.car===car)s.add(w.seat);return s;};
 function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   T.hd.rotation.x+=((CS.hood?1.15:0)-T.hd.rotation.x)*k;T.tk.rotation.x+=((CS.trunk?-1.85:0)-T.tk.rotation.x)*k;
   T.doors.forEach((d,i)=>{d.rotation.y+=((CS.door[i]?(i%2?1:-1)*1.05:0)-d.rotation.y)*k;});
@@ -1704,7 +1815,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
 function rideUpdate(){const r=NET.remotes.get(NET.ride);if(!r)return;
   P.s=r.s;P.x=r.x;P.yaw=r.yaw;P.v=r.v;P.steer=r.steer;P.alive=!!r.al;P.brk=!!r.br;P.win=r.win||P.win;if(r.cs)Object.assign(CS,r.cs);
   // eigene Eingabe gerade erst gemacht: kurz nicht vom (älteren) Fahrer-Stand überschreiben
-  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
+  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
   if(r.ra&&!(P.predT>0)){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
   if(lastRideS!==null){const ds=P.s-lastRideS;if(ds>0&&ds<50)addDist(ds);}lastRideS=P.s;rpm=1200+((P.v*3.6)%45)/45*3800;P.thr=false;}
 function addDist(ds){P.dist+=ds;P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
@@ -1721,7 +1832,7 @@ function update(dt){
   const mySeat=NET.mode==='ride'?NET.seat:0,tgt=[22,30,37,46][mySeat<2?P.heat[mySeat]:0];P.myT+=(tgt-P.myT)*dt/35;
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
   for(let i=0;i<4;i++)winMeshes[i].position.y=1.27-P.win[i]*0.6;
-  updateRemotes(dt);updateTraffic(dt);updateLocalVeh(dt);updateChunks(P.s);
+  updateRemotes(dt);updateWalkers(dt);updateTraffic(dt);updateLocalVeh(dt);updateChunks(P.s);
   P.flashT=Math.max(0,P.flashT-dt);if(exterior){const e=0.6-P.flashT;const fo=P.flashT>0&&(e<0.15||(e>0.3&&e<0.45));setFlash(exterior,fo,5);egoFlash.visible=fo&&NET.mode==='drive';setLights(exterior,P.brk,P.blink||0);}
   const bo=!!P.blink&&blinkOn();if(bo!==P.lastBo){P.lastBo=bo;if(P.blink&&AC&&state==='play')tone(bo?1400:1000,AC.currentTime,0.025,'square',0.05,carG);}
   sendState(dt);sendTraffic(dt);
@@ -1748,7 +1859,10 @@ function render(dt){
     frameNo++;const si=frameNo&1;renderer.setRenderTarget(sideRT[si]);renderer.render(scene,sideCams[si]);renderer.setRenderTarget(null);}
   else if(view==='foot'){camera.position.set(foot.x,1.62+Math.sin(foot.bob)*0.03,foot.z);camera.rotation.set(look.p,look.y,0);drunkSway();}
   else if(view==='third'){rig.updateMatrixWorld(true);const des=rig.localToWorld(tpOffset());camera.position.lerp(des,1-Math.exp(-dt*8));camera.lookAt(rig.localToWorld(new V3(0,1,-3)));}
-  else{const des=body.position.clone().add(new V3(3,2.5,7));camera.position.lerp(des,1-Math.exp(-dt*4));camera.lookAt(body.position);}
+  else{cineT=Math.max(0,cineT)+dt;let des;
+    if(cineT<1.5){rig.updateMatrixWorld(true);des=rig.localToWorld(new V3(3.4,1.7,-4.2));camera.position.lerp(des,cineT<0.05?1:1-Math.exp(-dt*25));}// seitlich vor dem Auto: Blick auf Scheibe und Körper
+    else{const a=cineT*0.45;des=body.position.clone().add(new V3(Math.sin(a)*6.5,2.4,Math.cos(a)*6.5));camera.position.lerp(des,1-Math.exp(-dt*2.5));}
+    camera.lookAt(body.position);}
   renderer.render(scene,camera);}
 
 // ================= MENÜS & SITZWAHL =================
@@ -1903,7 +2017,9 @@ let last=performance.now();
 setLoad(70);
 P.x=LANE_X[1];updateChunks(0);buildCarMesh(myCar());drawRadio();drawDisplay();drawCluster(1000);setView('third');
 renderer.compile(scene,camera);setLoad(100);
-requestAnimationFrame(function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,(now-last)/1000);last=now;
+requestAnimationFrame(function frame(now){requestAnimationFrame(frame);const rdt=Math.min(0.05,(now-last)/1000);last=now;
+  // Zeitlupe während der Todes-Szene (nur für einen selbst; Mitspieler im Raum laufen normal weiter)
+  let dt=rdt;if(slowT>0&&state==='play'){slowT-=rdt;if(!NET.players.some(p=>p.id!==NET.id))dt=rdt*0.3;}
   // Pause: alles eingefroren (Auto, Verkehr, Wetter). Nur wenn andere Mitspieler im Raum sind, läuft die Welt für sie weiter.
   const others=NET.online&&NET.players.some(p=>p.id!==NET.id);
   if(state==='play'||(started&&others&&NET.mode!=='choose'&&state!=='connect'))update(dt);render(dt);});
