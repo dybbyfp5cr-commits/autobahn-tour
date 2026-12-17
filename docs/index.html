@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Autobahn Tour</title>
 <style>
 *{box-sizing:border-box}
@@ -14,6 +14,16 @@ canvas{display:block}
 .sign{background:#1f4fa8;border:4px solid #fff;border-radius:10px;padding:10px 26px;font-weight:800;font-size:40px;letter-spacing:1px;box-shadow:0 6px 30px #0008}
 .bar{width:280px;height:10px;background:#222;border-radius:5px;overflow:hidden;margin-top:22px}
 .bar>div{height:100%;width:10%;background:linear-gradient(90deg,#1e6fd9,#4fc3ff);transition:width .25s}
+/* Touch-Steuerung (Handy/Tablet) */
+#tUI{display:none;position:fixed;inset:0;pointer-events:none;z-index:11;user-select:none;-webkit-user-select:none}
+body.touch #tUI{display:block}body.touch #help,body.touch #cross{display:none!important}body.touch canvas{touch-action:none}
+#tUI .tb{pointer-events:auto;touch-action:none;position:absolute;display:flex;align-items:center;justify-content:center;border-radius:18px;background:#0008;border:2px solid #fff5;color:#fff;font:bold 15px sans-serif;-webkit-tap-highlight-color:transparent}
+#tUI .tb.on{background:#fff4;border-color:#fff}
+#tSteer,#tPed{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));display:none}#tSteer{left:calc(16px + env(safe-area-inset-left))}#tPed{right:calc(16px + env(safe-area-inset-right))}
+#tSteer .tb,#tPed .tb{position:relative;display:inline-flex;width:84px;height:84px;margin:0 6px;font-size:30px}#tPed .tb.gas{height:120px;background:#1d5a2a99}#tPed .tb.brk{background:#7a1d1d99}
+#tTop{position:absolute;top:calc(44px + env(safe-area-inset-top));right:8px;display:flex;flex-direction:column;gap:6px}#tTop .tb{position:relative;width:46px;height:40px;font-size:18px;border-radius:12px}
+#tJoy{position:absolute;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:#0006;border:2px solid #fff5;display:none;pointer-events:auto;touch-action:none}
+#tJoy i{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:#fffa}
 #hotbar{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);display:none;background:#000a;border:2px solid #fff6;border-radius:12px;padding:6px 12px;font-size:26px;color:#fff;cursor:pointer;z-index:12}
 #hotbar small{font-size:11px;margin-left:4px;opacity:.8}#hotbar.ringing{animation:ring .4s infinite alternate;border-color:#2ecc71}
 @keyframes ring{from{transform:translateX(-50%) rotate(-8deg)}to{transform:translateX(-50%) rotate(8deg)}}
@@ -160,6 +170,13 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <div id="tip"></div><div id="cross"></div>
   <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Y/C Blinker · Q Hupe+Lichthupe · H Hupe · Tür anklicken: Aus-/Einsteigen · G Gurt · J Mittelfinger · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
   <div id="hotbar">📱<small>P</small></div>
+  <div id="tUI">
+    <div id="tSteer"><div class="tb" data-k="KeyA">◀</div><div class="tb" data-k="KeyD">▶</div></div>
+    <div id="tPed"><div class="tb brk" data-k="KeyS">🛑</div><div class="tb gas" data-k="KeyW">⏫</div></div>
+    <div id="tJoy"><i></i></div>
+    <div id="tTop"><div class="tb" data-k="Escape">⏸</div><div class="tb" data-k="KeyG">⛓</div><div class="tb" data-k="KeyX">🎥</div><div class="tb dr" data-k="KeyH">📯</div>
+      <div class="tb dr" data-k="KeyQ">💡</div><div class="tb dr" data-k="KeyY">⬅</div><div class="tb dr" data-k="KeyC">➡</div><div class="tb" data-k="KeyJ">🖕</div><div class="tb" data-k="Space" id="tHb">(P)</div></div>
+  </div>
   <div id="chat"></div>
 </div>
 <input id="chatIn" maxlength="120" placeholder="Nachricht … (Enter senden, Esc abbrechen)">
@@ -1026,11 +1043,48 @@ addEventListener('keyup',e=>{keys[e.code]=false;const k=(e.key||'').toLowerCase(
 // Maus ist fixiert (Pointer Lock): bewegen = umsehen, Linksklick = Knopf in der Bildmitte drücken
 const ray=new THREE.Raycaster();ray.layers.enableAll();const CENTER=new THREE.Vector2(0,0);
 let pickUV=null;
-function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:mySeat()>=2?2.6:2.1);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
+// Handy/Tablet erkennen (iPad meldet sich als Mac, hat aber Touchpunkte)
+const TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>1&&/Mac|iPad|iPhone|Android/.test(navigator.userAgent));
+if(TOUCH)document.body.classList.add('touch');
+let pickPt=null;
+function pickCenter(){ray.setFromCamera(pickPt||CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:mySeat()>=2?2.6:2.1);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
 const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDefault());
-const locked=()=>document.pointerLockElement===cvs;
-function lockMouse(){try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
-cvs.addEventListener('mousedown',e=>{if(state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0){if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();}});
+const locked=()=>TOUCH?state==='play':document.pointerLockElement===cvs;
+function lockMouse(){if(TOUCH)return;try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+cvs.addEventListener('mousedown',e=>{if(TOUCH||state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0)useClick();});
+function useClick(){{if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();}}
+// ---- Touch: wischen = umsehen, zwei Finger = Zoom, tippen = an der Stelle drücken ----
+const tch=new Map();let pinchD=0;
+cvs.addEventListener('touchstart',e=>{e.preventDefault();initAudio();for(const t of e.changedTouches)tch.set(t.identifier,{x:t.clientX,y:t.clientY,x0:t.clientX,y0:t.clientY,t0:performance.now(),mv:0});
+  if(tch.size===2){const[a,b]=[...tch.values()];pinchD=Math.hypot(a.x-b.x,a.y-b.y);}},{passive:false});
+cvs.addEventListener('touchmove',e=>{e.preventDefault();if(state!=='play')return;
+  if(tch.size>=2){for(const t of e.changedTouches){const p=tch.get(t.identifier);if(p){p.x=t.clientX;p.y=t.clientY;p.mv=99;}}const[a,b]=[...tch.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinchD>0){const r=d/pinchD;if(view==='ego')zoom=clamp(zoom*r,1,5);else if(view==='third')tp.dist=clamp(tp.dist/r,4,18);}pinchD=d;return;}
+  for(const t of e.changedTouches){const p=tch.get(t.identifier);if(!p)continue;const dx=t.clientX-p.x,dy=t.clientY-p.y;p.x=t.clientX;p.y=t.clientY;p.mv+=Math.abs(dx)+Math.abs(dy);
+    const sn=save.set.sens*0.006;if(view==='third'){tp.yaw=clamp(tp.yaw-dx*sn,-2.8,2.8);tp.pitch=clamp(tp.pitch+dy*sn*0.8,0.03,1.35);}
+    else if(view==='ego'||view==='foot'){const z=view==='foot'?1:zoom;look.y=view==='foot'?look.y+dx*sn/z:clamp(look.y+dx*sn/z,-2.6,2.6);look.p=clamp(look.p+dy*sn/z,-1.45,0.7);}}},{passive:false});
+function touchEnd(e){for(const t of e.changedTouches){const p=tch.get(t.identifier);tch.delete(t.identifier);
+    if(p&&p.mv<12&&performance.now()-p.t0<400&&state==='play'&&(view==='ego'||view==='foot')){const r=cvs.getBoundingClientRect();pickPt=new THREE.Vector2((t.clientX-r.left)/r.width*2-1,-(t.clientY-r.top)/r.height*2+1);useClick();pickPt=null;}}
+  if(tch.size<2)pinchD=0;}
+cvs.addEventListener('touchend',touchEnd);cvs.addEventListener('touchcancel',touchEnd);
+// Touch-Knöpfe senden dieselben Tasten wie die Tastatur
+const keyOf=c=>c.startsWith('Key')?c.slice(3).toLowerCase():c==='Space'?' ':c;
+const tKey=(c,down)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:c,key:keyOf(c)}));
+document.querySelectorAll('#tUI .tb').forEach(b=>{const c=b.dataset.k;
+  b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();initAudio();b.classList.add('on');tKey(c,true);},{passive:false});
+  const up=e=>{e.preventDefault();b.classList.remove('on');tKey(c,false);};b.addEventListener('touchend',up);b.addEventListener('touchcancel',up);});
+// Joystick zum Laufen (zu Fuß)
+const joy=$('tJoy'),jKnob=joy.querySelector('i');let joyId=null;
+function joyMove(t){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(t.clientX-cx)/55,dy=(t.clientY-cy)/55;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
+  jKnob.style.transform=`translate(${dx*45}px,${dy*45}px)`;keys.KeyW=dy<-0.35;keys.KeyS=dy>0.35;keys.KeyA=dx<-0.35;keys.KeyD=dx>0.35;keys.ShiftLeft=m>0.95;}
+function joyEnd(){joyId=null;jKnob.style.transform='';keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=keys.ShiftLeft=false;}
+joy.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();const t=e.changedTouches[0];joyId=t.identifier;joyMove(t);},{passive:false});
+joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joyId)joyMove(t);},{passive:false});
+joy.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===joyId)joyEnd();});joy.addEventListener('touchcancel',joyEnd);
+// passende Bedienelemente einblenden
+function updateTouchUI(){if(!TOUCH)return;const pl=state==='play',drv=pl&&NET.mode==='drive'&&!foot.on&&!meOut&&!P.over;
+  $('tSteer').style.display=$('tPed').style.display=drv?'block':'none';const ft=pl&&foot.on;joy.style.display=ft?'block':'none';if(!ft&&joyId!=null)joyEnd();
+  $('tTop').style.display=pl?'flex':'none';document.querySelectorAll('#tTop .dr').forEach(b=>b.style.display=drv?'flex':'none');$('tHb').style.display=drv?'flex':'none';}
 const tp={yaw:0,pitch:0.2,dist:7.6};
 addEventListener('mousemove',e=>{if(state!=='play')return;const sn=save.set.sens;
   if(view==='third'&&(e.buttons&2)){tp.yaw=clamp(tp.yaw-e.movementX*0.005*sn,-2.8,2.8);tp.pitch=clamp(tp.pitch+e.movementY*0.004*sn,0.03,1.35);return;}
@@ -1040,7 +1094,7 @@ cvs.addEventListener('wheel',e=>{if(view==='third')tp.dist=clamp(tp.dist+e.delta
 function applyZoom(){const f=view==='ego'?72/zoom:72;if(Math.abs(camera.fov-f)>0.01){camera.fov+= (f-camera.fov)*0.25;camera.updateProjectionMatrix();}}
 const tpOffset=()=>new V3(Math.sin(tp.yaw)*Math.cos(tp.pitch)*tp.dist,1+Math.sin(tp.pitch)*tp.dist,Math.cos(tp.yaw)*Math.cos(tp.pitch)*tp.dist);
 document.addEventListener('pointerlockchange',()=>{if(!locked()&&state==='play'&&!PH.open)pause();if(locked()&&PH.open)closePhone(true);});
-function updateTip(){const tip=$('tip');const show=state==='play'&&(view==='ego'||view==='foot')&&locked();$('cross').style.display=show?'block':'none';
+function updateTip(){const tip=$('tip');updateTouchUI();if(TOUCH){tip.style.display='none';return;}const show=state==='play'&&(view==='ego'||view==='foot')&&locked();$('cross').style.display=show?'block':'none';
   const o=show?pickCenter():null;if(o){const l=o.userData.label;tip.textContent=typeof l==='function'?l():l;tip.style.display='block';$('cross').style.background='#ffd75e';}else{tip.style.display='none';$('cross').style.background='#fffc';}
   if(state==='play'&&!locked()){tip.textContent='Klick ins Bild, um dich mit der Maus umzusehen';tip.style.display='block';}}
 
@@ -1585,7 +1639,7 @@ function renderSettings(){const S=save.set;
     el.oninput=()=>{S[key]=+el.value;out.textContent=fmtv(S[key]);if(key==='rvol')radio.vol=S.rvol;applySeat();persist();};};
   bind('seatH','seatH',v=>(v>0?'+':'')+v+' cm');bind('seatZ','seatZ',v=>(v>0?'+':'')+v+' cm');bind('sens','sens',v=>v.toFixed(1)+'×');bind('rvol','rvol',v=>Math.round(v*100)+' %');}
 $('bSettings').onclick=()=>{state='settings';show('settings');renderSettings();};
-function show(id){for(const s of screens)$(s).classList.toggle('show',s===id);$('hud').classList.toggle('show',id===null);}
+function show(id){for(const s of screens)$(s).classList.toggle('show',s===id);$('hud').classList.toggle('show',id===null);try{updateTouchUI();}catch(e){}}
 function toMenu(){closePhone(true);$('chatIn').style.display='none';if(document.pointerLockElement)document.exitPointerLock();state='menu';show('menu');$('menuPts').textContent='💰 '+fmt(save.points)+' Punkte';persist();if(AC)AC.suspend();$('flash').style.opacity=0;$('sweat').style.opacity=0;hornRelease();for(const k in keys)keys[k]=false;}
 $('bNameOk').onclick=()=>{const n=$('nameIn').value.trim().slice(0,16);if(!n){$('nameIn').focus();return;}save.name=n;persist();onPlay();};
 $('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('bNameOk').click();});
