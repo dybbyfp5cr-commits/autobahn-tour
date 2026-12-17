@@ -22,7 +22,7 @@ canvas{display:block}
 #chatIn{position:fixed;left:14px;bottom:60px;width:380px;display:none;z-index:40;font-size:15px;padding:8px;border-radius:8px;border:2px solid #2ecc71;background:#111;color:#fff}
 #phoneBox{position:fixed;right:40px;bottom:30px;display:none;z-index:35;border:7px solid #111;border-radius:26px;box-shadow:0 10px 40px #000c;background:#000}
 #phoneBox canvas{width:270px;height:540px;display:block;border-radius:19px;cursor:pointer}
-#blitz{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:25}
+#blitz{position:fixed;inset:0;background:#ff1a1a;opacity:0;pointer-events:none;z-index:25}
 #name{background:radial-gradient(ellipse at 50% 30%,#1b3a63cc,#0d1117ee 75%)}
 #menu,#shop,#invite,#pause,#seats,#connect{background:radial-gradient(ellipse at 50% 30%,#1b3a63cc,#0d1117ee 75%)}
 .btn{background:#1f4fa8;color:#fff;border:2px solid #fff3;border-radius:10px;padding:12px 26px;font-size:20px;font-weight:700;cursor:pointer;margin:7px;min-width:240px;transition:.15s}
@@ -844,9 +844,11 @@ function hasCam(k){return k>4&&k%5===0&&hash01(k)<0.1;}
 function camS(k){return k*CH+170;}
 function nextCam(){const k0=Math.floor(P.s/CH);for(let k=k0;k<k0+40;k++)if(hasCam(k)&&camS(k)>P.s)return camS(k)-P.s;return null;}
 function checkCam(ps){if(meOut||!P.alive)return;const k=Math.floor(P.s/CH);for(const kk of[k-1,k])if(hasCam(kk)){const cs=camS(kk);if(ps<cs&&P.s>=cs&&P.v*3.6>130)blitz(P.v*3.6);}}
-function blitz(kmh){const f=$('blitz');f.style.transition='none';f.style.opacity=0.92;void f.offsetWidth;f.style.transition='opacity 0.9s';f.style.opacity=0;
+function blitz(kmh){const f=$('blitz');f.style.transition='none';f.style.opacity=0.6;void f.offsetWidth;f.style.transition='opacity 0.9s';f.style.opacity=0;
   if(NET.mode!=='drive'){msg('📸 Geblitzt! Euer Fahrer war zu schnell.',3);return;}
-  P.bStreak=(P.bStreak||0)+1;P.bDecay=40;const fine=10*P.bStreak;save.points=Math.max(0,save.points-fine);
+  // Bußgeld nach Überschreitung, Wiederholungstäter zahlen je Blitzer in Folge +50 %
+  const ex=kmh-130,base=ex<=10?10:ex<=20?20:ex<=30?35:ex<=40?50:Math.round(50+(ex-40)*1.5);
+  P.bStreak=(P.bStreak||0)+1;P.bDecay=40;const fine=Math.round(base*(1+0.5*(P.bStreak-1)));save.points=Math.max(0,save.points-fine);
   msg(`📸 Geblitzt! ${Math.round(kmh)} km/h bei erlaubten 130\n−${fine} Münzen`+(P.bStreak>1?` (${P.bStreak}× in Folge)`:''),4);}
 let signMat=null;
 function camMeshes(grp,k){const cs=camS(k),cam=new THREE.Group();
@@ -967,7 +969,7 @@ function phoneUpdate(dt){
   if(PH.dialing){PH.dialT+=dt;if(PH.dialT>26){addLog('',pname(PH.dialing)+' nimmt nicht ab');PH.dialing=null;if(PH.call&&PH.call.mem.size<2)PH.call=null;}}
   if(PH.call&&NET.online)for(const id of PH.call.mem)if(id!==myId()&&!NET.players.some(p=>p.id===id)){PH.call.mem.delete(id);addLog('','Verbindung zu einem Teilnehmer verloren');if(PH.call.mem.size<2&&!PH.dialing){PH.call=null;break;}}
   if(NET.mode!=='choose'&&!meOut){const d=nextCam();if(d!=null&&d<1000){const key=Math.round(P.s+d);if(PH.warned!==key){PH.warned=key;const dd=Math.round(d/50)*50;
-    phNote('⚠ Blitzer.ai: Blitzer in '+dd+' m! Limit 130');msg('📸 Blitzer.ai: Blitzer in '+dd+' m – Limit 130 km/h',3.5);if(AC){const t=AC.currentTime;tone(1320,t,0.1,'square',0.06,sfx);tone(1320,t+0.16,0.1,'square',0.06,sfx);}}}}
+    phNote('⚠ Blitzer.ai: Blitzer in '+dd+' m! Limit 130');if(AC){const t=AC.currentTime;tone(1320,t,0.1,'square',0.06,sfx);tone(1320,t+0.16,0.1,'square',0.06,sfx);}}}}
   if(P.bStreak>0){P.bDecay-=dt;if(P.bDecay<=0){P.bStreak--;P.bDecay=40;}}
   PH.notT-=dt;phScreen.material=NET.mode==='drive'?phMatOn:phMatOff;
   const hb=$('hotbar');hb.style.display=NET.mode==='ride'?'block':'none';hb.classList.toggle('ringing',!!PH.ring);
