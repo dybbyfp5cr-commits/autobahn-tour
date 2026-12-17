@@ -68,6 +68,13 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
 #cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fffc;box-shadow:0 0 3px #000;display:none}
 #help{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:12px;color:#ddd;text-shadow:0 1px 4px #000;white-space:nowrap}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#fffbe8,transparent 70%);opacity:0;z-index:4}
+.man .sec{background:#1e2533;border:1px solid #fff1;border-radius:10px;padding:10px 14px;margin:10px 0}
+.man h4{margin:0 0 4px;font-size:16px}.man p{margin:3px 0;font-size:13px;color:#cbd3e0;line-height:1.4}
+.man .steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.man .steps span{background:#0d1219;border:1px solid #fff2;border-radius:8px;padding:4px 8px;font-size:13px;white-space:nowrap}
+.man .steps i{color:#8ab;font-style:normal}
+#manual{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1deg);width:min(720px,92vw);max-height:84vh;overflow:auto;z-index:6;display:none;pointer-events:none;
+  background:#f3efe3;color:#222;padding:18px 24px;border-radius:6px;box-shadow:0 10px 50px #000a;font-family:Georgia,serif}
+#manual.open{display:block}#manual .sec{background:#fff;border-color:#0002}#manual p{color:#333}#manual .steps span{background:#fffbe9;border-color:#0003;color:#222}
 #rainCv{position:fixed;inset:0;pointer-events:none;z-index:3;display:none}
 #specs{position:fixed;inset:0;pointer-events:none;z-index:4;display:none}
 #specs i{position:absolute;top:20%;width:36vw;height:50vh;border:16px solid #3a2414;border-radius:44% 44% 50% 50%/38% 38% 62% 62%;
@@ -89,12 +96,14 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
 <body>
 <div id="loader" class="screen show"><div class="sign">AUTOBAHN TOUR</div><div class="bar"><div id="loadbar"></div></div><div id="err"></div></div>
 
+<div id="guide" class="screen"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><h2>🔧 Pannenhilfe – warum bleibt das Auto liegen?</h2><button class="btn small gray" id="bGuideBack">Zurück</button></div><div id="guideBody" class="man"></div></div></div>
 <div id="menu" class="screen">
   <div class="sign">AUTOBAHN TOUR</div>
   <div class="pts" id="menuPts"></div>
   <div id="roomNote" class="pts" style="color:#9cf;font-size:15px"></div>
   <button class="btn" id="bPlay">▶ Spielen</button>
   <button class="btn" id="bShop">🛒 Shop</button>
+  <button class="btn" id="bGuide">🔧 Pannenhilfe</button>
   <button class="btn" id="bInvite">👥 Invite</button>
   <button class="btn gray" id="bSettings">⚙ Einstellungen</button>
 </div>
@@ -144,7 +153,7 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <div id="spd">0<small>km/h</small></div>
   <div id="msg"></div>
   <div id="tip"></div><div id="cross"></div>
-  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Y/C Blinker · Q Hupe+Lichthupe · H Hupe · E Aus-/Einsteigen · G Gurt · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
+  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Y/C Blinker · Q Hupe+Lichthupe · H Hupe · Tür anklicken: Aus-/Einsteigen · G Gurt · X Kamera · V Blick gerade · Maus: umsehen · Mausrad: Zoom · Klick: Knopf drücken · P Handy (Mitfahrer) · Enter Chat im Anruf · Esc Pause</div>
   <div id="hotbar">📱<small>P</small></div>
   <div id="chat"></div>
 </div>
@@ -156,7 +165,7 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <input id="nameIn" maxlength="16" placeholder="Spielername" style="width:80%;font-size:18px;padding:8px;text-align:center"><br><br>
   <button class="btn" id="bNameOk">Los geht’s</button></div></div>
 <div id="flash"></div>
-<div id="sweat"></div><canvas id="rainCv"></canvas><div id="specs"><i></i><i></i><b></b></div><div id="frost"></div><div id="news"></div>
+<div id="sweat"></div><canvas id="rainCv"></canvas><div id="specs"><i></i><i></i><b></b></div><div id="frost"></div><div id="news"></div><div id="manual"></div>
 
 <script>
 window.addEventListener('error',e=>{const el=document.getElementById('err');if(el)el.textContent='Fehler: '+e.message;});
@@ -337,7 +346,8 @@ function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.gras
     const m=makeVehicleMesh(type,[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d][Math.floor(r()*5)],0x888888,['limo','kombi','limo'][Math.floor(r()*3)]);placeOnRoad(m,s,x,0.04);grp.add(m);
     const tri=new THREE.Group(),o=new THREE.Mesh(triGeo,triRed),i2=new THREE.Mesh(triGeo,triWhite);i2.scale.setScalar(0.55);i2.position.z=0.005;tri.add(o,i2);
     const tp=P3(s-28,7.6,0);tri.position.set(tp[0],0.38,tp[2]);tri.rotation.y=-Math.atan(dcx(s-28));grp.add(tri);
-    breakdowns.push({k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m});}
+    const bd={k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m,prob:hash01(k*3.7)<0.5?'cool':'fuel'};breakdowns.push(bd);
+    m.traverse(o=>{if(o.isMesh)o.userData={label:()=>bdLabel(bd),fn:()=>helpBd(bd)};});}
   if(hasCam(k))camMeshes(grp,k);
   scene.add(grp);return grp;}
 const triGeo=new THREE.CircleGeometry(0.42,3);triGeo.rotateZ(Math.PI/2);
@@ -367,9 +377,12 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
     if(own){// eigenes Auto: offener Motorraum vorne, Kofferraum hinten (Deckel kommen aus buildParts)
       const yb=0.3+bh/2;bx(g,W,bh,2.5,0,yb,0.25,cm);bx(g,W,0.25,1.3,0,0.425,-1.65,dark);bx(g,W,0.2,0.8,0,0.4,1.9,dark);
       for(const sd of[-1,1]){bx(g,0.06,bh,1.3,sd*(W/2-0.03),yb,-1.65,cm);bx(g,0.06,bh,0.8,sd*(W/2-0.03),yb,1.9,cm);}
-      bx(g,W,bh,0.08,0,yb,-L/2+0.04,cm);bx(g,W,bh,0.08,0,yb,L/2-0.04,cm);}
+      bx(g,W,bh,0.08,0,yb,-L/2+0.04,cm);bx(g,W,bh,0.08,0,yb,L/2-0.04,cm);
+      // durchsichtige Scheiben, Kabine so hoch wie der Innenraum, damit man von außen hineinsieht
+      const c2=1.62-0.3-bh,gl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});bx(g,W*0.86,c2,2.45,0,0.3+bh+c2/2,0.275,gl);
+      bx(g,W*0.84,0.05,2.3,0,1.645,0.3,cm);for(const z of[-0.95,0.25,1.48])for(const sd of[-1,1])bx(g,0.06,c2,0.08,sd*W*0.43,0.3+bh+c2/2,z,cm);}
     else bx(g,W,bh,L,0,0.3+bh/2,0,cm);
-    bx(g,W*0.86,ch,cl,0,0.3+bh+ch/2,cz,glass);bx(g,W*0.84,0.05,cl*0.92,0,0.3+bh+ch+0.02,cz,cm);wz=[-L/2+0.85,L/2-0.85];hy=sp?0.6:0.68;}
+    if(!own)bx(g,W*0.86,ch,cl,0,0.3+bh+ch/2,cz,glass);if(!own)bx(g,W*0.84,0.05,cl*0.92,0,0.3+bh+ch+0.02,cz,cm);wz=[-L/2+0.85,L/2-0.85];hy=sp?0.6:0.68;}
   const rm=lam(rim);
   for(const z of wz)for(const sd of[-1,1]){const w=new THREE.Mesh(CYL,dark);w.scale.set(wr,0.26,wr);w.rotation.z=Math.PI/2;w.position.set(sd*(W/2-0.1),wr,z);g.add(w);
     const h=new THREE.Mesh(CYL,rm);h.scale.set(wr*0.6,0.04,wr*0.6);h.rotation.z=Math.PI/2;h.position.set(sd*(W/2+0.04),wr,z);g.add(h);}
@@ -420,9 +433,10 @@ bx(interior,0.34,0.42,0.1,0.06,0.86,-0.66,M.plast);
 bx(interior,0.3,0.2,0.02,0.06,0.85,-0.618,lam(0x15171b));
 bx(interior,0.24,0.22,0.75,0.02,0.45,-0.1,M.plast);
 bx(interior,1.76,0.05,3.0,0,0.3,0.4,M.floor);bx(interior,1.76,0.45,0.05,0,0.5,-1.1,M.floor);
-bx(interior,1.76,0.6,0.05,0,0.6,2.0,M.trim);bx(interior,1.76,0.04,0.45,0,1.25,1.8,M.trim);
-for(const sd of[-1,1]){bx(interior,0.08,0.68,1.05,sd*0.88,0.62,0.0,M.trim);bx(interior,0.12,0.05,0.55,sd*0.81,0.86,0.0,M.plast);
-  bx(interior,0.08,0.68,0.85,sd*0.88,0.62,1.1,M.trim);bx(interior,0.12,0.05,0.45,sd*0.81,0.86,1.1,M.plast);
+const rearWall=[bx(interior,1.76,0.6,0.05,0,0.6,2.0,M.trim),bx(interior,1.76,0.04,0.45,0,1.25,1.8,M.trim)];
+const doorTrim=[[],[],[],[]];// Türverkleidung innen: verschwindet, wenn die Tür offen ist
+for(const sd of[-1,1]){const f=sd<0?0:1,r=sd<0?2:3;doorTrim[f].push(bx(interior,0.08,0.68,1.05,sd*0.88,0.62,0.0,M.trim),bx(interior,0.12,0.05,0.55,sd*0.81,0.86,0.0,M.plast));
+  doorTrim[r].push(bx(interior,0.08,0.68,0.85,sd*0.88,0.62,1.1,M.trim),bx(interior,0.12,0.05,0.45,sd*0.81,0.86,1.1,M.plast));
   bx(interior,0.08,0.35,0.6,sd*0.88,0.47,-0.8,M.trim);bx(interior,0.08,1.35,0.5,sd*0.88,0.98,1.78,M.trim);
   // Lücken neben dem Armaturenbrett schließen (Seitenverkleidung + kleines Dreiecksfenster)
   bx(interior,0.08,0.5,0.66,sd*0.88,0.86,-0.8,M.trim);bx(interior,0.1,0.06,0.66,sd*0.86,1.1,-0.8,M.plast);
@@ -449,7 +463,13 @@ for(const x of[-0.42,0,0.42]){bx(interior,0.36,0.02,0.48,x,0.575,1.35,seatMid);b
 // Pedale
 for(const[x,w]of[[-0.5,0.06],[-0.38,0.09],[-0.26,0.1]]){const p=bx(interior,w,0.1,0.02,x,0.42,-0.75,lam(0x222428));p.rotation.x=-0.5;}
 // Handschuhfach-Fuge, Schalthebel-Knauf
-bx(interior,0.5,0.006,0.01,0.48,0.82,-0.655,lam(0x111214));bx(interior,0.5,0.006,0.01,0.48,0.7,-0.655,lam(0x111214));
+// Handschuhfach: Klappe öffnet nach unten, darin das Handbuch
+bx(interior,0.48,0.11,0.012,0.48,0.765,-0.664,lam(0x0b0c0e));
+const glove=new THREE.Group();glove.position.set(0.48,0.705,-0.652);interior.add(glove);const gLid=bx(glove,0.5,0.125,0.02,0,0.0625,0,M.dash);bx(glove,0.08,0.015,0.01,0,0.105,0.012,lam(0x111214));
+const manualM=bx(interior,0.2,0.025,0.14,0.48,0.722,-0.6,lam(0x1d4fa8));manualM.visible=false;
+let gloveOpen=false;
+gLid.userData={label:()=>gloveOpen?'Handschuhfach schließen':'Handschuhfach öffnen',fn:()=>{gloveOpen=!gloveOpen;manualM.visible=gloveOpen;click();}};clickables.push(gLid);
+manualM.userData={label:'📖 Handbuch lesen',fn:()=>toggleManual()};clickables.push(manualM);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),lam(0x1b1d21));knob.position.set(0.05,0.79,-0.37);interior.add(knob);
 // Lüftungsdüsen (Klimaanlage)
 for(const[x,y]of[[-0.76,0.97],[-0.17,0.96],[0.29,0.96],[0.76,0.97]]){bx(interior,0.11,0.06,0.02,x,y,-0.655,lam(0x15171b));
@@ -463,7 +483,7 @@ for(const p of SLOTS){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.
 [[-0.11,0.6,0.5],[0.11,0.6,0.5],[-0.14,0.6,1.58],[0.14,0.6,1.58]].forEach(([x,y,z],i)=>button(0.045,0.06,0.045,x,y,z,0xb81c1c,
   ()=>`Gurtschloss Platz ${i+1}: `+(i===mySeat()?(P.belt?'abschnallen':'anschnallen'):'jemanden abschnallen 😈'),()=>buckle(i),['⛓','#b81c1c','#ffffff'],'y'));
 // Aussteige-Knopf an jeder Tür
-[[-1,0.05],[1,0.05],[-1,1.15],[1,1.15]].forEach(([sd,z],i)=>button(0.03,0.05,0.08,sd*0.835,0.93,z-0.3,0x2f7d3a,()=>i===mySeat()?'🚪 Aussteigen (E)':`Tür von Platz ${i+1}`,()=>{if(i===mySeat())exitCar();else msg('Das ist nicht deine Tür.');}));
+[[-1,0.05],[1,0.05],[-1,1.15],[1,1.15]].forEach(([sd,z],i)=>button(0.03,0.05,0.08,sd*0.835,0.93,z-0.3,0x2f7d3a,()=>i===mySeat()?'🚪 Aussteigen':`Tür von Platz ${i+1}`,()=>{if(i===mySeat())exitCar();else msg('Das ist nicht deine Tür.');}));
 // Warnblinker, Klimaanlage
 const hazBtn=button(0.07,0.04,0.025,0.06,0.712,-0.6,0x5a1010,()=>P.blink===2?'Warnblinker aus':'Warnblinker an',()=>act('haz',0),['▲','#5a1010','#ff5a2a']);
 button(0.05,0.04,0.025,-0.02,0.712,-0.6,0x1d3a5c,()=>`Klima kälter (eingestellt ${acTemp()} °C)`,()=>act('ac',-1),['❄','#1d3a5c','#9fd0ff']);
@@ -660,7 +680,7 @@ const bodyVel=new V3(),bodySpin=new V3();
 function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,256,96);c.textAlign='center';c.fillStyle='#e8f4ff';c.font='bold 40px sans-serif';c.fillText(Math.round(P.v*3.6),128,50);
   c.font='12px sans-serif';c.fillStyle='#8ab';c.fillText('km/h',128,66);c.fillStyle='#222';c.fillRect(20,78,216,8);c.fillStyle=rpm>5000?'#f44':'#4cf';c.fillRect(20,78,216*clamp(rpm/6500,0,1),8);
   // Kontrollleuchten
-  const bo=blinkOn();const ic=[[P.blink===-1&&bo,'#33ff55','◀'],[P.blink===1&&bo,'#33ff55','▶'],[P.flashT>0,'#3d8bff','≣D'],[!!hornHold,'#ffd400','📯'],[!P.belt&&performance.now()%1000<600,'#ff3333','GURT'],[(!!keys.Space||!!P.hbLock)&&NET.mode==='drive','#ff3333','(P)'],[P.childLock,'#ff8800','🔒'],[P.heat[0]>0,'#ff5a1f','♨'],[!CS.cool,'#ff3333','🌡']];
+  const bo=blinkOn();const ic=[[P.blink===-1&&bo,'#33ff55','◀'],[P.blink===1&&bo,'#33ff55','▶'],[P.flashT>0,'#3d8bff','≣D'],[!!hornHold,'#ffd400','📯'],[!P.belt&&performance.now()%1000<600,'#ff3333','GURT'],[(!!keys.Space||!!P.hbLock)&&NET.mode==='drive','#ff3333','(P)'],[P.childLock,'#ff8800','🔒'],[P.heat[0]>0,'#ff5a1f','♨'],[!CS.cool,'#ff3333','🌡'],[CS.fuel<0.12&&bo,'#ffaa00','⛽'],[CS.rough>0,'#ffaa00','⚙']];
   c.font='bold 13px sans-serif';c.textAlign='left';let ix=8;for(const[on,col,t]of ic){c.fillStyle=on?col:'#1c232c';c.fillText(t,ix,18);ix+=c.measureText(t).width+9;}
   c.textAlign='right';c.fillStyle='#8ab';c.font='12px sans-serif';c.fillText((P.dist/1000).toFixed(1)+' km',248,36);cl.tex.needsUpdate=true;}
 function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256,144);c.fillStyle='#cfe3ff';c.font='bold 18px sans-serif';c.textAlign='left';
@@ -669,7 +689,9 @@ function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256
   c.fillText('Fenster: '+P.win.map(w=>w>0.05?'▼':'▲').join(' ')+(P.childLock?'   🔒 hinten':''),10,76);
   if(P.myT>41){c.fillStyle='#ff7a3a';c.font='bold 16px sans-serif';c.fillText('🥵 Sitz zu heiß – du schwitzt!',10,108);}
   else{c.fillStyle='#7f9bbf';c.fillText('Dein Sitz: '+P.myT.toFixed(0)+' °C',10,108);}
-  if(!CS.cool){c.fillStyle=performance.now()%1000<600?'#ff4040':'#802020';c.font='bold 14px sans-serif';c.fillText('🌡 KÜHLWASSER NIEDRIG – ANHALTEN!',8,134);}
+  c.fillStyle='#7f9bbf';c.font='12px sans-serif';c.textAlign='right';c.fillText('⛽ '+Math.round(CS.fuel*100)+' %',246,52);c.textAlign='left';
+  const warn=!CS.cool?'🌡 KÜHLWASSER NIEDRIG – ANHALTEN!':CS.fuel<0.12?(CS.fuel<=0?'⛽ TANK LEER!':'⛽ TANK FAST LEER – TANKEN!'):CS.rough>0?'⚙ MOTORSTÖRUNG':null;
+  if(warn){c.fillStyle=Math.floor(performance.now()/500)%2?'#ff4040':'#802020';c.font='bold 14px sans-serif';c.fillText(warn,8,134);}
   else{c.fillStyle='#7f9bbf';c.font='12px sans-serif';c.fillText('Autobahn Tour · Bordcomputer',10,134);}disp.tex.needsUpdate=true;}
 function drawRadio(){const c=rad.ctx;c.fillStyle='#120c02';c.fillRect(0,0,256,64);c.fillStyle='#ffb33a';c.font='bold 20px monospace';c.textAlign='center';
   c.fillText(radio.on?(STATIONS[radio.st]||STATIONS[0]).name:'— AUS —',128,30);c.font='13px monospace';c.fillText(radio.on?'VOL '+'|'.repeat(Math.round(radio.vol*12)):'',128,52);rad.tex.needsUpdate=true;}
@@ -791,7 +813,9 @@ function spawn(v){if(!drivers.length)return;const init=!v.id;
     if(drivers.some(d=>Math.abs(s-d.s)<60)||!laneFree(lane,s,VT[type].len,25))continue;setVehicle(v,type,lane,s,spd);return;}
   v.active=false;if(v.mesh)v.mesh.visible=false;}
 function initTraffic(){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);traffic.length=0;for(let i=0;i<42;i++){const v={active:false};traffic.push(v);spawn(v);}}
-function vehAI(v,dt){if(v.wreck){v.v=0;v.brk=false;v.bl=2;return;}let gap=1e9,lv=0,isP=false;
+function vehAI(v,dt){
+  // Unfallwagen werden nach kurzer Zeit auf den Standstreifen geschoben (blockieren keine Spur) und später abgeschleppt
+  if(v.wreck){v.v=0;v.brk=false;v.bl=2;v.wT=(v.wT||0)+dt;if(v.wT>5){v.lane=3;v.x+=(7.6-v.x)*Math.min(1,dt*0.6);}if(v.wT>45&&Math.abs(v.s-P.s)>150)spawn(v);return;}let gap=1e9,lv=0,isP=false;
   const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||Math.abs(o.x-v.x)>=(w+v.w)/2+0.3)return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
   for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const d of drivers)see(d,1.85,4.6,d===P);
   let target=v.vt;
@@ -803,8 +827,10 @@ function vehAI(v,dt){if(v.wreck){v.v=0;v.brk=false;v.bl=2;return;}let gap=1e9,lv
   if(!v.tail&&v.type!=='truck'){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
     if(v.pend!=null){v.bT-=dt;if(v.bT<=0){if(laneSafe(v.pend,v)){v.lane=v.pend;v.bT2=1.2;}v.pend=null;v.lcCd=5;}}
     else if(v.lcCd<=0){v.lcCd=2.5;
-      if(v.lane>0&&gap<v.v*2.2&&lv<v.vt-3&&laneSafe(v.lane-1,v)){v.pend=v.lane-1;v.bT=1.8;v.bdir=-1;}
-      else if(v.lane<2&&!v.stur&&gap>90&&Math.random()<0.25&&laneSafe(v.lane+1,v)){v.pend=v.lane+1;v.bT=1.8;v.bdir=1;}}
+      const stuck=gap<30&&lv<4;// Hindernis/Stau direkt vor ihm: notfalls auch rechts vorbei
+      if(v.lane>0&&gap<Math.max(v.v*2.2,30)&&lv<v.vt-3&&laneSafe(v.lane-1,v)){v.pend=v.lane-1;v.bT=stuck?1:1.8;v.bdir=-1;}
+      else if(v.lane<2&&(stuck||(!v.stur&&gap>90&&Math.random()<0.25))&&laneSafe(v.lane+1,v)){v.pend=v.lane+1;v.bT=stuck?1:1.8;v.bdir=1;}
+      if(stuck)v.lcCd=1;}
     v.bl=v.pend!=null||v.bT2>0?v.bdir:0;}
   if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min((v.panicT>0?7:9)*dt,v.v-target);v.v=Math.max(0,v.v);
   v.s+=v.v*dt;v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
@@ -892,7 +918,7 @@ function collide(){
       if(ds>0){const rel=P.v-o.v;P.s=o.s-(o.len+P.len)/2-0.05;const nv=(P.v+o.v*m)/(1+m);P.v=Math.max(0,nv-Math.abs(rel)*0.15);o.v=nv+Math.abs(rel)*0.1/m;crash(Math.abs(rel)*3.6,false);}
       else{const rel=o.v-P.v;P.s=o.s+(o.len+P.len)/2+0.05;P.v+=Math.abs(rel)*0.6;o.v=P.v-1.5;crash(Math.abs(rel)*3.6,true);}
     }else{const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*1.5+5;P.x=o.x-Math.sign(dx)*((o.w+P.w)/2+0.05);P.yaw=-P.yaw*0.4;if(!breakdowns.includes(o))o.x+=Math.sign(dx)*0.25;crash(imp,false);}}
-  for(const b of breakdowns)b.v=0;}
+  for(const b of breakdowns)if(!b.fixed)b.v=0;}
 function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(EYE.x,1.25,EYE.z-1.25)));
   const ry=rig.rotation.y;bodyVel.set(-Math.sin(ry),0,-Math.cos(ry)).multiplyScalar(P.v*0.85).add(new V3(rnd(-1,1),3+kmh/25,0));bodySpin.set(rnd(-8,8),rnd(-4,4),rnd(-8,8));
   body.visible=true;setView('eject');msg('🚑 Durch die Frontscheibe geflogen!\n'+(P.belt?'Selbst der Gurt hat bei dem Tempo nicht gereicht.':'Du warst nicht angeschnallt (G).'),4.5);
@@ -941,7 +967,6 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   if(e.code==='Enter'||e.code==='NumpadEnter')openChat();
   if(e.code==='KeyG')toggleBelt();
   const k=(e.key||'').toLowerCase();
-  if(k==='e'){if(foot.on)enterCar();else if(!meOut)exitCar();}
   if(k==='x'&&!meOut&&!foot.on){camPref=camPref==='ego'?'third':'ego';setView(camPref);}
   if(e.code==='KeyV'){look.y=0;look.p=-0.08;}
   if(drv&&(k==='y'||k==='c')){const d=k==='y'?-1:1;P.blink=P.blink===d?0:d;P.blinkOff=0;}
@@ -952,11 +977,11 @@ addEventListener('keyup',e=>{keys[e.code]=false;const k=(e.key||'').toLowerCase(
 // Maus ist fixiert (Pointer Lock): bewegen = umsehen, Linksklick = Knopf in der Bildmitte drücken
 const ray=new THREE.Raycaster();ray.layers.enableAll();const CENTER=new THREE.Vector2(0,0);
 let pickUV=null;
-function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1]):clickables,false),ok=h.length&&h[0].distance<(ft?2.8:2);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
+function pickCenter(){ray.setFromCamera(CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false),ok=h.length&&h[0].distance<(ft?2.8:2);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
 const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDefault());
 const locked=()=>document.pointerLockElement===cvs;
 function lockMouse(){try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
-cvs.addEventListener('mousedown',e=>{if(state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0){if($('news').classList.contains('open')){toggleNews();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();}});
+cvs.addEventListener('mousedown',e=>{if(state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0){if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();}});
 const tp={yaw:0,pitch:0.2,dist:7.6};
 addEventListener('mousemove',e=>{if(state!=='play')return;const sn=save.set.sens;
   if(view==='third'&&(e.buttons&2)){tp.yaw=clamp(tp.yaw-e.movementX*0.005*sn,-2.8,2.8);tp.pitch=clamp(tp.pitch+e.movementY*0.004*sn,0.03,1.35);return;}
@@ -971,8 +996,8 @@ function updateTip(){const tip=$('tip');const show=state==='play'&&(view==='ego'
   if(state==='play'&&!locked()){tip.textContent='Klick ins Bild, um dich mit der Maus umzusehen';tip.style.display='block';}}
 
 function setView(v){view=v;camera.layers.set(0);camera.rotation.order='YXZ';
-  if(v==='ego'||v==='foot'){rig.add(camera);camera.position.copy(EYE);camera.layers.enable(v==='ego'?1:2);}
-  else{scene.add(camera);camera.layers.enable(2);rig.updateMatrixWorld(true);camera.position.copy(rig.localToWorld(new V3(0,2.4,7.5)));}}
+  if(v==='ego'||v==='foot'){rig.add(camera);camera.position.copy(EYE);camera.layers.enable(1);if(v==='foot')camera.layers.enable(2);}
+  else{scene.add(camera);camera.layers.enable(2);camera.layers.enable(1);rig.updateMatrixWorld(true);camera.position.copy(rig.localToWorld(new V3(0,2.4,7.5)));}}
 
 // ================= BLITZER =================
 // Feste Positionen (für alle Spieler gleich): höchstens alle 1 km möglich, mit 10 % Wahrscheinlichkeit
@@ -1178,35 +1203,37 @@ function updateCabin(dt){P.cab+=(acTemp()-P.cab)*dt/25;const cold=clamp((12-P.ca
   if(hot>0.3&&!P.hotMsg){P.hotMsg=1;msg('🥵 Viel zu heiß im Auto!',3);}if(hot<0.1)P.hotMsg=0;
   const ego=view==='ego'&&!meOut&&state==='play';$('frost').style.opacity=ego?cold.toFixed(2):0;P.hotK=hot;
   $('specs').style.display=glassesOn&&ego?'block':'none';
+  if(P.drunk>0)P.drunk=Math.max(0,P.drunk-dt/90);// baut sich ab: ca. 1,5 Minuten pro Getränk
   P.drunkV=(P.drunkV||0)+((P.drunk||0)-(P.drunkV||0))*dt/20;
   const b=cold*3+hot*2.5+Math.min(3,P.drunkV*0.6),f=b>0.05?`blur(${b.toFixed(1)}px)`:'';if(f!==P.lastF){P.lastF=f;cvs.style.filter=f;}
   hazBtn.material.emissive.setHex(P.blink===2&&blinkOn()?0xff3300:0);
   P.slotT=(P.slotT||0)-dt;if(P.slotT<=0){P.slotT=0.5;syncSlots();if(glassesBy&&!NET.players.some(p=>p.id===glassesBy)){glassesBy=null;glassesM.visible=!glassesOn;}}}
 
 // ================= AUSSTEIGEN, ZU FUSS, AUTO-TEILE =================
-var extClick,partsG=null,PT={},CS={door:[0,0,0,0],hood:0,trunk:0,tri:0,triS:0,triX:0,bottles:6,lamp:1,cool:1};
-var foot={on:false,x:0,z:0,seat:0,bob:0},hold=null,pourT=-1,engPh=0;
-const HOLDN={tri:'Warndreieck',bottle:'Wasserflasche',lamp:'Taschenlampe'};
+var extClick,partsG=null,PT={},CS={door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:0,triS:0,triX:0,bottles:6,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:0.7,rough:0};
+var foot={on:false,x:0,z:0,seat:0,bob:0,vest:false},hold=null,pourT=-1,pourKind='',pourBd=null,hitT=-1,engPh=0;
+const HOLDN={tri:'Warndreieck',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer'};
 function makeTri(){const g=new THREE.Group(),t=new THREE.Group();t.position.y=0.4;g.add(t);t.add(new THREE.Mesh(triGeo,triRed));const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;t.add(w);
   bx(g,0.5,0.03,0.25,0,0.015,0.1,lam(0x333333));return g;}
 const triW=makeTri();triW.visible=false;scene.add(triW);
 triW.traverse(o=>{if(o.isMesh)o.userData={label:'Warndreieck wieder aufheben',fn:()=>{if(hold){msg('Hände voll!');return;}hold='tri';setCarry();cAct('pick');}};});
 function cAct(a,x,y,z){act('cs',[a,x,y,z]);}
 function applyCS(a,x,y){const C=CS;
-  if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;
-  else if(a==='take'){if(x==='tri'&&C.tri===0)C.tri=1;if(x==='bottle')C.bottles=Math.max(0,C.bottles-1);if(x==='lamp')C.lamp=0;}
-  else if(a==='back'){if(x==='tri')C.tri=0;if(x==='bottle')C.bottles=Math.min(6,C.bottles+1);if(x==='lamp')C.lamp=1;}
+  if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;else if(a==='cap')C.cap=x;
+  else if(a==='take'){if(x==='tri'&&C.tri===0)C.tri=1;if(x==='bottle')C.bottles=Math.max(0,C.bottles-1);if(x==='lamp')C.lamp=0;if(x==='can')C.can=0;if(x==='ham')C.ham=0;if(x==='vest')C.vests=Math.max(0,C.vests-1);}
+  else if(a==='back'){if(x==='tri')C.tri=0;if(x==='bottle')C.bottles=Math.min(6,C.bottles+1);if(x==='lamp')C.lamp=1;if(x==='can')C.can=1;if(x==='ham')C.ham=1;if(x==='vest')C.vests=Math.min(2,C.vests+1);}
+  else if(a==='refuel')C.fuel=1;else if(a==='hit')C.rough=Math.max(0,C.rough-1);
   else if(a==='place'){C.tri=2;C.triS=+x.toFixed(1);C.triX=+y.toFixed(2);}else if(a==='pick')C.tri=1;
   else if(a==='fill'){C.cool=1;P.engOff=false;P.coolT=rnd(240,480);}
   AC&&tone(a==='door'||a==='hood'||a==='trunk'?120:700,AC.currentTime,0.08,'square',0.05,sfx);}
 function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.Group();extClick=[];
-  const W=1.85,bh=variant==='sport'?0.5:0.62,top=0.3+bh,ch=variant==='sport'?0.42:0.52,cm=lam(col),G=partsG,gray=lam(0x6a6f76),blk=lam(0x1d1f22),sil=lam(0xb9bec4);
+  const W=1.85,bh=variant==='sport'?0.5:0.62,top=0.3+bh,ch=1.62-top,cm=lam(col),dgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false}),G=partsG,gray=lam(0x6a6f76),blk=lam(0x1d1f22),sil=lam(0xb9bec4);
   const ck=(o,label,fn)=>o.traverse(c=>{if(c.isMesh){c.userData={label,fn};extClick.push(c);}});
   const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);G.add(hd);ck(hd,()=>CS.hood?'Motorhaube schließen':'Motorhaube öffnen',()=>cAct('hood',CS.hood?0:1));
   const tk=new THREE.Group();tk.position.set(0,top,1.5);bx(tk,W-0.02,0.04,0.8,0,0.02,0.4,cm);G.add(tk);ck(tk,()=>CS.trunk?'Kofferraum schließen':'Kofferraum öffnen',()=>cAct('trunk',CS.trunk?0:1));
   const doors=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len],i)=>{const d=new THREE.Group();d.position.set(sd*(W/2+0.012),0,z0);
-    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.03,ch-0.06,len*0.9,-sd*0.12,top+ch/2,len/2,lam(0x1c2a38));bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
-    G.add(d);ck(d,()=>(CS.door[i]?'Tür schließen':'Tür öffnen')+` (Platz ${i+1})`+(foot.on&&i===foot.seat?' · E = einsteigen':''),()=>cAct('door',i,CS.door[i]?0:1));return d;});
+    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.02,ch-0.08,len*0.86,-sd*0.12,top+ch/2,len/2,dgl);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
+    G.add(d);ck(d,()=>i===mySeat()&&CS.door[i]?'🚪 Einsteigen':(CS.door[i]?'Tür schließen':'Tür öffnen')+` (Platz ${i+1})`,()=>{if(i===mySeat()&&CS.door[i]){enterCar();return;}cAct('door',i,CS.door[i]?0:1);});return d;});
   // Motorraum: Block, Zündspulen, Ansaugbrücke, Kühler, Lüfter, Riementrieb, Batterie, Luftfilter, Kühlwasserbehälter
   const eng=new THREE.Group();G.add(eng);bx(eng,0.56,0.3,0.5,0,0.65,-1.62,gray);bx(eng,0.5,0.07,0.44,0,0.835,-1.62,lam(0x8a1c1c));
   const coils=[];for(let i=0;i<4;i++)coils.push(bx(eng,0.05,0.09,0.05,-0.18+i*0.12,0.89,-1.62,blk));
@@ -1234,57 +1261,96 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   ck(crate,()=>hold==='bottle'?'Flasche zurückstellen':CS.bottles>0?`Wasserflasche nehmen (${CS.bottles} übrig)`:'Der Kasten ist leer',()=>take('bottle'));
   const lamp=new THREE.Group();lamp.position.set(-0.3,0.53,2.08);lamp.rotation.y=0.4;G.add(lamp);const lc=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),blk);lc.rotation.x=Math.PI/2;lamp.add(lc);bx(lamp,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));
   ck(lamp,()=>hold==='lamp'?'Taschenlampe zurücklegen':'Taschenlampe nehmen',()=>take('lamp'));
-  setLayer(G,2);rig.add(G);PT={hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng};}
+  // Benzinkanister (immer voll), Hammer, 2 Warnwesten
+  const can=new THREE.Group();can.position.set(0.72,0.5,1.95);G.add(can);bx(can,0.17,0.3,0.3,0,0.15,0,lam(0xc81e1e));bx(can,0.05,0.06,0.05,0,0.33,-0.09,lam(0x222222));bx(can,0.04,0.03,0.16,0,0.32,0.05,lam(0x8a1010));
+  ck(can,()=>hold==='can'?'Kanister zurückstellen':'Benzinkanister nehmen (voll)',()=>take('can'));
+  const ham=new THREE.Group();ham.position.set(0.05,0.52,2.17);G.add(ham);bx(ham,0.32,0.03,0.03,0,0,0,lam(0x8b5a2b));bx(ham,0.06,0.05,0.12,0.15,0.01,0,lam(0x777c84));
+  ck(ham,()=>hold==='ham'?'Hammer zurücklegen':'Hammer nehmen',()=>take('ham'));
+  const vests=[0,1].map(i=>{const v=new THREE.Group();v.position.set(-0.62,0.52+i*0.035,1.98);G.add(v);bx(v,0.3,0.03,0.24,0,0,0,lam(0xf2e600));bx(v,0.3,0.032,0.03,0,0,-0.05,lam(0xd0d0d0));bx(v,0.3,0.032,0.03,0,0,0.06,lam(0xd0d0d0));
+    ck(v,()=>foot.vest?'Warnweste ausziehen und zurücklegen':CS.vests>0?`Warnweste anziehen 🦺 (${CS.vests} da)`:'Keine Warnweste mehr da',()=>takeVest());return v;});
+  // Tankdeckel hinten rechts
+  const capG=new THREE.Group(),cy=0.3+bh-0.16;capG.position.set(W/2+0.014,cy,1.22);G.add(capG);bx(capG,0.02,0.13,0.15,0,0,0.075,cm);bx(G,0.01,0.1,0.1,W/2+0.006,cy,1.3,blk);
+  ck(capG,()=>CS.cap?(hold==='can'?'⛽ Benzin einfüllen':'Tankdeckel schließen (zum Tanken: Kanister aus dem Kofferraum)'):'Tankdeckel öffnen',()=>{if(CS.cap&&hold==='can'){startPour('fuel');return;}cAct('cap',CS.cap?0:1);});
+  ck(eng,()=>CS.rough>0?(hold==='ham'?'🔨 Auf den Motor hauen':'Motor stottert – vielleicht hilft ein Hammer?'):(hold==='ham'?'🔨 Auf den Motor hauen':'Motor'),()=>hitEngine());
+  setLayer(G,2);rig.add(G);PT={hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG};}
 // Gegenstand in der Hand (nur zu Fuß sichtbar)
 const carryG=new THREE.Group();carryG.position.set(0.28,-0.28,-0.55);camera.add(carryG);
 const carryM={bottle:(()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.26,10),new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.8})));bx(g,0.03,0.025,0.03,0,0.14,0,lam(0x1d4fa8));return g;})(),
   tri:(()=>{const g=makeTri();g.scale.setScalar(0.45);g.position.y=-0.15;return g;})(),
-  lamp:(()=>{const g=new THREE.Group();const c=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),lam(0x1d1f22));c.rotation.x=Math.PI/2;g.add(c);bx(g,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));return g;})()};
+  lamp:(()=>{const g=new THREE.Group();const c=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),lam(0x1d1f22));c.rotation.x=Math.PI/2;g.add(c);bx(g,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));return g;})(),
+  can:(()=>{const g=new THREE.Group();bx(g,0.12,0.2,0.2,0,-0.05,0,lam(0xc81e1e));bx(g,0.04,0.05,0.04,0,0.07,-0.06,lam(0x222222));return g;})(),
+  ham:(()=>{const g=new THREE.Group();bx(g,0.03,0.3,0.03,0,0,0,lam(0x8b5a2b));bx(g,0.06,0.05,0.13,0,0.15,0,lam(0x777c84));return g;})()};
 for(const k in carryM){carryG.add(carryM[k]);carryM[k].visible=false;}setLayer(carryG,2);
 const lampLight=new THREE.SpotLight(0xfff2d0,0,30,0.45,0.5,1);lampLight.position.set(0.2,-0.2,0);camera.add(lampLight);lampLight.target.position.set(0,-0.5,-6);camera.add(lampLight.target);
 function setCarry(){for(const k in carryM)carryM[k].visible=hold===k;carryG.rotation.set(0,0,0);}
 function take(it){if(!CS.trunk)return;if(hold===it){hold=null;setCarry();cAct('back',it);return;}
   if(hold){msg('Du hast schon '+HOLDN[hold]+' in der Hand.');return;}
   if(it==='tri'&&CS.tri!==0){msg('Nur noch die leere Verpackung – das Warndreieck ist schon draußen.');return;}
-  if(it==='bottle'&&CS.bottles<=0){msg('Der Wasserkasten ist leer.');return;}if(it==='lamp'&&!CS.lamp)return;
-  hold=it;setCarry();cAct('take',it);if(it==='tri')msg('Warndreieck in der Hand – Klick auf die Straße stellt es auf (zeigt automatisch zum Verkehr).',3);}
+  if(it==='bottle'&&CS.bottles<=0){msg('Der Wasserkasten ist leer.');return;}if(it==='lamp'&&!CS.lamp)return;if(it==='can'&&!CS.can)return;if(it==='ham'&&!CS.ham)return;
+  hold=it;setCarry();cAct('take',it);if(it==='tri')msg('Warndreieck in der Hand – Klick auf die Straße stellt es auf (zeigt automatisch zum Verkehr).',3);
+  if(it==='can')msg('Kanister in der Hand – Tankdeckel hinten rechts öffnen und anklicken.',3);if(it==='ham')msg('Hammer in der Hand – Motorhaube auf und auf den Motor hauen.',3);}
+function takeVest(){if(!CS.trunk)return;if(foot.vest){foot.vest=false;cAct('back','vest');msg('Warnweste zurückgelegt.');return;}
+  if(CS.vests<=0){msg('Keine Warnweste mehr im Kofferraum.');return;}foot.vest=true;cAct('take','vest');msg('🦺 Warnweste angezogen – jetzt sieht man dich besser.',2.5);}
+function startPour(kind,bd){if(pourT>=0)return;pourKind=kind;pourBd=bd||null;pourT=0;}
+function finishPour(){const k=pourKind;
+  if(k==='cool'){hold=null;setCarry();cAct('fill');msg('💧 Kühlwasser aufgefüllt! Alles zumachen, einsteigen und weiter.',3);}
+  else if(k==='fuel'){cAct('refuel');msg('⛽ Vollgetankt! Kanister zurück in den Kofferraum, Tankdeckel zu und weiter.',3);}
+  else if(pourBd&&!pourBd.fixed){if(k==='bdcool'){hold=null;setCarry();}pourBd.fixed=true;pourBd.v=0;bonus(250,'🤝 Pannenhilfe geleistet! Der Fahrer bedankt sich');}}
+function hitEngine(){if(!CS.hood)return;if(hold!=='ham'){msg(CS.rough>0?'Der Motor stottert… Vielleicht hilft ein Hammer aus dem Kofferraum.':'Der Motor sieht gut aus.');return;}
+  if(hitT>=0)return;hitT=0;const r=CS.rough;if(AC){tone(900,AC.currentTime,0.08,'square',0.09,sfx);tone(1370,AC.currentTime,0.18,'triangle',0.06,sfx);}shake=Math.max(shake,0.15);
+  cAct('hit');msg(r>1?'🔨 KLONK! Er stottert noch ein bisschen…':r===1?'🔨 KLONK! … Der Motor läuft wieder rund! 🎉':'🔨 KLONK. Läuft doch eigentlich.',2);}
+// Pannenfahrzeuge: anklicken und mit Wasser bzw. Kanister helfen
+function bdLabel(b){if(b.fixed)return 'Läuft wieder – danke!';const need=b.prob==='cool'?'bottle':'can';
+  return (b.prob==='cool'?'🌡 Panne: Kühlwasser leer':'⛽ Panne: Sprit leer')+(hold===need?' – jetzt helfen!':b.prob==='cool'?' (Wasserflasche mitbringen)':' (Benzinkanister mitbringen)');}
+function helpBd(b){if(b.fixed||!foot.on)return;const need=b.prob==='cool'?'bottle':'can';if(hold!==need){msg('Dafür brauchst du '+(need==='can'?'einen Benzinkanister':'eine Wasserflasche')+' aus deinem Kofferraum.');return;}startPour(need==='can'?'bdfuel':'bdcool',b);}
 function placeTri(){const lx=foot.x-Math.sin(look.y)*1.8,lz=foot.z-Math.cos(look.y)*1.8;hold=null;setCarry();cAct('place',P.s-lz,clamp(P.x+lx,RAIL_L+0.3,RAIL_R-0.3));msg('⚠ Warndreieck aufgestellt.',1.5);}
-function pourWater(){if(CS.cool){msg('Der Kühlwasserbehälter ist voll.');return;}if(!CS.hood)return;if(hold!=='bottle'){msg('Du brauchst eine Wasserflasche aus dem Kofferraum.');return;}if(pourT<0)pourT=0;}
-const openList=()=>[CS.door.some(x=>x)&&'Tür',CS.hood&&'Motorhaube',CS.trunk&&'Kofferraum'].filter(Boolean).join(', ');
+function pourWater(){if(CS.cool){msg('Der Kühlwasserbehälter ist voll.');return;}if(!CS.hood)return;if(hold!=='bottle'){msg('Du brauchst eine Wasserflasche aus dem Kofferraum.');return;}startPour('cool');}
+const openList=()=>[CS.door.some(x=>x)&&'Tür',CS.hood&&'Motorhaube',CS.trunk&&'Kofferraum',CS.cap&&'Tankdeckel'].filter(Boolean).join(', ');
 function exitCar(){if(foot.on||meOut||P.over||state!=='play')return;const kmh=P.v*3.6,s=mySeat(),sd=s%2?1:-1,dz=SEATS[s].z;
   cAct('door',s,1);P.belt=false;
   if(kmh>20){meOut=true;P.ejectT=0;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(sd*1.1,1,dz)));const ry=rig.rotation.y;
     bodyVel.set(-Math.sin(ry)*P.v*0.8+Math.cos(ry)*sd*2.5,1.5,-Math.cos(ry)*P.v*0.8-Math.sin(ry)*sd*2.5);bodySpin.set(rnd(-6,6),rnd(-3,3),rnd(-6,6));body.visible=true;setView('eject');
     crashSnd(0.4);msg(`🤕 Bei ${Math.round(kmh)} km/h aus dem Auto gesprungen – hingefallen, Runde vorbei!`,4);endCar(3.5);return;}
   foot.on=true;foot.seat=s;foot.x=sd*1.45;foot.z=dz-0.1;look.y=sd<0?Math.PI*0.35:-Math.PI*0.35;look.p=-0.15;closePhone(true);setView('foot');
-  msg('Ausgestiegen. WASD laufen, Shift rennen, Klick = benutzen, E = wieder einsteigen.',3.5);}
+  msg('Ausgestiegen. WASD laufen, Shift rennen, Klick = benutzen. Zum Einsteigen deine offene Tür anklicken.',3.5);}
 function enterCar(){const dx=Math.max(0,Math.abs(foot.x)-0.925),dz=Math.max(0,Math.abs(foot.z)-2.3);if(Math.hypot(dx,dz)>1.3){msg('Zu weit weg vom Auto.');return;}
   foot.on=false;cAct('door',foot.seat,0);look.y=0;look.p=-0.08;setView(camPref);msg('Eingestiegen – Gurt nicht vergessen (G).',2);}
 function runOver(o){foot.on=false;meOut=true;P.ejectT=0;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(foot.x,1,foot.z)));
   bodyVel.set(rnd(-1.5,1.5),3+o.v*0.15,-o.v*0.8);bodySpin.set(rnd(-8,8),rnd(-4,4),rnd(-8,8));body.visible=true;setView('eject');crashSnd(Math.min(1,o.v*3.6/100));
   msg('🚑 Du wurdest auf der Autobahn angefahren! Runde vorbei.',4);P.fates.add(myId());send({t:'crash',fate:1,car:carId()});endCar(4);}
-function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assign(CS,{door:[0,0,0,0],hood:0,trunk:0,tri:0,bottles:6,lamp:1,cool:1});P.engOff=false;P.coolT=rnd(200,450);setCarry();}
+function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assign(CS,{door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:0,bottles:6,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:rnd(0.35,0.9),rough:0});foot.vest=false;hitT=-1;P.engOff=false;P.coolT=rnd(200,450);P.roughT=rnd(300,650);setCarry();}
 function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;let mx=0,mz=0;
   if(ctl){if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;}
   const sp=(keys.ShiftLeft||keys.ShiftRight?3.6:1.7)*dt/(mx&&mz?1.41:1),cy=Math.cos(look.y),sy=Math.sin(look.y);
   foot.x+=(mx*cy+mz*sy)*sp;foot.z+=(-mx*sy+mz*cy)*sp;if(mx||mz)foot.bob+=dt*(sp/dt)*5;
   const px=Math.abs(foot.x)-1.175,pz=Math.abs(foot.z)-2.55;if(px<0&&pz<0){if(px>pz)foot.x=Math.sign(foot.x||1)*1.175;else foot.z=Math.sign(foot.z||1)*2.55;}
   foot.x=clamp(foot.x,RAIL_L+0.3-P.x,RAIL_R-0.3-P.x);foot.z=clamp(foot.z,-120,120);
-  if(pourT>=0){pourT+=dt;carryG.rotation.z=Math.min(1.9,pourT*3);if(pourT>1.6){pourT=-1;hold=null;setCarry();cAct('fill');msg('💧 Kühlwasser aufgefüllt! Alles zumachen, einsteigen und weiter.',3);}}
+  if(pourT>=0){pourT+=dt;carryG.rotation.z=Math.min(1.9,pourT*3);if(pourT>(pourKind.includes('fuel')?2.4:1.6)){pourT=-1;carryG.rotation.z=0;finishPour();}}
+  if(hitT>=0){hitT+=dt;carryG.rotation.x=-Math.sin(Math.min(1,hitT/0.35)*Math.PI)*1.3;if(hitT>0.35){hitT=-1;carryG.rotation.x=0;}}
   const fs=P.s-foot.z,fx=P.x+foot.x,own=NET.mode==='ride'?NET.remotes.get(NET.ride):null;
   for(const o of[...traffic,...localVeh,...NET.remotes.values()]){if(o===own||!o.active||!o.mesh||o.v<1.5)continue;if(Math.abs(o.s-fs)<o.len/2+0.25&&Math.abs(o.x-fx)<o.w/2+0.25){runOver(o);return;}}}
 function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   T.hd.rotation.x+=((CS.hood?1.15:0)-T.hd.rotation.x)*k;T.tk.rotation.x+=((CS.trunk?-1.25:0)-T.tk.rotation.x)*k;
   T.doors.forEach((d,i)=>{d.rotation.y+=((CS.door[i]?(i%2?1:-1)*1.05:0)-d.rotation.y)*k;});
   const th=T.hd.rotation.x;hood.position.set(0,0.94+0.725*Math.sin(th),-0.925-0.725*Math.cos(th));hood.rotation.x=th;
-  const run=P.alive&&!P.over&&!P.engOff;engPh+=dt*(run?6+rpm/500:0);T.fan.rotation.z=engPh*1.5;T.pul.forEach((p,i)=>p.rotation.z=engPh*(i?2.4:1.2));
-  T.coils.forEach((c,i)=>c.position.y=0.89+(run?0.012*Math.sin(engPh*4+i*Math.PI/2):0));T.eng.position.x=run?rnd(-0.002,0.002):0;
+  glove.rotation.x+=((gloveOpen?1.25:0)-glove.rotation.x)*k;
+  doorTrim.forEach((a,i)=>a.forEach(m=>m.visible=!CS.door[i]));winMeshes.forEach((w,i)=>w.visible=!CS.door[i]);
+  hood.visible=!foot.on;rearWall.forEach(m=>m.visible=!foot.on);
+  T.capG.rotation.y+=((CS.cap?1.3:0)-T.capG.rotation.y)*k;T.can.visible=!!CS.can;T.ham.visible=!!CS.ham;T.vests.forEach((v,i)=>v.visible=i<CS.vests);
+  const run=P.alive&&!P.over&&!P.engOff&&CS.fuel>0,rg=CS.rough>0?3:1;engPh+=dt*(run?6+rpm/500:0);T.fan.rotation.z=engPh*1.5;T.pul.forEach((p,i)=>p.rotation.z=engPh*(i?2.4:1.2));
+  T.coils.forEach((c,i)=>c.position.y=0.89+(run?0.012*rg*Math.sin(engPh*4+i*Math.PI/2):0));T.eng.position.x=run?rnd(-0.002,0.002)*rg*rg:0;
   const lv=CS.cool?1:0.12;T.liq.scale.y=0.14*lv;T.liq.position.y=0.005+0.07*lv;
   T.bottles.forEach((b,i)=>b.visible=i<CS.bottles);T.triIn.visible=CS.tri===0;T.lamp.visible=!!CS.lamp;
   triW.visible=CS.tri===2;if(triW.visible)placeOnRoad(triW,CS.triS,CS.triX);
   lampLight.intensity=hold==='lamp'&&foot.on?40:0;
-  if(!CS.cool&&state==='play'&&!meOut){P.coolMsgT=(P.coolMsgT||0)-dt;if(P.coolMsgT<=0){P.coolMsgT=15;
-    msg(P.engOff?'🌡 Motor überhitzt! Aussteigen → Kofferraum → Wasserflasche → Motorhaube → Kühlwasserbehälter.':'⚠ Kühlwasser zu niedrig! Bitte anhalten (Standstreifen) und nachfüllen.',4.5);}}}
+  const prob=!CS.cool?'cool':CS.fuel<0.12?'fuel':CS.rough>0?'rough':null;
+  if(prob&&state==='play'&&!meOut){P.coolMsgT=(P.coolMsgT||0)-dt;if(P.coolMsgT<=0){P.coolMsgT=15;
+    msg(prob==='cool'?(P.engOff?'🌡 Motor überhitzt! Aussteigen → Kofferraum → Wasserflasche → Motorhaube → Kühlwasserbehälter.':'⚠ Kühlwasser zu niedrig! Bitte anhalten (Standstreifen) und nachfüllen.')
+      :prob==='fuel'?(CS.fuel<=0?'⛽ Tank leer! Kanister aus dem Kofferraum holen, Tankdeckel hinten rechts öffnen.':'⛽ Tank fast leer! Bald anhalten und mit dem Kanister nachfüllen.')
+      :'⚙ Der Motor stottert! Anhalten, Hammer aus dem Kofferraum, Motorhaube auf – und draufhauen.',4.5);}}
+  if(CS.fuel<0.12&&state==='play'&&AC&&!meOut){P.fuelBeep=(P.fuelBeep||0)-dt;if(P.fuelBeep<=0){P.fuelBeep=3;tone(1760,AC.currentTime,0.1,'square',0.05,sfx);tone(1760,AC.currentTime+0.2,0.1,'square',0.05,sfx);}}
+  // reparierte Pannenfahrzeuge fahren wieder los
+  for(const b of breakdowns)if(b.fixed&&b.mesh){b.v=Math.min(b.v+2.5*dt,27);b.s+=b.v*dt;if(b.v>6)b.x+=(LANE_X[2]-b.x)*Math.min(1,dt*0.4);placeOnRoad(b.mesh,b.s,b.x);setLights(b.mesh,false,b.v<12?-1:0);}}
 
 // ================= SPIEL-UPDATE =================
 let rpm=1000,beltBeepT=0,lastRideS=null,frameNo=0;
@@ -1292,9 +1358,15 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
   // Kühlwasser-Panne: kommt zufällig, Auto wird langsamer; im Stand überhitzt der Motor
   if(CS.cool&&P.v>15&&P.alive){P.coolT=(P.coolT??rnd(200,450))-dt;if(P.coolT<=0){CS.cool=0;P.coolMsgT=0;}}
   if(!CS.cool){P.limV=Math.max(35/3.6,(P.limV??P.v)-dt*0.8);st.vmax=Math.min(st.vmax,P.limV);st.acc*=0.5;if(P.v<0.5)P.engOff=true;}else P.limV=null;
+  // Sprit wird verbraucht; Motorstörung kommt zufällig und lässt sich mit dem Hammer beheben
+  if(P.alive&&!P.over&&!foot.on&&CS.fuel>0)CS.fuel=Math.max(0,CS.fuel-dt*(0.0006+P.v*0.00002));
+  if(!CS.rough&&P.v>15&&P.alive){P.roughT=(P.roughT??rnd(300,650))-dt;if(P.roughT<=0){CS.rough=2+Math.floor(Math.random()*4);P.roughT=rnd(300,650);P.coolMsgT=0;}}
+  if(CS.rough>0){st.acc*=0.45;st.vmax=Math.min(st.vmax,90/3.6);}
   if(P.alive){
-    let thr=ctl&&(keys.KeyW||keys.ArrowUp);const isOpen=CS.door.some(x=>x)||CS.hood||CS.trunk;
-    if(thr&&(isOpen||P.engOff)){thr=false;if(!P.noStartT||performance.now()-P.noStartT>2500){P.noStartT=performance.now();msg(P.engOff?'🌡 Motor überhitzt – erst Kühlwasser nachfüllen!':'🚫 Auto fährt nicht los: '+openList()+' offen.',2.2);}}
+    let thr=ctl&&(keys.KeyW||keys.ArrowUp);const isOpen=CS.door.some(x=>x)||CS.hood||CS.trunk||CS.cap;
+    if(thr&&CS.rough>0&&Math.random()<0.12)thr=false;// Motor stottert
+    if(thr&&(isOpen||P.engOff||CS.fuel<=0)){thr=false;if(!P.noStartT||performance.now()-P.noStartT>2500){P.noStartT=performance.now();
+      msg(P.engOff?'🌡 Motor überhitzt – erst Kühlwasser nachfüllen!':CS.fuel<=0?'⛽ Tank leer – Kanister aus dem Kofferraum holen!':'🚫 Auto fährt nicht los: '+openList()+' offen.',2.2);}}
     const br=ctl&&(keys.KeyS||keys.ArrowDown),hb=(ctl&&keys.Space)||P.hbLock,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
     P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);if(foot.on)P.v=Math.max(0,P.v-7*dt);
@@ -1356,7 +1428,19 @@ function render(dt){
 
 // ================= MENÜS & SITZWAHL =================
 let state='loading',started=false;
-const screens=['menu','shop','invite','pause','seats','connect','settings','over','name'];
+const screens=['menu','shop','invite','pause','seats','connect','settings','over','name','guide'];
+// ---- Handbuch / Pannenhilfe (Menü + Handschuhfach) ----
+function manualHTML(){const st=a=>'<div class="steps">'+a.map(x=>`<span>${x}</span>`).join('<i>➜</i>')+'</div>';
+  const sec=(t,signs,steps,extra='')=>`<div class="sec"><h4>${t}</h4><p><b>Anzeichen:</b> ${signs}</p>${st(steps)}${extra?`<p>${extra}</p>`:''}</div>`;
+  return `<p>Erst einmal sicher anhalten: <b>Standstreifen</b>, <b>Warnblinker</b> (▲ unter dem Radio), <b>Warnweste</b> 🦺 anziehen und das <b>Warndreieck</b> ⚠ hinter dem Auto aufstellen. Aussteigen und Einsteigen: einfach die Tür anklicken.</p>`+
+  sec('🌡 Kühlwasser leer','Display zeigt „KÜHLWASSER NIEDRIG“, 🌡 leuchtet rot, das Auto wird immer langsamer. Im Stand überhitzt der Motor.',['🛑 anhalten','🧳 Kofferraum auf','💧 Wasserflasche nehmen','🔧 Motorhaube auf','🩷 Kühlwasserbehälter anklicken'],'Der Behälter ist der durchsichtige mit der pinken Flüssigkeit rechts im Motorraum.')+
+  sec('⛽ Sprit fast leer','Es piept, ⛽ blinkt und das Display zeigt „TANK FAST LEER“. Bei 0 % geht nichts mehr.',['🛑 anhalten','🧳 Kofferraum auf','⛽ Kanister nehmen (immer voll)','🔵 Tankdeckel hinten rechts öffnen','⛽ Tankdeckel anklicken = einfüllen'],'Den Kanister danach wieder in den Kofferraum stellen.')+
+  sec('⚙ Motor stottert','Das Auto ruckelt, hat kaum Kraft (max. ~90 km/h), Display: „MOTORSTÖRUNG“.',['🛑 anhalten','🧳 Kofferraum auf','🔨 Hammer nehmen','🔧 Motorhaube auf','🔨 ein paar Mal auf den Motor hauen'],'Manchmal reicht ein Schlag, manchmal braucht es mehrere.')+
+  sec('🚫 Auto fährt nicht los','Gas geben bewirkt nichts.',['🚪 alle Türen zu','🔧 Motorhaube zu','🧳 Kofferraum zu','🔵 Tankdeckel zu'],'Erst wenn alles geschlossen ist, startet das Auto.')+
+  sec('🤝 Anderen helfen','Pannenfahrzeuge auf dem Standstreifen haben entweder kein Kühlwasser oder keinen Sprit.',['🛑 dahinter anhalten','🧳 Wasser oder Kanister holen','🚗 Pannenauto anklicken'],'Dafür gibt es eine Belohnung – und der Fahrer kann weiterfahren.');}
+function toggleManual(){const m=$('manual'),on=!m.classList.contains('open');if(on)m.innerHTML='<h2 style="margin:0 0 6px">📖 Bordhandbuch – Pannenhilfe</h2>'+manualHTML()+'<p style="color:#777;font-style:italic">(Klick = Handbuch schließen)</p>';m.classList.toggle('open',on);click();}
+$('bGuide').onclick=()=>{click();$('guideBody').innerHTML=manualHTML();show('guide');};
+$('bGuideBack').onclick=()=>{click();show('menu');};
 function applySeat(){EYE.copy(SEATS[NET.mode==='ride'?NET.seat:0]);EYE.y+=save.set.seatH/100;EYE.z+=save.set.seatZ/100;}
 function renderSettings(){const S=save.set;
   const bind=(id,key,fmtv)=>{const el=$(id);el.value=S[key];const out=$('v'+id[0].toUpperCase()+id.slice(1));out.textContent=fmtv(S[key]);
