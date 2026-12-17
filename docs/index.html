@@ -41,7 +41,8 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
 #belt{position:absolute;left:20px;top:52px;font-size:16px;font-weight:700;text-shadow:0 2px 6px #000}
 #roster{position:absolute;right:16px;top:14px;font-size:14px;text-align:right;text-shadow:0 1px 4px #000;line-height:1.5}
 #msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:26px;font-weight:800;text-shadow:0 2px 10px #000;text-align:center;opacity:0;transition:opacity .3s;white-space:pre-line}
-#tip{position:absolute;padding:4px 9px;background:#000c;border-radius:6px;font-size:14px;display:none}
+#tip{position:absolute;left:50%;top:calc(50% + 18px);transform:translateX(-50%);padding:4px 9px;background:#000c;border-radius:6px;font-size:14px;display:none;white-space:nowrap}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fffc;box-shadow:0 0 3px #000;display:none}
 #help{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:12px;color:#ddd;text-shadow:0 1px 4px #000;white-space:nowrap}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#fffbe8,transparent 70%);opacity:0;z-index:4}
 #sweat{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,#ff5a0055 100%)}
@@ -89,8 +90,8 @@ input{background:#0d1117;color:#fff;border:1px solid #fff3;border-radius:8px;pad
   <div id="roster"></div>
   <div id="spd">0<small>km/h</small></div>
   <div id="msg"></div>
-  <div id="tip"></div>
-  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Q Lichthupe · H Hupe · G Gurt · C Kamera · V Blick gerade · Maus ziehen: umsehen · Klick: Knöpfe/Radio · Esc Pause</div>
+  <div id="tip"></div><div id="cross"></div>
+  <div id="help">W Gas · S Bremse · A/D Lenken · Leertaste Handbremse · Q Lichthupe · H Hupe · G Gurt · C Kamera · V Blick gerade · Maus: umsehen · Linksklick: Knopf in der Mitte drücken · Esc Pause</div>
 </div>
 <div id="flash"></div>
 <div id="sweat"></div>
@@ -262,18 +263,22 @@ const SEATS=[new V3(-0.38,1.18,0.25),new V3(0.38,1.18,0.25),new V3(-0.4,1.16,1.3
 const EYE=SEATS[0].clone();
 const interior=new THREE.Group();rig.add(interior);
 const clickables=[];
-const M={dash:lam(0x24272d),plast:lam(0x33373e),seat:lam(0x1f2226),trim:lam(0x4a4f57)};
+const M={dash:lam(0x30343b),plast:lam(0x454b55),seat:lam(0x3d4452),trim:lam(0x5a606b),floor:lam(0x2a2d33)};
 function canvasTex(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;return{cv,ctx:cv.getContext('2d'),tex};}
 function screenPlane(ct,w,h,x,y,z,tilt=-0.2){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex}));m.position.set(x,y,z);m.rotation.x=tilt;interior.add(m);return m;}
 function button(w,h,l,x,y,z,col,label,fn){const m=new THREE.Mesh(BOX,new THREE.MeshLambertMaterial({color:col,emissive:0x000000}));m.scale.set(w,h,l);m.position.set(x,y,z);interior.add(m);m.userData={label,fn};clickables.push(m);return m;}
 // Grundkörper
-bx(interior,1.72,0.3,0.55,0,0.86,-0.88,M.dash);
-const dtop=bx(interior,1.72,0.05,0.42,0,1.02,-0.8,M.dash);dtop.rotation.x=-0.12;
-bx(interior,0.5,0.08,0.18,-0.38,1.1,-0.7,M.dash);
-bx(interior,0.32,0.4,0.14,0.05,0.82,-0.7,M.plast);
+bx(interior,1.72,0.3,0.5,0,0.86,-0.91,M.dash);
+const dtop=bx(interior,1.72,0.05,0.42,0,1.02,-0.86,M.dash);dtop.rotation.x=-0.12;
+bx(interior,0.5,0.06,0.16,-0.38,1.14,-0.68,M.dash);
+bx(interior,0.34,0.42,0.1,0.06,0.86,-0.66,M.plast);
+bx(interior,0.3,0.2,0.02,0.06,0.85,-0.618,lam(0x15171b));
 bx(interior,0.24,0.22,0.75,0.02,0.45,-0.1,M.plast);
-for(const sd of[-1,1]){bx(interior,0.08,0.5,1.05,sd*0.88,0.7,0.0,M.trim);bx(interior,0.12,0.05,0.55,sd*0.81,0.86,0.0,M.plast);
-  bx(interior,0.08,0.5,0.85,sd*0.88,0.7,1.1,M.trim);bx(interior,0.12,0.05,0.45,sd*0.81,0.86,1.1,M.plast);}
+bx(interior,1.76,0.05,3.0,0,0.3,0.4,M.floor);bx(interior,1.76,0.45,0.05,0,0.5,-1.1,M.floor);
+bx(interior,1.76,0.6,0.05,0,0.6,2.0,M.trim);bx(interior,1.76,0.04,0.45,0,1.25,1.8,M.trim);
+for(const sd of[-1,1]){bx(interior,0.08,0.68,1.05,sd*0.88,0.62,0.0,M.trim);bx(interior,0.12,0.05,0.55,sd*0.81,0.86,0.0,M.plast);
+  bx(interior,0.08,0.68,0.85,sd*0.88,0.62,1.1,M.trim);bx(interior,0.12,0.05,0.45,sd*0.81,0.86,1.1,M.plast);
+  bx(interior,0.08,0.35,0.6,sd*0.88,0.47,-0.8,M.trim);bx(interior,0.08,1.15,0.5,sd*0.88,0.88,1.78,M.trim);}
 bx(interior,1.76,0.05,2.0,0,1.48,0.45,lam(0x9a9690));bx(interior,1.76,0.08,0.1,0,1.44,-0.56,M.plast);
 for(const sd of[-1,1]){const a=bx(interior,0.07,0.62,0.07,sd*0.8,1.24,-0.68,M.plast);a.rotation.x=-0.65;a.rotation.z=sd*0.1;bx(interior,0.07,0.55,0.12,sd*0.86,1.2,0.55,M.plast);}
 for(const sx of[-0.38,0.38]){bx(interior,0.5,0.14,0.55,sx,0.5,0.25,M.seat);const back=bx(interior,0.5,0.72,0.13,sx,0.92,0.6,M.seat);back.rotation.x=0.12;bx(interior,0.26,0.2,0.1,sx,1.36,0.66,M.seat);}
@@ -291,15 +296,17 @@ const hornPad=new THREE.Mesh(BOX,M.trim);hornPad.scale.set(0.11,0.08,0.05);steer
 hornPad.userData={label:'Hupe',fn:()=>{if(NET.mode==='ride'){msg('Hupen darf nur der Fahrer.');return;}if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}};clickables.push(hornPad);
 // Anzeigen
 const cl=canvasTex(256,96),disp=canvasTex(256,144),rad=canvasTex(256,64);
-screenPlane(cl,0.42,0.16,-0.38,1.04,-0.63,-0.15);
-screenPlane(disp,0.25,0.14,0.05,1.0,-0.62,-0.25);
-screenPlane(rad,0.22,0.055,0.05,0.88,-0.625,-0.1);
+screenPlane(cl,0.46,0.17,-0.38,1.04,-0.6,-0.15);
+screenPlane(disp,0.26,0.145,0.06,1.0,-0.605,-0.2);
+screenPlane(rad,0.24,0.07,0.06,0.9,-0.604,-0.05);
 // Radio-Knöpfe
-const rb=(i,label,op)=>button(0.034,0.022,0.02,-0.03+i*0.04,0.84,-0.625,0x55595f,label,()=>act('radio',op));
+const rb=(i,label,op)=>button(0.036,0.024,0.02,-0.025+i*0.042,0.835,-0.6,0x8a919c,label,()=>act('radio',op));
 rb(0,()=>radio.on?'Radio ausschalten':'Radio einschalten','pow');rb(1,'Vorheriger Sender','prev');rb(2,'Nächster Sender','next');rb(3,'Leiser','down');rb(4,'Lauter','up');
 // Sitzheizung
 const HEATCOL=[0x000000,0xffaa00,0xff6600,0xff1100];
-const heatBtn=[0,1].map(i=>button(0.05,0.03,0.025,i?0.13:-0.03,0.78,-0.63,0x44484e,()=>`Sitzheizung ${i?'Beifahrer':'Fahrer'}: Stufe ${P.heat[i]}`,()=>act('heat',i)));
+const heatGlowMat=new THREE.SpriteMaterial({map:glowTex,color:0xff2200,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+const heatBtn=[0,1].map(i=>{const b=button(0.065,0.038,0.025,i?0.125:-0.005,0.77,-0.6,0x8a919c,()=>`Sitzheizung ${i?'Beifahrer':'Fahrer'}: Stufe ${P.heat[i]} (klicken zum Ändern)`,()=>act('heat',i));
+  const g=new THREE.Sprite(heatGlowMat);g.position.set(b.position.x,0.77,-0.585);g.visible=false;interior.add(g);b.userData.glow=g;return b;});
 // Fensterheber: Fahrertür (alle + Kindersicherung) und an jeder Tür der eigene
 const WIN_NAMES=['vorne links (Fahrer)','vorne rechts (Beifahrer)','hinten links','hinten rechts'];
 const winLabel=i=>()=>`Fenster ${WIN_NAMES[i]} ${P.win[i]>0.5?'schließen':'öffnen'}`;
@@ -314,8 +321,13 @@ const winMeshes=[[-0.875,0.0,0.95],[0.875,0.0,0.95],[-0.875,1.1,0.8],[0.875,1.1,
 // Innenspiegel (echte Rückansicht)
 const mirrorRT=new THREE.WebGLRenderTarget(512,140);mirrorRT.texture.wrapS=THREE.RepeatWrapping;mirrorRT.texture.repeat.set(-1,1);mirrorRT.texture.offset.set(1,0);
 const mirrorCam=new THREE.PerspectiveCamera(26,512/140,0.5,700);mirrorCam.position.set(0,1.35,0.9);mirrorCam.rotation.y=Math.PI;rig.add(mirrorCam);
-bx(interior,0.33,0.1,0.03,0.02,1.33,-0.57,M.plast);
-const mirror=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));mirror.position.set(0.02,1.33,-0.552);mirror.rotation.y=-0.2;interior.add(mirror);
+bx(interior,0.32,0.095,0.02,0.02,1.33,-0.575,M.plast);bx(interior,0.03,0.08,0.03,0.02,1.41,-0.58,M.plast);
+const mirror=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));mirror.position.set(0.02,1.33,-0.562);interior.add(mirror);
+// Seitenspiegel (links/rechts, echte Rückansicht)
+const sideRT=[0,1].map(()=>{const rt=new THREE.WebGLRenderTarget(256,170);rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.set(-1,1);rt.texture.offset.set(1,0);return rt;});
+const sideCams=[-1,1].map((sd,i)=>{const c=new THREE.PerspectiveCamera(32,256/170,0.5,500);c.position.set(sd*1.05,1.05,-0.45);c.rotation.y=Math.PI+sd*0.15;rig.add(c);
+  const rot=sd<0?0.7:-1.0,hs=bx(interior,0.24,0.15,0.06,sd*1.0,1.05,-0.53,lam(0x1a1a1a));hs.rotation.y=rot;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.21,0.125),new THREE.MeshBasicMaterial({map:sideRT[i].texture}));m.position.set(sd*1.0+Math.sin(rot)*0.032,1.05,-0.53+Math.cos(rot)*0.032);m.rotation.y=rot;interior.add(m);return c;});
 setLayer(interior,1);
 
 function buildCarMesh(car){if(exterior)rig.remove(exterior);const col=(COLORS[car[1]]||COLORS.c_silber)[2],rim=(RIMS[car[2]]||RIMS.r_stahl)[2];
@@ -330,8 +342,10 @@ const bodyVel=new V3(),bodySpin=new V3();
 // ---- Anzeigen zeichnen ----
 function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,256,96);c.textAlign='center';c.fillStyle='#e8f4ff';c.font='bold 40px sans-serif';c.fillText(Math.round(P.v*3.6),128,50);
   c.font='12px sans-serif';c.fillStyle='#8ab';c.fillText('km/h',128,66);c.fillStyle='#222';c.fillRect(20,78,216,8);c.fillStyle=rpm>5000?'#f44':'#4cf';c.fillRect(20,78,216*clamp(rpm/6500,0,1),8);
-  if(!P.belt&&performance.now()%1000<600){c.fillStyle='#f33';c.font='bold 13px sans-serif';c.textAlign='left';c.fillText('⚠ GURT',8,20);}
-  c.textAlign='right';c.fillStyle='#8ab';c.font='12px sans-serif';c.fillText((P.dist/1000).toFixed(1)+' km',248,20);cl.tex.needsUpdate=true;}
+  // Kontrollleuchten
+  const ic=[[P.flashT>0,'#3d8bff','≣D'],[!!hornHold,'#ffd400','📯'],[!P.belt&&performance.now()%1000<600,'#ff3333','GURT'],[!!keys.Space&&NET.mode==='drive','#ff3333','(P)'],[P.childLock,'#ff8800','🔒'],[P.heat[0]>0,'#ff5a1f','♨']];
+  c.font='bold 13px sans-serif';c.textAlign='left';let ix=8;for(const[on,col,t]of ic){c.fillStyle=on?col:'#1c232c';c.fillText(t,ix,18);ix+=c.measureText(t).width+9;}
+  c.textAlign='right';c.fillStyle='#8ab';c.font='12px sans-serif';c.fillText((P.dist/1000).toFixed(1)+' km',248,36);cl.tex.needsUpdate=true;}
 function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256,144);c.fillStyle='#cfe3ff';c.font='bold 18px sans-serif';c.textAlign='left';
   const d=new Date();c.fillText(d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'),10,24);c.textAlign='right';c.fillText('14 °C',246,24);c.textAlign='left';c.font='14px sans-serif';
   const dots=l=>'●'.repeat(l)+'○'.repeat(3-l);c.fillText('Sitzheizung  F '+dots(P.heat[0])+'   B '+dots(P.heat[1]),10,52);
@@ -341,7 +355,7 @@ function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256
   c.fillStyle='#7f9bbf';c.font='12px sans-serif';c.fillText('Autobahn Tour · Bordcomputer',10,134);disp.tex.needsUpdate=true;}
 function drawRadio(){const c=rad.ctx;c.fillStyle='#120c02';c.fillRect(0,0,256,64);c.fillStyle='#ffb33a';c.font='bold 20px monospace';c.textAlign='center';
   c.fillText(radio.on?(STATIONS[radio.st]||STATIONS[0]).name:'— AUS —',128,30);c.font='13px monospace';c.fillText(radio.on?'VOL '+'|'.repeat(Math.round(radio.vol*12)):'',128,52);rad.tex.needsUpdate=true;}
-function syncLeds(){heatBtn.forEach((b,i)=>{b.material.emissive.setHex(HEATCOL[P.heat[i]]);b.material.emissiveIntensity=P.heat[i]?0.8:0;});
+function syncLeds(){heatBtn.forEach((b,i)=>{b.material.emissive.setHex(HEATCOL[P.heat[i]]);b.material.emissiveIntensity=P.heat[i]?1:0;const g=b.userData.glow;g.visible=P.heat[i]>0;g.scale.setScalar(0.06+P.heat[i]*0.04);});
   lockBtn.material.emissive.setHex(P.childLock?0xff3300:0);lockBtn.material.emissiveIntensity=P.childLock?0.9:0;}
 
 // ---- Bedienung im Auto (Fahrer direkt, Mitfahrer über den Fahrer) ----
@@ -455,6 +469,12 @@ function updateTraffic(dt){
   else for(const v of traffic){const c=(v.es||0)*Math.min(1,dt*4);v.s+=v.v*dt+c;v.es-=c;v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
   for(const v of traffic){if(!v.active)continue;
     if(NET.mode==='drive'&&v.ahead&&v.s<=P.s&&P.alive){const g2=Math.abs(v.x-P.x)-(v.w+P.w)/2;if(g2<0.9&&P.v-v.v>4)bonus(25,'Knapp vorbei!');}
+    // Geschnitten? Dann hupt er und gibt 2-3x Lichthupe
+    if(NET.mode==='drive'&&P.alive&&P.lcT<2.5&&!(v.angryT>0)){const gp=P.s-v.s-(P.len+v.len)/2;
+      if(gp>0&&gp<Math.max(10,v.v*0.45)&&v.v>P.v+1&&Math.abs(P.x-v.x)<(v.w+P.w)/2+0.2){v.angryT=12;v.flashN=2+Math.floor(Math.random()*2);v.flashGap=0.3;
+        AC&&honk([330,415],0.7,0.2,behind);msg('📯 Du hast jemanden geschnitten!',2);}}
+    if(v.angryT>0){v.angryT-=dt;if(v.flashN>0){v.flashGap-=dt;if(v.flashGap<=0){v.flashT=0.6;v.flashN--;v.flashGap=1.0;}}}
+    if(v.flashT>0){v.flashT-=dt;const e=0.6-v.flashT;setFlash(v.mesh,v.flashT>0&&(e<0.15||(e>0.3&&e<0.45)),5);}
     v.ahead=v.s>P.s;placeOnRoad(v.mesh,v.s,v.x);}}
 
 // ---- Drängler mit Lichthupe (lokal für den jeweiligen Fahrer) ----
@@ -521,7 +541,7 @@ function updateHUD(dt,rpm){hudT-=dt;if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').styl
   $('pts').textContent=fmt(save.points);$('mult').textContent='×'+mult.toFixed(1);$('spd').firstChild.nodeValue=Math.round(P.v*3.6);
   $('belt').innerHTML=(NET.mode==='ride'?'🪑 Mitfahrer · ':'')+(P.belt?'🟢 Angeschnallt':'<span style="color:#f66">🔴 Nicht angeschnallt (G) – Risiko-Bonus ×1,5</span>');
   $('help').style.display=NET.mode==='ride'?'none':'';
-  drawCluster(rpm);syncLeds();dispT-=0.1;if(dispT<=0){dispT=1;drawDisplay();}
+  drawCluster(rpm);syncLeds();updateTip();dispT-=0.1;if(dispT<=0){dispT=1;drawDisplay();}
   const sw=clamp((P.myT-39)/5,0,1);$('sweat').style.opacity=view==='ego'&&!meOut?sw:0;
   // Figuren der anderen Insassen
   const occ=new Set();if(NET.mode==='ride')occ.add(0);const carId=NET.mode==='ride'?NET.ride:NET.id;
@@ -541,30 +561,34 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   if((e.code==='KeyH'||e.code==='KeyE')&&drv&&AC&&!hornHold){hornHold=hornOn(HORNS[save.horn][2]);send({t:'honk',on:1,f:HORNS[save.horn][2]});}});
 function hornRelease(){if(hornHold){hornOff(hornHold);hornHold=null;send({t:'honk',on:0});}}
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyH'||e.code==='KeyE')hornRelease();});
-const ray=new THREE.Raycaster();ray.layers.set(1);const mouse=new THREE.Vector2();let drag=null;
-function pickAt(e){mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mouse,camera);const h=ray.intersectObjects(clickables,false);return h.length&&h[0].distance<2?h[0].object:null;}
+// Maus ist fixiert (Pointer Lock): bewegen = umsehen, Linksklick = Knopf in der Bildmitte drücken
+const ray=new THREE.Raycaster();ray.layers.set(1);const CENTER=new THREE.Vector2(0,0);
+function pickCenter(){ray.setFromCamera(CENTER,camera);const h=ray.intersectObjects(clickables,false);return h.length&&h[0].distance<2?h[0].object:null;}
 const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDefault());
-cvs.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,moved:0};});
-addEventListener('mouseup',e=>{if(drag&&drag.moved<5&&state==='play'&&view==='ego'){const o=pickAt(e);if(o)o.userData.fn();}drag=null;});
-addEventListener('mousemove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;
-    if(drag.moved>=5&&view==='ego'){look.y=clamp(look.y-dx*0.004,-2.5,2.5);look.p=clamp(look.p-dy*0.004,-1.0,0.7);}}
-  const tip=$('tip');if(state==='play'&&view==='ego'&&!drag){const o=pickAt(e);if(o){const l=o.userData.label;tip.textContent=typeof l==='function'?l():l;tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+12+'px';tip.style.display='block';cvs.style.cursor='pointer';return;}}
-  tip.style.display='none';cvs.style.cursor='';});
+const locked=()=>document.pointerLockElement===cvs;
+function lockMouse(){try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+cvs.addEventListener('mousedown',e=>{if(state!=='play')return;if(!locked()){lockMouse();return;}if(view==='ego'&&e.button===0){const o=pickCenter();if(o)o.userData.fn();}});
+addEventListener('mousemove',e=>{if(!locked()||state!=='play'||view!=='ego')return;look.y=clamp(look.y-e.movementX*0.0025,-2.6,2.6);look.p=clamp(look.p-e.movementY*0.0025,-1.0,0.7);});
+document.addEventListener('pointerlockchange',()=>{if(!locked()&&state==='play')pause();});
+function updateTip(){const tip=$('tip');const show=state==='play'&&view==='ego'&&locked();$('cross').style.display=show?'block':'none';
+  const o=show?pickCenter():null;if(o){const l=o.userData.label;tip.textContent=typeof l==='function'?l():l;tip.style.display='block';$('cross').style.background='#ffd75e';}else{tip.style.display='none';$('cross').style.background='#fffc';}
+  if(state==='play'&&!locked()){tip.textContent='Klick ins Bild, um dich mit der Maus umzusehen';tip.style.display='block';}}
 
 function setView(v){view=v;camera.layers.set(0);
   if(v==='ego'){rig.add(camera);camera.position.copy(EYE);camera.layers.enable(1);}
   else{scene.add(camera);camera.layers.enable(2);rig.updateMatrixWorld(true);camera.position.copy(rig.localToWorld(new V3(0,2.4,7.5)));}}
 
 // ================= SPIEL-UPDATE =================
-let rpm=1000,beltBeepT=0,lastRideS=null;
+let rpm=1000,beltBeepT=0,lastRideS=null,frameNo=0;
 function driveUpdate(dt){const st=stats();const ctl=state==='play';
   if(P.alive){
     const thr=ctl&&(keys.KeyW||keys.ArrowUp),br=ctl&&(keys.KeyS||keys.ArrowDown),hb=ctl&&keys.Space,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
     P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);
-    P.steer+=(steerIn-P.steer)*Math.min(1,dt*6);
-    let ty=P.steer*clamp(4.2/P.v,0.03,0.28);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
-    P.yaw+=(ty-P.yaw)*Math.min(1,dt*4);
+    P.steer+=(steerIn-P.steer)*Math.min(1,dt*9);
+    let ty=P.steer*clamp(7/P.v,0.05,0.32);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
+    P.yaw+=(ty-P.yaw)*Math.min(1,dt*7);
+    const pl=playerLane();if(pl!==P.lastLane){P.lastLane=pl;P.lcT=0;}P.lcT=(P.lcT||0)+dt;
     P.x+=(P.v*Math.sin(P.yaw)-ddcx(P.s)*P.v*P.v*0.6)*dt;
     const ds=P.v*Math.cos(P.yaw)*dt;P.s+=ds;addDist(ds);
     rpm=1200+((P.v*3.6)%45)/45*3800+(thr?400:0);if(P.v*3.6>225)rpm=5200+(thr?600:0);P.thr=thr;
@@ -600,7 +624,8 @@ function update(dt){
 function render(dt){
   placeOnRoad(rig,P.s,P.x,P.yaw);steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
   if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p,look.y,0);
-    renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);}
+    renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);
+    frameNo++;const si=frameNo&1;renderer.setRenderTarget(sideRT[si]);renderer.render(scene,sideCams[si]);renderer.setRenderTarget(null);}
   else if(view==='third'){rig.updateMatrixWorld(true);const des=rig.localToWorld(new V3(0,2.4,7.5));camera.position.lerp(des,1-Math.exp(-dt*8));camera.lookAt(rig.localToWorld(new V3(0,1,-6)));}
   else{const des=body.position.clone().add(new V3(3,2.5,7));camera.position.lerp(des,1-Math.exp(-dt*4));camera.lookAt(body.position);}
   renderer.render(scene,camera);}
@@ -609,7 +634,7 @@ function render(dt){
 let state='loading',started=false;
 const screens=['menu','shop','invite','pause','seats','connect'];
 function show(id){for(const s of screens)$(s).classList.toggle('show',s===id);$('hud').classList.toggle('show',id===null);}
-function toMenu(){state='menu';show('menu');$('menuPts').textContent='💰 '+fmt(save.points)+' Punkte';persist();if(AC)AC.suspend();$('flash').style.opacity=0;$('sweat').style.opacity=0;hornRelease();for(const k in keys)keys[k]=false;}
+function toMenu(){if(document.pointerLockElement)document.exitPointerLock();state='menu';show('menu');$('menuPts').textContent='💰 '+fmt(save.points)+' Punkte';persist();if(AC)AC.suspend();$('flash').style.opacity=0;$('sweat').style.opacity=0;hornRelease();for(const k in keys)keys[k]=false;}
 async function onPlay(){initAudio();
   if(started&&NET.mode!=='choose'){startPlay();return;}
   if(!started){started=true;if(wsUrl()){show('connect');state='connect';$('conTxt').textContent=`Verbinde mit Raum ${ROOM} …`;
@@ -632,14 +657,14 @@ function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
     if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=0;P.x=LANE_X[1];P.v=100/3.6;}}
-  P.inited=true;P.alive=true;meOut=false;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
+  P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   buildCarMesh(myCar());EYE.copy(SEATS[0]);startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;EYE.copy(SEATS[seat]);P.inited=true;
   const r=NET.remotes.get(id);if(r&&r.car)buildCarMesh(r.car);hornRelease();
   const d=NET.players.find(p=>p.id===id);msg(`Du fährst mit bei ${d?d.name:'?'} (Platz ${seat+1}). Anschnallen mit G!`,3.5);startPlay();}
-function startPlay(){if(NET.host&&!traffic.length)initTraffic();setView(meOut?'eject':camPref);drawRadio();drawDisplay();syncLeds();state='play';show(null);AC&&AC.resume();last=performance.now();updateRoster();}
-function pause(){state='pause';show('pause');persist();AC&&AC.suspend();for(const k in keys)keys[k]=false;hornRelease();}
-function resume(){state='play';show(null);AC&&AC.resume();}
+function startPlay(){if(NET.host&&!traffic.length)initTraffic();setView(meOut?'eject':camPref);drawRadio();drawDisplay();syncLeds();state='play';show(null);AC&&AC.resume();last=performance.now();updateRoster();lockMouse();}
+function pause(){state='pause';show('pause');persist();AC&&AC.suspend();for(const k in keys)keys[k]=false;hornRelease();if(locked())document.exitPointerLock();}
+function resume(){state='play';show(null);AC&&AC.resume();lockMouse();}
 $('bPlay').onclick=onPlay;$('bResume').onclick=resume;$('bMenu').onclick=toMenu;
 $('bOffline').onclick=()=>{if(conAbort)conAbort();state='menu';NET.mode='drive';enterDrive(false);};
 $('bShop').onclick=()=>{state='shop';show('shop');renderShop();};
