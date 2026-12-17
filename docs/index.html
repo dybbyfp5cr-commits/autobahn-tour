@@ -35,6 +35,19 @@ canvas{display:block}
 .panel h2{margin:0 0 10px}
 .panel h3{margin:18px 0 8px;color:#9cc4ff;font-size:16px;text-transform:uppercase;letter-spacing:1px}
 .grid{display:flex;flex-wrap:wrap;gap:10px}
+#shop .panel{max-width:1000px}
+.shopWrap{display:flex;gap:16px;align-items:flex-start}
+.shopWrap nav{flex:0 0 150px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0}
+.shopWrap nav .grp{color:#8ab;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:10px 0 2px}
+.shopWrap nav button{background:#1e2533;border:1px solid #fff1;color:#dde;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font-size:14px}
+.shopWrap nav button.on{background:#2d6cdf;color:#fff;border-color:#2d6cdf}
+.shopMain{flex:1;min-width:0}.shopMain .hint{color:#9aa;font-size:13px;margin:4px 0}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.scard{background:#1e2533;border:1px solid #fff1;border-radius:10px;padding:8px;height:228px;display:flex;flex-direction:column;box-sizing:border-box}
+.scard.act{border-color:#4cd964}
+.scard .pv{height:96px;border-radius:7px;background:radial-gradient(#2a3446,#0d1219);margin-bottom:6px;overflow:hidden}.scard .pv canvas{width:100%;height:100%;display:block}
+.scard b{font-size:14px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scard small{color:#9aa;font-size:12px;flex:1}
+.scard .acts{display:flex;gap:4px;align-items:center}.scard .acts>*{flex:1;text-align:center}
 .card{background:#1e2533;border:1px solid #fff1;border-radius:10px;padding:10px 12px;min-width:150px;flex:1 1 150px}
 .card b{display:block;margin-bottom:3px}
 .card small{color:#9aa;display:block;margin-bottom:6px}
@@ -532,13 +545,21 @@ const fpatch=new THREE.Mesh(new THREE.PlaneGeometry(8,34),new THREE.MeshBasicMat
 fpatch.rotation.x=-Math.PI/2;fpatch.position.set(0,0.06,-20);egoFlash.add(fpatch);setLayer(egoFlash,1);egoFlash.visible=false;
 // ================= GETRÄNKE =================
 // Jeder besetzte Platz hat ein Getränk im Becherhalter. Das eigene ist das im Shop gewählte; 2 Schlucke, dann fliegt es in den Fußraum.
-const DRINKS={kaffee:{n:'Kaffee',p:0,sh:'cup',logo:'☕'},
-  redhorse:{n:'Red Horse',p:300,sh:'can',bg:'#1c3f94',fg:'#f2f2f7',logo:'🐴',say:'Red Horse verleiht Hufe! 🐴'},
-  geist:{n:'Geist Energy',p:350,sh:'can',bg:'#121212',fg:'#39ff14',logo:'👻',say:'Buuuh! Hellwach wie ein Gespenst 👻'},
-  fanto:{n:'Fanto Orange',p:150,sh:'bottle',bg:'#ff7a00',fg:'#ffffff',logo:'🍊',glass:0xff8a1a,say:'Fanto – fantastisch orange! 🍊'},
-  kola:{n:'Kola Klassik',p:150,sh:'can',bg:'#c8102e',fg:'#ffffff',logo:'🥤',say:'Prickelnd! Kola Klassik 🥤'},
-  kumpel:{n:'Klub Kumpel',p:250,sh:'bottle',bg:'#f5c400',fg:'#222222',logo:'🧉',glass:0x6b4a12,say:'Klub Kumpel – Mate für Macher 🧉'},
-  kapri:{n:'Kapri-Mond',p:120,sh:'can',bg:'#7fb3ff',fg:'#ffffff',logo:'🌙',say:'Kapri-Mond – Sommer im Auto 🌙'}};
+// Preise gelten immer für ein 2er-Pack. cat: heiss/soft/energy/alk; alc = wie stark es wirkt; water = macht wieder nüchtern
+const DRINKS={kaffee:{n:'Kaffee',p:20,cat:'heiss',sh:'cup',logo:'☕'},
+  wasser:{n:'Quellwasser',p:15,cat:'heiss',sh:'bottle',bg:'#d8f0ff',fg:'#1d4fa8',logo:'💧',glass:0x9fd4ff,water:1,say:'Erfrischend klar 💧'},
+  kola:{n:'Kola Klassik',p:40,cat:'soft',sh:'can',bg:'#c8102e',fg:'#ffffff',logo:'🥤',say:'Prickelnd! Kola Klassik 🥤'},
+  fanto:{n:'Fanto Orange',p:40,cat:'soft',sh:'bottle',bg:'#ff7a00',fg:'#ffffff',logo:'🍊',glass:0xff8a1a,say:'Fanto – fantastisch orange! 🍊'},
+  kapri:{n:'Kapri-Mond',p:30,cat:'soft',sh:'can',bg:'#7fb3ff',fg:'#ffffff',logo:'🌙',say:'Kapri-Mond – Sommer im Auto 🌙'},
+  kumpel:{n:'Klub Kumpel',p:60,cat:'energy',sh:'bottle',bg:'#f5c400',fg:'#222222',logo:'🧉',glass:0x6b4a12,say:'Klub Kumpel – Mate für Macher 🧉'},
+  redhorse:{n:'Red Horse',p:80,cat:'energy',sh:'can',bg:'#1c3f94',fg:'#f2f2f7',logo:'🐴',say:'Red Horse verleiht Hufe! 🐴'},
+  geist:{n:'Geist Energy',p:90,cat:'energy',sh:'can',bg:'#121212',fg:'#39ff14',logo:'👻',say:'Buuuh! Hellwach wie ein Gespenst 👻'},
+  pils:{n:'Bergbräu Pils',p:120,cat:'alk',sh:'bottle',bg:'#f4e3b0',fg:'#3a2a10',logo:'🍺',glass:0x3d6b2a,alc:1,say:'Prost! 🍺'},
+  weizen:{n:'Klosterbräu Weizen',p:140,cat:'alk',sh:'bottle',bg:'#ffffff',fg:'#a0522d',logo:'🌾',glass:0x7a4a12,alc:1.2,say:'Zum Wohl! 🌾'},
+  prosecco:{n:'Prosecco Bellissimo',p:160,cat:'alk',sh:'bottle',bg:'#f6e7ff',fg:'#7a2a8a',logo:'🥂',glass:0x6f7f22,alc:1.5,say:'Cin cin! 🥂'},
+  jaeger:{n:'Jägerlust Kräuter',p:180,cat:'alk',sh:'bottle',bg:'#1f3d1f',fg:'#ffd27a',logo:'🦌',glass:0x1a2a14,alc:2,say:'Hirsch-Power! 🦌'}};
+if(!save.inv)save.inv={kaffee:4,wasser:2};
+function myDrink(){const inv=save.inv,id=save.drink||'kaffee';if((inv[id]||0)>0)return id;return Object.keys(DRINKS).find(k=>(inv[k]||0)>0)||null;}
 const labelMats={},metalMat=lam(0xc8ccd2);
 function labelMat(id){if(labelMats[id])return labelMats[id];const d=DRINKS[id],ct=canvasTex(128,64),c=ct.ctx;c.fillStyle=d.bg;c.fillRect(0,0,128,64);c.font='28px sans-serif';c.textAlign='center';
   c.fillText(d.logo,32,42);c.fillText(d.logo,96,42);c.fillStyle=d.fg;c.font='bold 10px sans-serif';c.fillText(d.n.toUpperCase(),64,60);c.fillText(d.n.toUpperCase(),64,12);
@@ -559,7 +580,7 @@ const slots=SLOTS.map((p,i)=>({i,id:null,level:1,g:null}));
 const mySeat=()=>NET.mode==='ride'?NET.seat:0;
 function seatTaken(i){if(i===mySeat())return true;if(!NET.online)return false;const cid=carId();if(i===0)return NET.mode==='ride';
   return NET.players.some(p=>p.mode==='ride'&&p.ride===cid&&p.seat===i&&p.id!==NET.id);}
-function syncSlots(){for(const s of slots){const want=seatTaken(s.i)?(s.i===mySeat()?(save.drink||'kaffee'):'kaffee'):null;
+function syncSlots(){for(const s of slots){const want=seatTaken(s.i)?(s.i===mySeat()?myDrink():'kaffee'):null;
   if(want===s.id||(drink.t>=0&&drink.slot===s))continue;
   if(s.g){s.g.traverse(o=>{const k=clickables.indexOf(o);if(k>=0)clickables.splice(k,1);});interior.remove(s.g);}s.g=null;s.id=want;s.level=1;
   if(want){s.g=drinkMesh(want);s.g.position.copy(SLOTS[s.i]);interior.add(s.g);
@@ -570,17 +591,41 @@ function setLevel(s){const l=s.g&&s.g.userData.lvl;if(!l)return;const h=0.008+s.
 const trash=[];
 const trashZone=z=>z?{x0:-0.6,x1:0.6,z0:0.72,z1:1.0}:{x0:0.16,x1:0.76,z0:-0.9,z1:-0.3};
 function trashPos(i,z){const r=mulberry(i*31+5),zn=trashZone(z);return{r,p:new V3(zn.x0+r()*(zn.x1-zn.x0),0.36+Math.floor(i/14)*0.05,zn.z0+r()*(zn.z1-zn.z0))};}
-function addTrash(i,id,z){const{r,p}=trashPos(i,z),m=drinkMesh(id),outer=new THREE.Group(),inner=new THREE.Group();if(m.userData.lvl)m.userData.lvl.visible=false;
-  m.position.y=-0.06;inner.add(m);outer.add(inner);outer.rotation.order='YXZ';outer.rotation.set(0,r()*6.28,Math.PI/2);outer.position.copy(p);
-  setLayer(outer,1);interior.add(outer);trash.push({outer,inner,zn:trashZone(z),vx:0,vz:0});}
+function addTrash(e){const[id,z]=e,{r,p}=trashPos(trash.length,z),m=drinkMesh(id),outer=new THREE.Group(),inner=new THREE.Group();if(m.userData.lvl)m.userData.lvl.visible=false;
+  m.position.y=-0.06;inner.add(m);outer.add(inner);outer.rotation.order='YXZ';outer.rotation.set(0,r()*6.28,Math.PI/2);p.y=0.36;outer.position.copy(p);
+  const t={outer,inner,zn:trashZone(z),z,vx:0,vy:0,vz:0,e,fly:false};
+  const ud={label:()=>P.v<0.8?'🗑 Rauswerfen (an den Straßenrand)':'Müll – zum Rauswerfen erst anhalten',fn:()=>throwOut(t)};m.traverse(o=>{if(o.isMesh){o.userData=ud;clickables.push(o);}});
+  setLayer(outer,1);interior.add(outer);trash.push(t);}
 if(!save.trash){save.trash=[];for(let i=0;i<(save.cups||0);i++)save.trash.push(['kaffee',0]);}
-save.trash.slice(0,60).forEach(([id,z],i)=>addTrash(i,id,z));
-let lastYaw=0;
+save.trash.slice(0,60).forEach(e=>addTrash(e));
+const TRASH_CAP=18,thrown=[];let lastYaw=0;
+function throwOut(t){if(P.v>=0.8){msg('Erst anhalten, dann kannst du Müll rauswerfen.');return;}const i=trash.indexOf(t);if(i<0)return;trash.splice(i,1);
+  const k=save.trash.indexOf(t.e);if(k>=0)save.trash.splice(k,1);persist();t.outer.traverse(o=>{const j=clickables.indexOf(o);if(j>=0)clickables.splice(j,1);});
+  rig.updateMatrixWorld(true);const from=t.outer.getWorldPosition(new V3()),tg=new THREE.Object3D(),s=P.s+rnd(-2,2),tx=P.x<1.5?RAIL_L+0.4:RAIL_R-0.4;placeOnRoad(tg,s,tx);
+  interior.remove(t.outer);scene.add(t.outer);setLayer(t.outer,0);t.outer.position.copy(from);thrown.push({o:t.outer,from,to:tg.position.clone(),k:0,s});
+  AC&&tone(300,AC.currentTime,0.12,'triangle',0.08,sfx);msg('🗑 Rausgeworfen – ab an den Straßenrand. (Umweltsünder!)',2);}
 function updateTrash(dt){const lat=(P.yaw-lastYaw)/Math.max(dt,0.001)*P.v;lastYaw=P.yaw;const mv=P.v>1?1:0;
-  for(const t of trash){const o=t.outer;t.vx+=(-lat*0.35+(Math.random()-0.5)*P.v*0.03)*dt*mv;t.vz+=((P.brk?-1.5:0)+(Math.random()-0.5)*0.4)*dt*mv;t.vx*=0.985;t.vz*=0.985;
-    o.position.x+=t.vx*dt;o.position.z+=t.vz*dt;
+  // zu viel Müll in einer Zone: der Rest fliegt im Auto herum
+  const cnt=[0,0];for(const t of trash){cnt[t.z]++;t.fly=cnt[t.z]>TRASH_CAP;}
+  const floor=[];
+  for(const t of trash){const o=t.outer;
+    if(t.fly){t.vy-=4.9*dt;t.vx+=(-lat*0.5+(Math.random()-0.5)*P.v*0.08)*dt;t.vz+=((P.brk?-2.5:0)+(Math.random()-0.5)*P.v*0.05)*dt;
+      if(o.position.y<=0.37&&mv&&Math.random()<dt*1.5*(P.v/30)){t.vy=rnd(1.2,3);t.vx+=rnd(-1,1);t.vz+=rnd(-1,1);}
+      o.position.x+=t.vx*dt;o.position.y+=t.vy*dt;o.position.z+=t.vz*dt;
+      if(o.position.y<0.36){o.position.y=0.36;t.vy*=-0.35;t.vx*=0.8;t.vz*=0.8;}if(o.position.y>1.5){o.position.y=1.5;t.vy*=-0.5;}
+      if(Math.abs(o.position.x)>0.8){o.position.x=Math.sign(o.position.x)*0.8;t.vx*=-0.5;}if(o.position.z<-0.85||o.position.z>1.9){o.position.z=clamp(o.position.z,-0.85,1.9);t.vz*=-0.5;}
+      t.inner.rotation.y+=(Math.abs(t.vx)+Math.abs(t.vy))*dt*8;o.rotation.x+=t.vz*dt*3;continue;}
+    t.vx+=(-lat*0.35+(Math.random()-0.5)*P.v*0.03)*dt*mv;t.vz+=((P.brk?-1.5:0)+(Math.random()-0.5)*0.4)*dt*mv;t.vx*=0.985;t.vz*=0.985;
+    o.position.x+=t.vx*dt;o.position.z+=t.vz*dt;o.position.y+=(0.36-o.position.y)*Math.min(1,dt*6);
     if(o.position.x<t.zn.x0||o.position.x>t.zn.x1){o.position.x=clamp(o.position.x,t.zn.x0,t.zn.x1);t.vx*=-0.4;}
-    if(o.position.z<t.zn.z0||o.position.z>t.zn.z1){o.position.z=clamp(o.position.z,t.zn.z0,t.zn.z1);t.vz*=-0.4;}t.inner.rotation.y+=(t.vx+t.vz)*dt/0.033;}}
+    if(o.position.z<t.zn.z0||o.position.z>t.zn.z1){o.position.z=clamp(o.position.z,t.zn.z0,t.zn.z1);t.vz*=-0.4;}t.inner.rotation.y+=(t.vx+t.vz)*dt/0.033;floor.push(t);}
+  // Kollision der Becher/Dosen/Flaschen untereinander (liegend ~12 cm Platz je Teil)
+  for(let a=0;a<floor.length;a++)for(let b=a+1;b<floor.length;b++){const A=floor[a],B=floor[b];if(A.z!==B.z)continue;const pa=A.outer.position,pb=B.outer.position,dx=pb.x-pa.x,dz=pb.z-pa.z,d2=dx*dx+dz*dz;
+    if(d2<0.0144&&d2>1e-8){const d=Math.sqrt(d2),pu=(0.12-d)/2,nx=dx/d,nz=dz/d;pa.x-=nx*pu;pa.z-=nz*pu;pb.x+=nx*pu;pb.z+=nz*pu;
+      const rv=(B.vx-A.vx)*nx+(B.vz-A.vz)*nz;if(rv<0){A.vx+=rv*nx;A.vz+=rv*nz;B.vx-=rv*nx;B.vz-=rv*nz;}}}
+  // rausgeworfener Müll fliegt im Bogen an den Rand und bleibt dort liegen
+  for(let i=thrown.length-1;i>=0;i--){const t=thrown[i];if(t.k<1){t.k=Math.min(1,t.k+dt/0.9);t.o.position.lerpVectors(t.from,t.to,t.k);t.o.position.y+=Math.sin(t.k*Math.PI)*1.4+(1-t.k)*0+0.05;t.o.rotation.x+=dt*9;}
+    if(P.s-t.s>400||thrown.length>60){scene.remove(t.o);thrown.splice(i,1);}}}
 function startDrink(s){if(drink.t>=0||!s.g)return;if(s.i!==mySeat()){msg('Das ist nicht dein Getränk.');return;}drink.t=0;drink.slot=s;drink.start=s.level;drink.sl=false;s.g.userData.hand.visible=true;}
 function slurp(){if(!AC)return;const t0=AC.currentTime;
   for(let i=0;i<3;i++){const t=t0+i*0.32+Math.random()*0.05,s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=3;
@@ -594,8 +639,9 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
   if(s.level<=0.001&&T>=1.9){// leer: in den Fußraum werfen
     g.userData.hand.visible=false;drinkTilt=Math.max(0,drinkTilt-dt*2);const z=s.i>=2?1:0,n=save.trash.length,{p}=trashPos(n,z),k=Math.min(1,(T-1.9)/0.6);
     g.position.lerpVectors(face,p,k);g.position.y+=Math.sin(k*Math.PI)*0.25;g.rotation.x=1+k*4;g.rotation.z=k*3;
-    if(k>=1){save.trash.push([s.id,z]);if(n<60)addTrash(n,s.id,z);persist();const d=DRINKS[s.id];s.level=1;setLevel(s);g.position.copy(H);g.rotation.set(0,0,0);drink.t=-1;drinkTilt=0;
-      msg((d.say?d.say+'\n':'')+`Leer! Nr. ${n+1} liegt jetzt im Fußraum – ein neues steht bereit.`,3);}
+    if(k>=1){const e=[s.id,z],d=DRINKS[s.id];save.trash.push(e);if(trash.length<60)addTrash(e);save.inv[s.id]=Math.max(0,(save.inv[s.id]||0)-1);
+      if(d.alc)P.drunk=(P.drunk||0)+d.alc;if(d.water)P.drunk=Math.max(0,(P.drunk||0)-1);persist();s.level=1;setLevel(s);g.position.copy(H);g.rotation.set(0,0,0);drink.t=-1;drinkTilt=0;
+      const left=save.inv[s.id]||0;msg((d.say?d.say+'\n':'')+(d.alc?'🥴 Alles wird langsam schwummrig… (Wasser hilft) ':d.water&&P.drunk>0?'💧 Schon etwas klarer im Kopf. ':'')+(left?`Noch ${left}× ${d.n} im Vorrat.`:'Vorrat leer – im Shop nachkaufen.'),3.5);}
     return;}
   const up=T<0.5?T/0.5:T<1.9?1:Math.max(0,1-(T-1.9)/0.5),e=sm(up);
   g.position.lerpVectors(H,face,e);g.rotation.set(e*1.05,0,0);drinkTilt=e*0.32;
@@ -1132,7 +1178,8 @@ function updateCabin(dt){P.cab+=(acTemp()-P.cab)*dt/25;const cold=clamp((12-P.ca
   if(hot>0.3&&!P.hotMsg){P.hotMsg=1;msg('🥵 Viel zu heiß im Auto!',3);}if(hot<0.1)P.hotMsg=0;
   const ego=view==='ego'&&!meOut&&state==='play';$('frost').style.opacity=ego?cold.toFixed(2):0;P.hotK=hot;
   $('specs').style.display=glassesOn&&ego?'block':'none';
-  const b=cold*3+hot*2.5,f=b>0.05?`blur(${b.toFixed(1)}px)`:'';if(f!==P.lastF){P.lastF=f;cvs.style.filter=f;}
+  P.drunkV=(P.drunkV||0)+((P.drunk||0)-(P.drunkV||0))*dt/20;
+  const b=cold*3+hot*2.5+Math.min(3,P.drunkV*0.6),f=b>0.05?`blur(${b.toFixed(1)}px)`:'';if(f!==P.lastF){P.lastF=f;cvs.style.filter=f;}
   hazBtn.material.emissive.setHex(P.blink===2&&blinkOn()?0xff3300:0);
   P.slotT=(P.slotT||0)-dt;if(P.slotT<=0){P.slotT=0.5;syncSlots();if(glassesBy&&!NET.players.some(p=>p.id===glassesBy)){glassesBy=null;glassesM.visible=!glassesOn;}}}
 
@@ -1294,12 +1341,15 @@ function update(dt){
     radioGain.gain.setTargetAtTime(radio.on?radio.vol*1.4*(ego?1:0.6):0,t,0.05);}
   updateHUD(dt,rpm);}
 
+// Alkohol: Bild schwankt leicht, je mehr getrunken desto stärker
+function drunkSway(){const D=Math.min(4,P.drunkV||0);if(D<0.05)return;const t=performance.now()/1000;
+  camera.rotation.z+=Math.sin(t*0.8)*0.025*D;camera.rotation.y+=Math.sin(t*0.53)*0.02*D;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D;}
 function render(dt){
   placeOnRoad(rig,P.s,P.x,P.yaw);steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
-  applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);
+  applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);drunkSway();
     renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);
     frameNo++;const si=frameNo&1;renderer.setRenderTarget(sideRT[si]);renderer.render(scene,sideCams[si]);renderer.setRenderTarget(null);}
-  else if(view==='foot'){camera.position.set(foot.x,1.62+Math.sin(foot.bob)*0.03,foot.z);camera.rotation.set(look.p,look.y,0);}
+  else if(view==='foot'){camera.position.set(foot.x,1.62+Math.sin(foot.bob)*0.03,foot.z);camera.rotation.set(look.p,look.y,0);drunkSway();}
   else if(view==='third'){rig.updateMatrixWorld(true);const des=rig.localToWorld(tpOffset());camera.position.lerp(des,1-Math.exp(-dt*8));camera.lookAt(rig.localToWorld(new V3(0,1,-3)));}
   else{const des=body.position.clone().add(new V3(3,2.5,7));camera.position.lerp(des,1-Math.exp(-dt*4));camera.lookAt(body.position);}
   renderer.render(scene,camera);}
@@ -1356,20 +1406,56 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='p
 setInterval(()=>{if(state==='play')persist();},5000);
 
 // ---- Shop ----
+// ---- Shop: Kategorien links, einheitliche Karten mit Vorschau ----
+let shopCat='cars';
+const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['drinks','🥤 Getränke']]]];
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
-  const buyB=(p,a)=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>Kaufen · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
-  const card=(t,sub,ac)=>`<div class="card"><b>${t}</b><small>${sub}</small>${ac}</div>`;
-  let h=`<div class="pts">💰 ${fmt(save.points)} Punkte</div><div style="color:#9aa;font-size:13px">Punkte gibt’s für gefahrene Kilometer (auch als Mitfahrer; Multiplikator steigt ohne Unfall), knappe Überholmanöver und ohne Gurt ×1,5.</div>`;
-  h+='<h3>Autos</h3><div class="grid">'+Object.entries(CARS).map(([id,o])=>card(o.name,`${o.vmax} km/h · ${o.acc} m/s²`,own(id)?(save.car===id?sel:useB('Fahren','car:'+id)):buyB(o.price,'buy:'+id+':'+o.price))).join('')+'</div>';
-  h+=`<h3>Lackierung (${CARS[save.car].name})</h3><div class="grid">`+Object.entries(COLORS).map(([id,[n,p,col]])=>card(`<span class="sw" style="background:#${col.toString(16).padStart(6,'0')}"></span>${n}`,p?fmt(p)+' P':'gratis',own(id)?(c.color===id?sel:useB('Lackieren','col:'+id)):buyB(p,'buy:'+id+':'+p))).join('')+'</div>';
-  h+='<h3>Felgen</h3><div class="grid">'+Object.entries(RIMS).map(([id,[n,p,col]])=>card(`<span class="sw" style="background:#${col.toString(16).padStart(6,'0')}"></span>${n}`,p?fmt(p)+' P':'gratis',own(id)?(c.rim===id?sel:useB('Montieren','rim:'+id)):buyB(p,'buy:'+id+':'+p))).join('')+'</div>';
-  h+='<h3>Hupe</h3><div class="grid">'+Object.entries(HORNS).map(([id,[n,p]])=>card(n,(p?fmt(p)+' P':'gratis')+` · <a href="#" data-a="test:${id}" style="color:#9cf">anhören</a>`,own(id)?(save.horn===id?sel:useB('Einbauen','horn:'+id)):buyB(p,'buy:'+id+':'+p))).join('')+'</div>';
-  const f=save.car==='sport'?1.5:1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
-  h+='<h3>Getränke (dein Becherhalter)</h3><div class="grid">'+Object.entries(DRINKS).map(([id,d])=>card(`${d.logo} ${d.n}`,d.p?fmt(d.p)+' P':'gratis',own(id)||!d.p?((save.drink||'kaffee')===id?sel:useB('Einpacken','drk:'+id)):buyB(d.p,'buy:'+id+':'+d.p))).join('')+'</div>';
-  h+='<h3>Tuning (pro Auto)</h3><div class="grid">'+card('Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung je Stufe`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('Bremsen',`Stufe ${c.brake}/3 · stärker bremsen (nie unter 60 km/h)`,c.brake<3?buyB(bp,'brk:'+bp):sel)+'</div>';
-  $('shopBody').innerHTML=h;}
-$('shopBody').addEventListener('click',e=>{const a=e.target.dataset.a;if(!a)return;e.preventDefault();const[k,id,p]=a.split(':'),c=save.cfg[save.car];initAudio();
-  if(k==='buy'){const pr=+p;if(save.points<pr)return;save.points-=pr;save.owned[id]=1;if(CARS[id])save.car=id;else if(COLORS[id])c.color=id;else if(RIMS[id])c.rim=id;else if(HORNS[id])save.horn=id;else if(DRINKS[id])save.drink=id;}
+  const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
+  const card=(pv,t,sub,ac,on)=>`<div class="scard${on?' act':''}"><div class="pv"><canvas data-pv="${pv}" width="168" height="96"></canvas></div><b>${t}</b><small>${sub}</small><div class="acts">${ac}</div></div>`;
+  let h=`<div class="pts">💰 ${fmt(save.points)} Punkte</div>`,g='';
+  if(shopCat==='cars')g=Object.entries(CARS).map(([id,o])=>card('car:'+id,o.name,`${o.vmax} km/h · ${o.acc} m/s²`,own(id)?(save.car===id?sel:useB('Fahren','car:'+id)):buyB(o.price,'buy:'+id+':'+o.price),save.car===id)).join('');
+  else if(shopCat==='paint')g=Object.entries(COLORS).map(([id,[n,p]])=>card('col:'+id,n,(p?fmt(p)+' P':'gratis')+' · für '+CARS[save.car].name,own(id)?(c.color===id?sel:useB('Lackieren','col:'+id)):buyB(p,'buy:'+id+':'+p),c.color===id)).join('');
+  else if(shopCat==='rims')g=Object.entries(RIMS).map(([id,[n,p]])=>card('rim:'+id,n,p?fmt(p)+' P':'gratis',own(id)?(c.rim===id?sel:useB('Montieren','rim:'+id)):buyB(p,'buy:'+id+':'+p),c.rim===id)).join('');
+  else if(shopCat==='horn')g=Object.entries(HORNS).map(([id,[n,p]])=>card('emo:📯',n,p?fmt(p)+' P':'gratis',useB('▶','test:'+id)+(own(id)?(save.horn===id?sel:useB('Einbauen','horn:'+id)):buyB(p,'buy:'+id+':'+p)),save.horn===id)).join('');
+  else if(shopCat==='tune'){const f=save.car==='sport'?1.5:1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
+    g=card('emo:⚙️','Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('emo:🛑','Bremsen',`Stufe ${c.brake}/3 · stärker bremsen`,c.brake<3?buyB(bp,'brk:'+bp):sel);}
+  if(shopCat==='drinks'){const cur=myDrink();h+='<div class="hint">Getränke gibt’s immer im 2er-Pack. Das ausgewählte steht in deinem Becherhalter. Alkohol macht schwummrig – Wasser hilft dagegen.</div>';
+    for(const[cat,title]of[['heiss','☕ Kaffee & Wasser'],['soft','🥤 Softdrinks'],['energy','⚡ Energy'],['alk','🍺 Alkohol 🔞']]){
+      h+=`<h3>${title}</h3><div class="sgrid">`+Object.entries(DRINKS).filter(([,d])=>d.cat===cat).map(([id,d])=>{const n=save.inv[id]||0;
+        return card('drk:'+id,`${d.logo} ${d.n}`,`Vorrat: ${n}`+(d.alc?' · Alkohol':'')+(d.water?' · macht nüchtern':''),buyB(d.p,'pack:'+id,'2er')+(n?(cur===id?sel:useB('Nehmen','drk:'+id)):''),cur===id);}).join('')+'</div>';}}
+  else h+='<div class="sgrid">'+g+'</div>';
+  $('shopBody').innerHTML=`<div class="shopWrap"><nav>${SHOP_CATS.map(([grp,items])=>`<div class="grp">${grp}</div>`+items.map(([id,t])=>`<button data-a="cat:${id}" class="${shopCat===id?'on':''}">${t}</button>`).join('')).join('')}</nav><div class="shopMain">${h}</div></div>`;
+  drawPreviews();}
+function drawPreviews(){for(const cv of document.querySelectorAll('#shopBody canvas[data-pv]')){const[k,id]=cv.dataset.pv.split(':'),x=cv.getContext('2d');x.clearRect(0,0,168,96);
+  if(k==='col')drawCarSide(x,COLORS[id][2],(RIMS[save.cfg[save.car].rim]||RIMS.r_stahl)[2]);else if(k==='rim')drawRim(x,84,48,40,RIMS[id][2]);
+  else if(k==='drk')drawDrink(x,DRINKS[id]);else if(k==='emo'){x.font='54px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(id,84,52);}}
+  if(!pvRun&&document.querySelector('#shopBody canvas[data-pv^="car:"]')){pvRun=true;carPreviewLoop();}}
+function drawRim(x,cx,cy,r,col){x.fillStyle='#151515';x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.fillStyle='#2a2a2a';x.beginPath();x.arc(cx,cy,r*0.92,0,7);x.fill();
+  x.fillStyle=hex(col);x.beginPath();x.arc(cx,cy,r*0.62,0,7);x.fill();x.fillStyle='#00000055';for(let i=0;i<5;i++){const a=i*1.2566;x.beginPath();x.ellipse(cx+Math.cos(a)*r*0.36,cy+Math.sin(a)*r*0.36,r*0.13,r*0.2,a,0,7);x.fill();}
+  x.fillStyle='#333';x.beginPath();x.arc(cx,cy,r*0.12,0,7);x.fill();x.strokeStyle='#ffffff55';x.lineWidth=2;x.beginPath();x.arc(cx,cy,r*0.6,3.6,4.6);x.stroke();}
+function drawCarSide(x,col,rim){x.fillStyle=hex(col);x.beginPath();x.moveTo(12,66);x.lineTo(14,48);x.lineTo(46,42);x.lineTo(64,24);x.lineTo(116,24);x.lineTo(136,42);x.lineTo(156,46);x.lineTo(158,66);x.closePath();x.fill();
+  x.strokeStyle='#0006';x.lineWidth=1.5;x.stroke();x.fillStyle='#1c2a38';x.beginPath();x.moveTo(52,42);x.lineTo(68,28);x.lineTo(88,28);x.lineTo(88,42);x.fill();x.beginPath();x.moveTo(92,28);x.lineTo(113,28);x.lineTo(128,42);x.lineTo(92,42);x.fill();
+  x.fillStyle='#ffffff33';x.fillRect(16,50,140,3);drawRim(x,44,66,14,rim);drawRim(x,128,66,14,rim);}
+function drawDrink(x,d){const cx=84;if(d.sh==='cup'){x.fillStyle='#f2efe6';x.beginPath();x.moveTo(cx-20,14);x.lineTo(cx+20,14);x.lineTo(cx+15,86);x.lineTo(cx-15,86);x.fill();x.fillStyle='#8b5a2b';x.fillRect(cx-19,38,38,22);x.fillStyle='#fff';x.font='18px sans-serif';x.textAlign='center';x.fillText('☕',cx,56);x.fillStyle='#ddd';x.fillRect(cx-22,10,44,6);return;}
+  const w=d.sh==='can'?36:30,top=d.sh==='can'?12:30;x.fillStyle=d.sh==='can'?'#c8ccd2':hex(d.glass);
+  if(d.sh==='bottle'){x.fillRect(cx-6,8,12,24);x.fillStyle='#c8ccd2';x.fillRect(cx-7,4,14,6);x.fillStyle=hex(d.glass);}
+  x.fillRect(cx-w/2,top,w,88-top);x.fillStyle=d.bg;x.fillRect(cx-w/2,top+(d.sh==='can'?6:12),w,d.sh==='can'?64:40);x.font='22px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(d.logo,cx,top+(d.sh==='can'?30:28));
+  x.fillStyle=d.fg;x.font='bold 8px sans-serif';x.fillText(d.n.split(' ')[0].toUpperCase(),cx,top+(d.sh==='can'?56:44));}
+// kleine drehende 3D-Vorschau der Autos (eigener Mini-Renderer)
+let pvRun=false,pvR=null,pvScene,pvCam;const pvMeshes={};
+function carPreviewLoop(){const cvs=[...document.querySelectorAll('#shopBody canvas[data-pv^="car:"]')];if(!cvs.length||!cvs[0].offsetParent){pvRun=false;return;}
+  if(!pvR){pvR=new THREE.WebGLRenderer({antialias:true,alpha:true});pvR.setSize(168,96,false);pvScene=new THREE.Scene();pvScene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.5));
+    const d=new THREE.DirectionalLight(0xffffff,1.3);d.position.set(3,5,4);pvScene.add(d);pvCam=new THREE.PerspectiveCamera(30,168/96,0.1,50);pvCam.position.set(0,2.4,9);pvCam.lookAt(0,0.6,0);}
+  const t=performance.now()/1000;
+  for(const cv of cvs){const id=cv.dataset.pv.slice(4),cf=save.cfg[id]||{color:'c_silber',rim:'r_stahl'},key=cf.color+cf.rim;
+    if(!pvMeshes[id]||pvMeshes[id].key!==key){if(pvMeshes[id])pvScene.remove(pvMeshes[id].m);const m=makeVehicleMesh('car',(COLORS[cf.color]||COLORS.c_silber)[2],(RIMS[cf.rim]||RIMS.r_stahl)[2],id);pvMeshes[id]={m,key};pvScene.add(m);}
+    for(const k in pvMeshes)pvMeshes[k].m.visible=k===id;pvMeshes[id].m.rotation.y=t*0.8;pvR.render(pvScene,pvCam);const x=cv.getContext('2d');x.clearRect(0,0,168,96);x.drawImage(pvR.domElement,0,0,168,96);}
+  requestAnimationFrame(carPreviewLoop);}
+$('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const a=el.dataset.a;e.preventDefault();const[k,id,p]=a.split(':'),c=save.cfg[save.car];initAudio();
+  if(k==='cat'){shopCat=id;click();renderShop();return;}
+  if(k==='pack'){const d=DRINKS[id];if(save.points<d.p)return;save.points-=d.p;save.inv[id]=(save.inv[id]||0)+2;if(!myDrink()||!(save.inv[save.drink]>0))save.drink=id;}
+  else if(k==='buy'){const pr=+p;if(save.points<pr)return;save.points-=pr;save.owned[id]=1;if(CARS[id])save.car=id;else if(COLORS[id])c.color=id;else if(RIMS[id])c.rim=id;else if(HORNS[id])save.horn=id;}
   else if(k==='drk')save.drink=id;else if(k==='car')save.car=id;else if(k==='col')c.color=id;else if(k==='rim')c.rim=id;else if(k==='horn')save.horn=id;
   else if(k==='eng'){if(save.points<+id)return;save.points-=+id;c.engine++;}else if(k==='brk'){if(save.points<+id)return;save.points-=+id;c.brake++;}
   else if(k==='test'){honk(HORNS[id][2],0.5,0.16,sfx);return;}
