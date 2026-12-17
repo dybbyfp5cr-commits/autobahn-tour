@@ -367,17 +367,20 @@ function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1
 const CH=200,chunks=new Map();
 function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.grass2;
   rib(g,s0,s1,-90,-6.6,-0.03,gc,10);rib(g,s0,s1,9.6,90,-0.03,gc,10);rib(g,s0,s1,-6.6,9.6,0,C.asph,5);
-  rib(g,s0,s1,-5.875,-5.625,0.015,C.line,5);rib(g,s0,s1,5.625,5.875,0.015,C.line,5);
+  // Rastplatz in der Nähe? Dann Lücken in rechter Randlinie (Verzögerungs-/Beschleunigungsspur) und rechter Leitplanke (Aus-/Einfahrt)
+  const RS=restNear(s0+CH/2),segs=gaps=>{let out=[[s0,s1]];if(RS==null)return out;for(const[a,b]of gaps){const A=RS+a,B=RS+b,n=[];for(const[x,y]of out){if(B<=x||A>=y){n.push([x,y]);continue;}if(A>x)n.push([x,A]);if(B<y)n.push([B,y]);}out=n;}return out;};
+  rib(g,s0,s1,-5.875,-5.625,0.015,C.line,5);for(const[a,b]of segs([[-250,0],[820,1000]]))rib(g,a,b,5.625,5.875,0.015,C.line,5);
   for(let d=Math.ceil(s0/20)*20;d<s1;d+=20)for(const lx of[-1.875,1.875])rib(g,d,d+6,lx-0.075,lx+0.075,0.015,C.line,6);
-  for(const gx of[RAIL_L,RAIL_R]){vrib(g,s0,s1,gx,0.5,0.82,C.rail,5);const px=gx+(gx<0?-0.1:0.1);
-    for(let p=Math.ceil(s0/4)*4;p<s1;p+=4)g.quad(P3(p-0.07,px,0),P3(p+0.07,px,0),P3(p+0.07,px,0.78),P3(p-0.07,px,0.78),C.post);}
-  const grp=new THREE.Group();grp.add(new THREE.Mesh(g.build(),roadMat));
+  for(const gx of[RAIL_L,RAIL_R])for(const[a,b]of gx>0?segs(RAIL_GAPS):[[s0,s1]]){vrib(g,a,b,gx,0.5,0.82,C.rail,5);const px=gx+(gx<0?-0.1:0.1);
+    for(let p=Math.ceil(a/4)*4;p<b;p+=4)g.quad(P3(p-0.07,px,0),P3(p+0.07,px,0),P3(p+0.07,px,0.78),P3(p-0.07,px,0.78),C.post);}
+  const grp=new THREE.Group();restChunk(grp,g,s0,s1,k);
+  grp.userData.road=new THREE.Mesh(g.build(),roadMat);grp.add(grp.userData.road);
   const r=mulberry(k*7919+13);
   for(let i=0;i<14;i++){const s=s0+r()*CH,side=r()<0.5?-1:1,x=side<0?-(16+r()*60):(19+r()*60),sc=0.7+r()*0.8,p=P3(s,x,0);
     const t=new THREE.Mesh(trunkGeo,trunkMat);t.position.set(p[0],1.5*sc,p[2]);t.scale.setScalar(sc);
     const c=new THREE.Mesh(crownGeo,crownMats[Math.floor(r()*3)]);c.position.set(p[0],6.5*sc,p[2]);c.scale.setScalar(sc);grp.add(t,c);}
   // Pannenfahrzeug auf dem Standstreifen (für alle Spieler gleich, da aus dem Streckenabschnitt berechnet)
-  if(k>1&&r()<0.12){const s=s0+20+r()*(CH-40),type=r()<0.7?'car':'sprinter',x=7.2;
+  if(k>1&&r()<0.12&&(RS==null||s0<RS-350||s0>RS+1100)){const s=s0+20+r()*(CH-40),type=r()<0.7?'car':'sprinter',x=7.2;
     const m=makeVehicleMesh(type,[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d][Math.floor(r()*5)],0x888888,['limo','kombi','limo'][Math.floor(r()*3)]);placeOnRoad(m,s,x,0.04);grp.add(m);
     const tri=new THREE.Group(),o=new THREE.Mesh(triGeo,triRed),i2=new THREE.Mesh(triGeo,triWhite);i2.scale.setScalar(0.55);i2.position.z=0.005;tri.add(o,i2);
     const tp=P3(s-28,7.6,0);tri.position.set(tp[0],0.38,tp[2]);tri.rotation.y=-Math.atan(dcx(s-28));grp.add(tri);
@@ -407,12 +410,97 @@ function makePolice(){const polBlue=lam(0x1b4fb8),g=makeVehicleMesh('car',0xdfe3
 // Blaulicht: abwechselnd links/rechts mit Doppelblitz
 function updatePolice(){const t=performance.now()/1000;for(let i=polLights.length-1;i>=0;i--){const L=polLights[i];if(!L.g.parent||!L.g.parent.parent){polLights.splice(i,1);continue;}
   for(const l of L){const ph=(t*1.6+l.ph*0.5)%1,on=l.fast?(ph<0.08||(ph>0.16&&ph<0.24)):(ph<0.12||(ph>0.2&&ph<0.32));l.mat.color.setHex(on?0x4d8dff:0x0a2a80);if(l.sp)l.sp.visible=on;}}}
+// ================= RASTPLATZ MIT TANKSTELLE =================
+// Selten: im Schnitt etwa 5× seltener als Pannenautos. Beginnt bei S=k*CH (Beginn der Ausfahrt), reicht bis S+1000 (Ende der Einfädelspur).
+// u = s−S:  −1000/−500 Vorankündigung · −300…−100 Baken · −250…0 Verzögerungsspur · 0…180 Ausfahrt · 170…650 Platz · 640…820 Auffahrt · 820…1000 Beschleunigungsspur
+const restRaw=k=>k>8&&hash01(k*17.31+5.7)<0.024;
+function restAt(k){if(!restRaw(k))return false;for(let j=k-12;j<k;j++)if(restRaw(j))return false;return true;}
+function restNear(s){const a=Math.floor((s-1000)/CH),b=Math.floor((s+1000)/CH);for(let k=a;k<=b;k++)if(restAt(k))return k*CH;return null;}
+const RAIL_GAPS=[[0,50],[770,830]];// hier ist die rechte Leitplanke offen (Ausfahrt / Einfahrt)
+const smo=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+const rampOut=u=>7.6+27.4*smo(u/180),rampIn=u=>35-27.4*smo((u-640)/180);
+// erlaubter Bereich quer zur Fahrbahn (Auto bzw. Fußgänger) an Position s
+function sideBounds(s,x,hw,foot){const L=RAIL_L+hw,R=RAIL_R-hw,S=restNear(s);if(S==null)return[L,R];const u=s-S;
+  if(foot)return u>-300&&u<1050?[L,76]:[L,R];if(u<0||u>1000)return[L,R];
+  if(RAIL_GAPS.some(([a,b])=>u>=a&&u<=b))return[L,70-hw];return x>RAIL_R?[RAIL_R+hw,70-hw]:[L,R];}
+const REST_NAMES=['Waldblick','Lindenhof','Am Hasenberg','Kiefernweg','Sonnenhang','Eichenried','Mühlbach','Hohe Heide'];
+// blaues Autobahnschild (Canvas)
+function blueSign(w,h,draw){const ct=canvasTex(Math.round(w*200),Math.round(h*200)),c=ct.ctx,W=ct.cv.width,H=ct.cv.height;c.fillStyle='#1957a6';c.fillRect(0,0,W,H);c.strokeStyle='#fff';c.lineWidth=8;c.strokeRect(10,10,W-20,H-20);
+  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';draw(c,W,H);return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex,side:THREE.DoubleSide}));}
+function picto(c,x,y,sz,t){c.fillStyle='#fff';c.fillRect(x-sz/2,y-sz/2,sz,sz);c.fillStyle='#1957a6';c.font=`bold ${sz*0.7}px sans-serif`;c.fillText(t,x,y+sz*0.04);c.fillStyle='#fff';}
+function signPosts(grp,s,x,w,h,y0,mesh){const g=new THREE.Group(),pm=lam(0x8a8f96);for(const px of[-w/2+0.25,w/2-0.25])bx(g,0.1,y0+h/2,0.1,px,(y0+h/2)/2,-0.05,pm);
+  mesh.position.set(0,y0+h/2,0.02);g.add(mesh);bx(g,w+0.04,h+0.04,0.04,0,y0+h/2,-0.02,lam(0x9aa0a6));placeOnRoad(g,s,x,0);grp.add(g);return g;}
+// Bake (Countdown vor der Ausfahrt): weiß mit 3/2/1 roten Schrägstreifen
+function bake(grp,s,x,n){const ct=canvasTex(64,256),c=ct.ctx;c.fillStyle='#fff';c.fillRect(0,0,64,256);c.fillStyle='#d01818';
+  for(let i=0;i<n;i++){const y=40+i*62;c.beginPath();c.moveTo(0,y+30);c.lineTo(64,y);c.lineTo(64,y+22);c.lineTo(0,y+52);c.fill();}
+  const g=new THREE.Group(),m=new THREE.Mesh(new THREE.PlaneGeometry(0.4,1.6),new THREE.MeshBasicMaterial({map:ct.tex,side:THREE.DoubleSide}));m.position.y=1.0;g.add(m);bx(g,0.06,0.3,0.06,0,0.1,-0.03,lam(0x8a8f96));placeOnRoad(g,s,x,0);grp.add(g);}
+// Tanken: Auto muss unter dem Tankstellendach stehen; kostet je nach Füllstand bis zu 60 Münzen
+function refuel(ss){if(NET.mode==='ride'){msg('⛽ Tanken muss der Fahrer.');return;}
+  if(Math.abs(P.s-ss)>13||P.x<35||P.x>53){msg('⛽ Fahr erst mit dem Auto unter das Tankstellendach.',2.5);return;}if(P.v>0.5){msg('⛽ Erst anhalten!');return;}
+  const cost=Math.ceil((1-CS.fuel)*60);if(cost<1){msg('⛽ Der Tank ist schon voll.');return;}if(save.points<cost){msg(`⛽ Zu wenig Münzen (${cost} nötig).`);return;}
+  save.points-=cost;CS.fuel=1;persist();AC&&noise(AC.currentTime,1.2,0.15,800,sfx);msg(`⛽ Vollgetankt für ${cost} Münzen.`,2.5);}
+const restClicks=[];// anklickbare Rastplatz-Objekte (zu Fuß)
+function addRestClick(k,grp,s,G){for(let i=restClicks.length-1;i>=0;i--)if(!chunks.has(restClicks[i].k)&&restClicks[i].k!==k)restClicks.splice(i,1);
+  const ms=[];G.traverse(o=>{if(o.isMesh)ms.push(o);});restClicks.push({k,grp,s,ms});}
+function rampRib(g,a,b,fx,w,y,col,st){for(let s=a;s<b-1e-6;s+=st){const e=Math.min(b,s+st),x0=fx(s),x1=fx(e);g.quad(P3(s,x0-w/2,y),P3(s,x0+w/2,y),P3(e,x1+w/2,y),P3(e,x1-w/2,y),col);}}
+function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;const r=mulberry(S*3+7),name=REST_NAMES[Math.floor(hash01(S*0.013)*REST_NAMES.length)];
+  const cl=(a,b)=>[Math.max(a+S,s0),Math.min(b+S,s1)],ok=([a,b])=>a<b,at=u=>S+u>=s0&&S+u<s1,cr=C.asph,ln=C.line;
+  // Verzögerungs- und Beschleunigungsspur: Standstreifen wird zur Spur, breite Blockmarkierung statt durchgezogener Linie
+  for(const[a,b]of[[-250,0],[820,1000]])for(let u=a;u<b;u+=12){const q=cl(u,u+6);if(ok(q))rib(g,q[0],q[1],5.6,5.9,0.016,ln,6);}
+  // Ausfahrt und Auffahrt (mit Randlinien), Platzfläche, Sperrfläche am Abzweig
+  {const q=cl(0,190);if(ok(q)){const f=s=>rampOut(s-S);rampRib(g,q[0],q[1],f,4.4,0.006,cr,4);rampRib(g,q[0],q[1],s=>f(s)+2.0,0.15,0.018,ln,4);rampRib(g,q[0],q[1],s=>f(s)-2.0,0.15,0.018,ln,4);}}
+  {const q=cl(630,820);if(ok(q)){const f=s=>rampIn(s-S);rampRib(g,q[0],q[1],f,4.4,0.006,cr,4);rampRib(g,q[0],q[1],s=>f(s)+2.0,0.15,0.018,ln,4);rampRib(g,q[0],q[1],s=>f(s)-2.0,0.15,0.018,ln,4);}}
+  {const q=cl(170,650);if(ok(q)){rib(g,q[0],q[1],29,66,0.01,cr,10);rib(g,q[0],q[1],28.8,29.1,0.02,ln,10);rib(g,q[0],q[1],65.9,66.2,0.02,ln,10);}}
+  for(let u=10;u<45;u+=4){const q=cl(u,u+1.2);if(ok(q))rampRib(g,q[0],q[1],s=>(rampOut(s-S)-2+5.9)/2+0.3,0.5,0.017,ln,2);}// Sperrfläche
+  // Parkbuchten (quer): links und rechts am Platzrand
+  for(let u=340;u<612;u+=3){const q=cl(u,u+0.12);if(ok(q)){rib(g,q[0],q[1],29.3,34.5,0.02,ln,1);rib(g,q[0],q[1],60.5,65.7,0.02,ln,1);}}
+  // Vorankündigung 1000 m / 500 m, Baken, Ausfahrtschild
+  for(const d of[1000,500])if(at(-d)){const m=blueSign(3.2,2.0,(c,W,H)=>{c.font=`bold ${H*0.17}px sans-serif`;c.fillText('Rastplatz',W/2,H*0.2);c.font=`${H*0.13}px sans-serif`;c.fillText(name,W/2,H*0.38);
+      ['P','⛽','🍴','🚻'].forEach((t,i)=>picto(c,W*0.17+i*W*0.22,H*0.62,H*0.2,t));c.font=`bold ${H*0.13}px sans-serif`;c.fillText(d+' m',W/2,H*0.87);});signPosts(grp,S-d,11.2,3.2,2.0,1.4,m);}
+  [[300,3],[200,2],[100,1]].forEach(([d,n])=>{if(at(-d))bake(grp,S-d,10.0,n);});
+  if(at(-15)){const m=blueSign(2.6,1.5,(c,W,H)=>{c.font=`bold ${H*0.2}px sans-serif`;c.fillText('Rastplatz',W/2,H*0.25);c.font=`${H*0.15}px sans-serif`;c.fillText(name,W/2,H*0.46);
+      c.lineWidth=H*0.07;c.strokeStyle='#fff';c.beginPath();c.moveTo(W*0.35,H*0.88);c.lineTo(W*0.62,H*0.64);c.stroke();c.beginPath();c.moveTo(W*0.66,H*0.6);c.lineTo(W*0.5,H*0.63);c.lineTo(W*0.63,H*0.76);c.closePath();c.fillStyle='#fff';c.fill();});
+    signPosts(grp,S-15,10.6,2.6,1.5,1.2,m);}
+  if(at(60))bake(grp,S+60,rampOut(60)-2.6,1);
+  if(at(175)){const m=blueSign(0.8,0.8,(c,W,H)=>{c.font=`bold ${H*0.75}px sans-serif`;c.fillText('P',W/2,H*0.55);});signPosts(grp,S+175,26.5,0.8,0.8,1.6,m);}
+  if(at(830)){const m=new THREE.Mesh(new THREE.CircleGeometry(0.4,3),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));m.rotation.z=-Math.PI/2;const sg=new THREE.Group();bx(sg,0.08,2,0.08,0,1,0,lam(0x8a8f96));
+    const red=new THREE.Mesh(new THREE.CircleGeometry(0.5,3),new THREE.MeshBasicMaterial({color:0xd01818,side:THREE.DoubleSide}));red.rotation.z=-Math.PI/2;red.position.set(0,2.2,0.01);m.position.set(0,2.2,0.02);sg.add(red,m);placeOnRoad(sg,S+830,rampIn(830)+2.8,Math.PI);grp.add(sg);}// Vorfahrt achten (für Auffahrende)
+  // Tankstelle mit Dach, Zapfsäulen und Preistafel
+  if(at(242)){const G=new THREE.Group(),wht=lam(0xf2f2f2),red=lam(0xd2231e),dk=lam(0x26292e);bx(G,16,0.7,22,0,5.3,0,wht);bx(G,16.1,0.3,22.1,0,4.95,0,red);
+    for(const sx of[-6,6])for(const sz of[-8,8])bx(G,0.45,5,0.45,sx,2.5,sz,wht);
+    for(const ix of[-4,4]){bx(G,1.1,0.22,9,ix,0.11,0,lam(0x9aa0a6));for(const iz of[-2.3,2.3]){bx(G,0.7,1.7,1.0,ix,1.07,iz,wht);bx(G,0.74,0.32,1.04,ix,2.05,iz,red);
+      for(const sd of[-1,1]){bx(G,0.02,0.32,0.55,ix+sd*0.36,1.45,iz,dk);bx(G,0.05,0.5,0.05,ix+sd*0.38,1.0,iz+0.35,lam(0x111111));}}}
+    for(let i=0;i<4;i++)bx(G,3,0.05,0.6,(i%2?4:-4),4.92,(i<2?-5:5),new THREE.MeshBasicMaterial({color:0xfffbe8}));
+    G.traverse(o=>{if(o.isMesh)o.userData={label:()=>'⛽ Volltanken'+(CS.fuel<0.99?` (${Math.ceil((1-CS.fuel)*60)} Münzen)`:''),fn:()=>refuel(S+242)};});
+    placeOnRoad(G,S+242,44,0);grp.add(G);addRestClick(k,grp,S+242,G);}
+  if(at(195)){const m=blueSign(1.6,2.6,(c,W,H)=>{c.fillStyle='#d2231e';c.fillRect(14,14,W-28,H*0.24);c.fillStyle='#fff';c.font=`bold ${H*0.1}px sans-serif`;c.fillText('TANKE',W/2,H*0.13);
+      c.font=`bold ${H*0.075}px sans-serif`;c.textAlign='left';c.fillText('Super E10',W*0.1,H*0.4);c.fillText('Super',W*0.1,H*0.58);c.fillText('Diesel',W*0.1,H*0.76);c.textAlign='right';c.fillStyle='#ffd23f';
+      c.fillText('1,74⁹',W*0.92,H*0.4);c.fillText('1,82⁹',W*0.92,H*0.58);c.fillText('1,64⁹',W*0.92,H*0.76);});signPosts(grp,S+195,31,1.6,2.6,1.0,m);}
+  // kleiner Laden (Rasthof-Shop), Front mit Glas zum Platz
+  if(at(250)){const G=new THREE.Group();bx(G,9,4,16,0,2,0,lam(0xe7dcc4));bx(G,9.4,0.4,16.4,0,4.15,0,lam(0x5a5f66));
+    bx(G,0.08,2.6,11,-4.52,1.5,0,new THREE.MeshLambertMaterial({color:0x7fb2d6,transparent:true,opacity:0.55}));bx(G,0.1,2.2,1.6,-4.55,1.1,0,lam(0x3d4248));
+    for(let i=0;i<4;i++)bx(G,0.5,1.4,2.2,-2.5,0.7,-5+i*3.3,lam([0xd2231e,0x2b6cd6,0xf2c200,0x27ae60][i]));// Regale (durchs Glas sichtbar)
+    const ct=canvasTex(512,96),c=ct.ctx;c.fillStyle='#d2231e';c.fillRect(0,0,512,96);c.fillStyle='#fff';c.font='bold 56px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('SHOP · KAFFEE · SNACKS',256,50);
+    const sg=new THREE.Mesh(new THREE.PlaneGeometry(9,1.2),new THREE.MeshBasicMaterial({map:ct.tex}));sg.rotation.y=-Math.PI/2;sg.position.set(-4.75,3.4,0);G.add(sg);
+    G.traverse(o=>{if(o.isMesh)o.userData={label:'🛒 Rasthof-Shop',fn:()=>msg('☕ „Kaffee ist gleich fertig!“ – der Shop öffnet bald.',2.5)};});placeOnRoad(G,S+250,61,0);grp.add(G);addRestClick(k,grp,S+250,G);}
+  // WC-Häuschen, Bänke mit Tischen, Laternen, Mülleimer
+  if(at(470)){const G=new THREE.Group();bx(G,4,3,6,0,1.5,0,lam(0xb9a88a));bx(G,4.6,0.3,6.6,0,3.1,0,lam(0x7a3b2b));bx(G,0.08,2,1,-2.03,1,1.3,lam(0x3d4248));bx(G,0.08,2,1,-2.03,1,-1.3,lam(0x3d4248));
+    const m=blueSign(0.7,0.7,(c,W,H)=>{c.font=`bold ${H*0.6}px sans-serif`;c.fillText('🚻',W/2,H*0.55);});m.rotation.y=-Math.PI/2;m.position.set(-2.06,2.5,0);G.add(m);placeOnRoad(G,S+470,70,0);grp.add(G);}
+  for(const u of[380,430,520,570])if(at(u)){const G=new THREE.Group(),wd=lam(0x8b5a2b);bx(G,0.8,0.08,2,0,0.75,0,wd);bx(G,0.35,0.06,2,-0.75,0.45,0,wd);bx(G,0.35,0.06,2,0.75,0.45,0,wd);bx(G,0.1,0.75,0.1,0,0.37,0.8,wd);bx(G,0.1,0.75,0.1,0,0.37,-0.8,wd);placeOnRoad(G,S+u,68,0);grp.add(G);}
+  for(let u=200;u<640;u+=60)if(at(u))for(const x of[29.5,47.5,66]){const G=new THREE.Group();bx(G,0.15,7,0.15,0,3.5,0,lam(0x6d7277));bx(G,0.9,0.12,0.3,-0.4,7,0,lam(0x6d7277));bx(G,0.5,0.05,0.25,-0.7,6.93,0,new THREE.MeshBasicMaterial({color:0xfff6d8}));placeOnRoad(G,S+u,x,0);grp.add(G);}
+  // Bäume zwischen Autobahn und Platz sowie dahinter
+  for(let u=40;u<800;u+=14)if(at(u)){const p1=P3(S+u,14+r()*10,0),p2=P3(S+u+5,72+r()*12,0);for(const p of[p1,p2]){const sc=0.7+r()*0.6,t=new THREE.Mesh(trunkGeo,trunkMat);t.position.set(p[0],1.5*sc,p[2]);t.scale.setScalar(sc);
+    const c=new THREE.Mesh(crownGeo,crownMats[Math.floor(r()*3)]);c.position.set(p[0],6.5*sc,p[2]);c.scale.setScalar(sc);grp.add(t,c);}}
+  // geparkte Autos (stehen quer in den Buchten) – man kann sie anfahren
+  for(let u=341.5;u<610;u+=3)if(at(u))for(const x of[32,63])if(hash01(u*7.1+x)<0.33){const typ=hash01(u+x)<0.15?'sprinter':'car',col=[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d,0x1f6b3a,0xc9a227][Math.floor(hash01(u*3.3+x)*7)];
+    const m=makeVehicleMesh(typ,col,0x888888,['limo','kombi','sport'][Math.floor(hash01(u*1.7+x)*3)]);placeOnRoad(m,S+u,x,x<40?Math.PI/2:-Math.PI/2);grp.add(m);
+    breakdowns.push({k,s:S+u,x,v:0,type:typ,len:VT[typ].w,w:VT[typ].len,active:true,mesh:m,parked:true,fixed:false});}}
 const triGeo=new THREE.CircleGeometry(0.42,3);triGeo.rotateZ(Math.PI/2);
 const triRed=new THREE.MeshBasicMaterial({color:0xff1a1a,side:THREE.DoubleSide}),triWhite=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
 const breakdowns=[];
 function updateChunks(s){const a=Math.floor((s-250)/CH),b=Math.floor((s+1350)/CH);
   for(let k=a;k<=b;k++)if(!chunks.has(k))chunks.set(k,buildChunk(k));
-  for(const[k,g]of chunks)if(k<a||k>b){scene.remove(g);g.children[0].geometry.dispose();chunks.delete(k);for(let i=breakdowns.length-1;i>=0;i--)if(breakdowns[i].k===k)breakdowns.splice(i,1);}}
+  for(const[k,g]of chunks)if(k<a||k>b){scene.remove(g);g.userData.road.geometry.dispose();chunks.delete(k);for(let i=breakdowns.length-1;i>=0;i--)if(breakdowns[i].k===k)breakdowns.splice(i,1);}}
 
 // ================= FAHRZEUGE =================
 const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,14);
@@ -624,8 +712,11 @@ const PHW=180,PHH=360,phc=canvasTex(PHW*2,PHH*2);phc.ctx.scale(2,2);
 const phMatOn=new THREE.MeshBasicMaterial({map:phc.tex}),phMatOff=new THREE.MeshBasicMaterial({color:0x050506});
 const phHold=new THREE.Group();phHold.position.set(-0.13,1.09,-0.555);phHold.scale.setScalar(1.3);phHold.rotation.order='YXZ';phHold.rotation.set(-0.1,-0.3,0);interior.add(phHold);
 bx(phHold,0.102,0.2,0.012,0,0,-0.008,lam(0x111214));bx(phHold,0.11,0.02,0.03,0,-0.1,-0.006,lam(0x24262b));bx(phHold,0.02,0.02,0.07,0,-0.07,-0.045,lam(0x24262b));
+let phPw='on',phRideLast='on',phRideT=0,phRideDraw=0;// Zustand des Fahrer-Handys, wie ihn Mitfahrer sehen
+const phc2=canvasTex(PHW*2,PHH*2);phc2.ctx.scale(2,2);const phMatRide=new THREE.MeshBasicMaterial({map:phc2.tex});
 const phScreen=new THREE.Mesh(new THREE.PlaneGeometry(0.092,0.184),phMatOn);phScreen.position.z=0.0005;phHold.add(phScreen);
-phScreen.userData={label:'Handy antippen · Mausrad = ranzoomen',fn:()=>{if(NET.mode==='drive'&&pickUV)phoneTap(pickUV.x*PHW,(1-pickUV.y)*PHH);}};clickables.push(phScreen);
+phScreen.userData={label:()=>NET.mode==='ride'?(phPw==='on'?'📱 Handy des Fahrers ausschalten 😈':'📱 Handy ist aus'):PH.pw==='off'?'📱 Handy einschalten':PH.pw!=='on'?'📱 …':'Handy antippen · Mausrad = ranzoomen',
+  fn:()=>{if(NET.mode==='ride'){if(phPw==='on'){act('phoneOff',0);phPw='down';msg('📱 Du hast das Handy des Fahrers heruntergefahren 😈',2.5);}return;}if(NET.mode==='drive'&&pickUV)phoneTap(pickUV.x*PHW,(1-pickUV.y)*PHH);}};clickables.push(phScreen);
 setLayer(interior,1);
 // Lichthupe auch aus der Ego-Perspektive sichtbar (Lichtschein vor dem Auto)
 const egoFlash=new THREE.Group();rig.add(egoFlash);
@@ -785,6 +876,7 @@ function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glov
 function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
+  else if(a==='phoneOff'){if(seat>0)phonePower('down');}
   else if(a==='mirror'){if(seat===0){if(mirTw){mirTw=0;msg('🪞 Spiegel wieder richtig eingestellt');}}
     else if(!mirTw){mirTw=(seat%2?-1:1)*(0.55+Math.random()*0.15);msg(seat===mySeat()?'🪞 Du hast den Rückspiegel verdreht 😈':'😠 Jemand hat den Rückspiegel verdreht! Fahrer: Spiegel antippen');}}
   else if(a==='glove'){if(seat>1)return;gloveOpen=!gloveOpen;manualM.visible=gloveOpen;}
@@ -857,7 +949,7 @@ function handleState(m){const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode
     r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);buildRemoteParts(r,m.car[0],rc);
     const tag=nameTag(m.n||'Fahrer');tag.position.y=2.4;r.mesh.add(tag);scene.add(r.mesh);if(NET.mode==='ride'&&NET.ride===r.id)buildCarMesh(r.car);}
   if(r.fresh||Math.abs(m.s-r.s)>12){r.s=m.s;r.x=m.x;r.yaw=m.yaw;r.fresh=false;r.es=0;}else r.es=m.s+m.v*0.05-r.s;
-  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
+  Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,pp:m.pp||'on',gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
   // Warndreieck anderer Spieler auf der Straße
   if(!(NET.mode==='ride'&&NET.ride===r.id)){const on=m.cs&&m.cs.tri===2;if(on&&!r.triM){r.triM=makeTri();scene.add(r.triM);}if(r.triM){r.triM.visible=!!on;if(on)placeOnRoad(r.triM,m.cs.triS,m.cs.triX);}
     r.coneM=r.coneM||[];syncCones(r.coneM,(m.cs&&m.cs.cp)||[],false);}}
@@ -867,7 +959,7 @@ function updateRemotes(dt){const now=performance.now();
     r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);if(r.mesh.visible)updateRemoteParts(r,dt);}}
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
-    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),bt:P.belt?1:0,sm:smokeT>0?1:0});}
+    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,bt:P.belt?1:0,sm:smokeT>0?1:0});}
 function sendTraffic(dt){if(!NET.online||!NET.host||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 function applyTraffic(l){const map=new Map(traffic.map(v=>[v.id,v])),seen=new Set();
@@ -967,7 +1059,7 @@ function updateTraffic(dt){
     if(v.angryT>0){v.angryT-=dt;if(v.flashN>0){v.flashGap-=dt;if(v.flashGap<=0){v.flashT=0.6;v.flashN--;v.flashGap=1.0;}}}
     if(v.flashT>0){v.flashT-=dt;const e=0.6-v.flashT;setFlash(v.mesh,v.flashT>0&&(e<0.15||(e>0.3&&e<0.45)),5);}
     v.ahead=v.s>P.s;placeOnRoad(v.mesh,v.s,v.x);setLights(v.mesh,v.brk,v.bl);}
-  for(const b of breakdowns)setLights(b.mesh,false,b.police?0:2);updatePolice();}
+  for(const b of breakdowns)setLights(b.mesh,false,b.police||b.parked?0:2);updatePolice();}
 
 // ---- Drängler mit Lichthupe (lokal für den jeweiligen Fahrer) ----
 const TG={v:null,state:'',t:0,n:0,honkT:0,rollT:0,wasLeft:false,outT:0};
@@ -1036,7 +1128,7 @@ function updateShards(dt){for(let i=shards.length-1;i>=0;i--){const s=shards[i];
   s.m.rotation.x+=s.r.x*dt;s.m.rotation.y+=s.r.y*dt;if(s.t>12){scene.remove(s.m);shards.splice(i,1);}}}
 function occText(){const cid=carId(),n=NET.online?NET.players.filter(p=>p.id===cid||(p.mode==='ride'&&p.ride===cid)).length:1;return n>1?` – ${n} Personen im Auto`:' – allein im Auto';}
 function collide(){
-  const XL=RAIL_L+P.w/2,XR=RAIL_R-P.w/2;
+  const[XL,XR]=sideBounds(P.s,P.x,P.w/2);// am Rastplatz darf man über Aus-/Auffahrt raus
   if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns],rem=new Set(NET.remotes.values());
   for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
@@ -1130,7 +1222,7 @@ let pickUV=null;
 const TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>1&&/Mac|iPad|iPhone|Android/.test(navigator.userAgent));
 if(TOUCH)document.body.classList.add('touch');
 let pickPt=null;
-function pickCenter(){ray.setFromCamera(pickPt||CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...coneW.filter(m=>m.visible).flatMap(m=>m.children),...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:mySeat()>=2?2.6:2.1);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
+function pickCenter(){ray.setFromCamera(pickPt||CENTER,camera);const ft=view==='foot',h=ray.intersectObjects(ft?extClick.concat(triW.children[0].children,triW.children[1],...coneW.filter(m=>m.visible).flatMap(m=>m.children),...restClicks.filter(c=>chunks.get(c.k)===c.grp&&Math.abs(c.s-(P.s-foot.z))<30).flatMap(c=>c.ms),...breakdowns.filter(b=>b.mesh&&Math.abs(b.s-(P.s-foot.z))<12).flatMap(b=>{const a=[];b.mesh.traverse(o=>{if(o.isMesh&&!o.isSprite)a.push(o);});return a;})):clickables,false).filter(x=>!x.object.userData.on||x.object.userData.on()),ok=h.length&&h[0].distance<(ft?2.8:mySeat()>=2?2.6:2.1);pickUV=ok?h[0].uv:null;return ok?h[0].object:null;}
 const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDefault());
 const locked=()=>TOUCH?state==='play':document.pointerLockElement===cvs;
 function lockMouse(){if(TOUCH)return;try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
@@ -1192,7 +1284,7 @@ function setView(v){if(v==='eject'&&view!=='eject'){cineT=0;slowT=1.8;document.b
 // ================= BLITZER =================
 // Feste Positionen (für alle Spieler gleich): höchstens alle 1 km möglich, mit 10 % Wahrscheinlichkeit
 function hash01(k){const x=Math.sin(k*127.1+311.7)*43758.5453;return x-Math.floor(x);}
-function hasCam(k){return k>4&&k%5===0&&hash01(k)<0.1;}
+function hasCam(k){if(!(k>4&&k%5===0&&hash01(k)<0.1))return false;const S=restNear(k*CH);return S==null||k*CH<S-400||k*CH>S+1000;}
 function camS(k){return k*CH+170;}
 function nextCam(){const k0=Math.floor(P.s/CH);for(let k=k0;k<k0+40;k++)if(hasCam(k)&&camS(k)>P.s)return camS(k)-P.s;return null;}
 function checkCam(ps){if(meOut||!P.alive)return;const k=Math.floor(P.s/CH);for(const kk of[k-1,k])if(hasCam(kk)){const cs=camS(kk);if(ps<cs&&P.s>=cs&&P.v*3.6>130)blitz(P.v*3.6);}}
@@ -1212,7 +1304,7 @@ function camMeshes(grp,k){const cs=camS(k),cam=new THREE.Group();
   placeOnRoad(sg,cs-160,RAIL_R+1.1,0);grp.add(sg);}
 
 // ================= HANDY =================
-const PH={app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
+const PH={pw:'on',pwT:0,app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
 const APPS=[['flip','FlipFlop','#111','🎵'],['blitz','Blitzer.ai','#f5c400','📸'],['ttt','Tic-Tac-Toe','#2d6cdf','⭕'],['tel','Telefon','#27ae60','📞'],['news','Kurios24','#d6001c','📰']];
 const appXY=i=>[14+(i%3)*54,135+Math.floor(i/3)*82];
 const VIDS=[['#ff3d7f','#7a2cff','🐱','Katze vs. Gurke 😂','@miau.tv','128K'],['#00c6ff','#0072ff','🚗','POV: Linke Spur blockiert 😤','@autobahn_alex','54K'],
@@ -1232,7 +1324,16 @@ function drawVid(c,i,y,t){const v=VIDS[((i%VIDS.length)+VIDS.length)%VIDS.length
   c.textBaseline='alphabetic';c.textAlign='center';c.fillStyle='#fff';
   [['❤',v[5]],['💬',Math.max(1,Math.round(parseInt(v[5])/9))+'K'],['↗','Teilen']].forEach(([ic,n],j)=>{c.font='18px sans-serif';c.fillText(ic,W-20,y+175+j*42);c.font='9px sans-serif';c.fillText(n,W-20,y+188+j*42);});
   c.textAlign='left';c.font='bold 12px sans-serif';c.fillText(v[4],10,y+H-64);c.font='11px sans-serif';wrapText(c,v[3],10,y+H-48,W-50,13);c.font='9px sans-serif';c.fillText('♪ Originalton – '+v[4],10,y+H-20);}
+// Handy an/aus: Mitfahrer fahren das Fahrer-Handy herunter (Streich), nur der Fahrer kann es wieder hochfahren (dauert 5 s)
+function phonePower(m){if(m==='down'&&PH.pw!=='on')return;if(m==='up'&&PH.pw!=='off')return;PH.pw=m;PH.pwT=0;PH.drawT=0;
+  if(m==='down'){PH.ring=null;msg(NET.mode==='drive'?'📱 Jemand hat dein Handy ausgeschaltet! Antippen zum Einschalten':'📱 Du hast das Handy des Fahrers heruntergefahren 😈',3);}}
+function drawPowerScreen(c,W,H,t,pw=PH.pw,pwT=PH.pwT){c.fillStyle='#000';c.fillRect(0,0,W,H);if(pw==='off')return;c.textAlign='center';
+  if(pw==='up'){const k=Math.min(1,pwT/5);c.fillStyle='#fff';c.font='44px sans-serif';c.fillText('📱',W/2,H/2-30);c.font='bold 13px sans-serif';c.fillText('Wird hochgefahren …',W/2,H/2+22);
+    rrect(c,30,H/2+40,W-60,6,3,'#333');rrect(c,30,H/2+40,(W-60)*k,6,3,'#4a90ff');return;}
+  c.fillStyle='#ddd';c.font='bold 13px sans-serif';c.fillText('Wird heruntergefahren …',W/2,H/2+40);// Lade-Kreisel
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2+t*6;c.globalAlpha=(i+1)/8;circle(c,W/2+Math.cos(a)*18,H/2-10+Math.sin(a)*18,3.5,'#fff');}c.globalAlpha=1;}
 function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.textBaseline='alphabetic';c.fillStyle='#000';c.fillRect(0,0,W,H);
+  if(PH.pw!=='on'){drawPowerScreen(c,W,H,t);phc.tex.needsUpdate=true;return;}
   if(PH.ring){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0f2027');g.addColorStop(1,'#2c5364');c.fillStyle=g;c.fillRect(0,0,W,H);
     c.fillStyle='#fff';c.textAlign='center';c.font='12px sans-serif';c.fillText('Eingehender Anruf',W/2,70);c.font='bold 20px sans-serif';c.fillText(pname(PH.ring.from),W/2,100);
     if(PH.ring.mem.length>1){c.font='10px sans-serif';c.fillText('Gruppenanruf ('+PH.ring.mem.length+' Personen)',W/2,120);}
@@ -1288,7 +1389,7 @@ function tttTap(x,y){if(PH.tttEnd){PH.ttt=Array(9).fill(0);PH.tttEnd='';return;}
   const i=cy*3+cx;if(PH.ttt[i])return;PH.ttt[i]=1;let w=tttWin(PH.ttt);if(!w){PH.ttt[tttAI(PH.ttt)]=2;w=tttWin(PH.ttt);}if(w)PH.tttEnd=w===1?'🎉 Du gewinnst!':w===2?'🤖 KI gewinnt':'Unentschieden';}
 function telTap(x,y){if(PH.call&&!PH.list){if(y>PHH-76&&y<PHH-36){const j=Math.floor((x-10)/55);if(j===0)PH.list=true;else if(j===1)openChat();else if(j===2)hangup();}return;}
   if(PH.list&&y<56){PH.list=false;return;}const i=Math.floor((y-60)/36),p=y>=60?contacts()[i]:null;if(p&&i<7&&!(PH.call&&PH.call.mem.has(p.id))){dial(p.id);PH.list=false;}}
-function phoneTap(x,y){click();
+function phoneTap(x,y){click();if(PH.pw==='off'){phonePower('up');return;}if(PH.pw!=='on')return;
   if(PH.ring){if(y>PHH-110){if(x<PHW/2)acceptCall();else declineCall();}drawPhone();return;}
   if(y>PHH-24&&PH.app!=='home'){PH.app='home';PH.list=false;drawPhone();return;}
   if(PH.app==='home'){APPS.forEach(([id],i)=>{const[ax,ay]=appXY(i);if(x>ax&&x<ax+44&&y>ay&&y<ay+44){PH.app=id;if(id==='news'){PH.nf=null;PH.nsc=0;}}});if(PH.call&&y>PHH-52&&y<PHH-30)PH.app='tel';}
@@ -1330,12 +1431,19 @@ function phoneUpdate(dt){
     if(PH.ring.t>25){phNote('Verpasster Anruf von '+pname(PH.ring.from));declineCall();}}
   if(PH.dialing){PH.dialT+=dt;if(PH.dialT>26){addLog('',pname(PH.dialing)+' nimmt nicht ab');PH.dialing=null;if(PH.call&&PH.call.mem.size<2)PH.call=null;}}
   if(PH.call&&NET.online)for(const id of PH.call.mem)if(id!==myId()&&!NET.players.some(p=>p.id===id)){PH.call.mem.delete(id);addLog('','Verbindung zu einem Teilnehmer verloren');if(PH.call.mem.size<2&&!PH.dialing){PH.call=null;break;}}
-  if(NET.mode!=='choose'&&!meOut){const d=nextCam();if(d!=null&&d<1000){const key=Math.round(P.s+d);if(PH.warned!==key){PH.warned=key;const dd=Math.round(d/50)*50;
+  if(PH.pw!=='on'){PH.pwT+=dt;if(PH.pw==='down'&&PH.pwT>2.2)PH.pw='off';else if(PH.pw==='up'&&PH.pwT>5){PH.pw='on';PH.app='home';phNote('Willkommen zurück 👋');}}
+  if(NET.mode!=='choose'&&!meOut&&PH.pw==='on'){const d=nextCam();if(d!=null&&d<1000){const key=Math.round(P.s+d);if(PH.warned!==key){PH.warned=key;const dd=Math.round(d/50)*50;
     phNote('⚠ Blitzer.ai: Blitzer in '+dd+' m! Limit 130');if(AC){const t=AC.currentTime;tone(1320,t,0.1,'square',0.06,sfx);tone(1320,t+0.16,0.1,'square',0.06,sfx);}}}}
   if(P.bStreak>0){P.bDecay-=dt;if(P.bDecay<=0){P.bStreak--;P.bDecay=40;}}
-  PH.notT-=dt;phScreen.material=NET.mode==='drive'?phMatOn:phMatOff;
+  PH.notT-=dt;phScreen.material=NET.mode==='drive'?phMatOn:NET.mode==='ride'?phMatRide:phMatOff;
+  // Mitfahrer sehen das Fahrer-Handy: Blitzer-App, Herunterfahren, aus oder Hochfahren
+  if(NET.mode==='ride'){if(phPw!==phRideLast){phRideLast=phPw;phRideT=0;}phRideT+=dt;phRideDraw-=dt;
+    if(phRideDraw<=0){phRideDraw=0.1;const c=phc2.ctx,W=PHW,H=PHH;
+      if(phPw==='on'){c.fillStyle='#14161a';c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle='#f5c400';c.font='bold 18px sans-serif';c.fillText('📸 Blitzer.ai',W/2,46);
+        c.fillStyle='#fff';c.font='bold 40px sans-serif';c.fillText(Math.round(P.v*3.6),W/2,140);c.font='12px sans-serif';c.fillText('km/h',W/2,160);c.fillStyle='#bbb';c.font='bold 13px sans-serif';c.fillText(hhmm(),W/2,24);}
+      else drawPowerScreen(c,W,H,performance.now()/1000,phPw,phRideT);phc2.tex.needsUpdate=true;}}
   const hb=$('hotbar');hb.style.display=NET.mode==='ride'?'block':'none';hb.classList.toggle('ringing',!!PH.ring);
-  PH.drawT-=dt;if(PH.drawT<=0){PH.drawT=(PH.app==='flip'||PH.ring)?0.05:0.25;if(NET.mode==='drive'||PH.open)drawPhone();updateChat();}}
+  PH.drawT-=dt;if(PH.drawT<=0){PH.drawT=(PH.app==='flip'||PH.ring||PH.pw==='down'||PH.pw==='up')?0.05:0.25;if(NET.mode==='drive'||PH.open)drawPhone();updateChat();}}
 
 // ================= WETTER & SCHEIBENWISCHER =================
 // Wetter ist für alle gleich: hängt nur von der Uhrzeit ab (4-Minuten-Abschnitte, fließende Übergänge)
@@ -1536,30 +1644,32 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   // Kofferraum: Warndreieck (in Verpackung), Wasserkasten, Taschenlampe
   // erhöhter Ladeboden, damit alles über der Ladekante liegt und von hinten erreichbar ist
   // tiefer Ladeboden (Kofferraum ~0,4 m tief), alles steht unterhalb der Klappe und ist von hinten sichtbar
-  const FL=0.52;bx(G,W-0.16,0.03,0.72,0,FL-0.015,1.9,lam(0x26292e));
-  for(const sd of[-1,1])bx(G,0.03,top-FL,0.72,sd*(W/2-0.09),(top+FL)/2,1.9,lam(0x30343a));// Seitenverkleidung
-  bx(G,W-0.16,top-FL,0.03,0,(top+FL)/2,1.53,lam(0x30343a));// Rückwand zur Rückbank
-  const pkg=bx(G,0.46,0.36,0.05,-0.5,FL+0.18,1.58,lam(0xc81e1e));// Hülle des Warndreiecks (steht vorne an der Rückwand)
-  const triIn=new THREE.Group();triIn.position.set(-0.5,FL+0.19,1.615);triIn.scale.setScalar(0.44);G.add(triIn);
+  // Klick irgendwo in den Kofferraum mit etwas in der Hand: Gegenstand kommt automatisch an seinen Platz zurück
+  const tck=(o,label,fn)=>ck(o,()=>hold&&CS.trunk?'↩ '+HOLDN[hold]+' zurücklegen':typeof label==='function'?label():label,()=>{if(hold&&CS.trunk){take(hold);return;}fn();});
+  const FL=0.52,flr=bx(G,W-0.16,0.03,0.72,0,FL-0.015,1.9,lam(0x26292e));tck(flr,'Kofferraum',()=>{});
+  for(const sd of[-1,1])tck(bx(G,0.03,top-FL,0.72,sd*(W/2-0.09),(top+FL)/2,1.9,lam(0x30343a)),'Kofferraum',()=>{});// Seitenverkleidung
+  tck(bx(G,W-0.16,top-FL,0.03,0,(top+FL)/2,1.53,lam(0x30343a)),'Kofferraum',()=>{});// Rückwand zur Rückbank
+  const pkg=bx(G,0.46,0.36,0.05,-0.5,FL+0.18,1.8,lam(0xc81e1e));// Hülle des Warndreiecks (weiter vorn, gut erreichbar)
+  const triIn=new THREE.Group();triIn.position.set(-0.5,FL+0.19,1.835);triIn.scale.setScalar(0.44);G.add(triIn);
   triIn.add(new THREE.Mesh(triGeo,triRed));{const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;triIn.add(w);}
-  const triLbl=()=>hold==='tri'?'Warndreieck zurücklegen':CS.tri===0?'Warndreieck herausnehmen':CS.tri===3?'Leere Verpackung – Warndreieck verloren (im Shop nachkaufen)':'Leere Verpackung – das Warndreieck ist schon draußen';ck(pkg,triLbl,()=>take('tri'));ck(triIn,triLbl,()=>take('tri'));
+  const triLbl=()=>hold==='tri'?'Warndreieck zurücklegen':CS.tri===0?'Warndreieck herausnehmen':CS.tri===3?'Leere Verpackung – Warndreieck verloren (im Shop nachkaufen)':'Leere Verpackung – das Warndreieck ist schon draußen';tck(pkg,triLbl,()=>take('tri'));tck(triIn,triLbl,()=>take('tri'));
   // Pylonen-Stapel (max. 4) zwischen Warndreieck und Wasserkasten
   const cones=[];for(let i=0;i<CONE_MAX;i++){const m=makeCone();m.scale.setScalar(0.62);m.position.set(-0.08,FL+i*0.04,1.72);G.add(m);cones.push(m);
-    ck(m,()=>hold==='cone'?'Pylone zurücklegen':CS.cones>0?`Pylone nehmen (${CS.cones} da)`:'Keine Pylonen mehr',()=>take('cone'));}
+    tck(m,()=>hold==='cone'?'Pylone zurücklegen':CS.cones>0?`Pylone nehmen (${CS.cones} da)`:'Keine Pylonen mehr',()=>take('cone'));}
   const crate=new THREE.Group();crate.position.set(0.32,FL,1.75);G.add(crate);const cb=lam(0x2a6fb0);
   bx(crate,0.42,0.03,0.3,0,0.015,0,cb);for(const sx of[-1,1]){bx(crate,0.02,0.2,0.3,sx*0.2,0.1,0,cb);bx(crate,0.42,0.2,0.02,0,0.1,sx*0.14,cb);}
   const bg=new THREE.CylinderGeometry(0.035,0.035,0.26,10),bmat=new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.75}),bottles=[];
   for(let i=0;i<6;i++){const b=new THREE.Group();b.position.set(-0.13+(i%3)*0.13,0.13,i<3?-0.065:0.065);b.add(new THREE.Mesh(bg,bmat));bx(b,0.03,0.025,0.03,0,0.14,0,lam(0x1d4fa8));crate.add(b);bottles.push(b);}
-  ck(crate,()=>hold==='bottle'?'Flasche zurückstellen':CS.bottles>0?`Wasserflasche nehmen (${CS.bottles} übrig)`:'Der Kasten ist leer',()=>take('bottle'));
+  tck(crate,()=>hold==='bottle'?'Flasche zurückstellen':CS.bottles>0?`Wasserflasche nehmen (${CS.bottles} übrig)`:'Der Kasten ist leer',()=>take('bottle'));
   const lamp=new THREE.Group();lamp.position.set(-0.1,FL+0.035,2.05);lamp.rotation.y=0.4;G.add(lamp);const lc=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),blk);lc.rotation.x=Math.PI/2;lamp.add(lc);bx(lamp,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));
-  ck(lamp,()=>hold==='lamp'?'Taschenlampe zurücklegen':'Taschenlampe nehmen',()=>take('lamp'));
+  tck(lamp,()=>hold==='lamp'?'Taschenlampe zurücklegen':'Taschenlampe nehmen',()=>take('lamp'));
   // Benzinkanister (immer voll), Hammer, 2 Warnwesten
   const can=new THREE.Group();can.position.set(0.68,FL,2.02);G.add(can);bx(can,0.17,0.3,0.3,0,0.15,0,lam(0xc81e1e));bx(can,0.05,0.06,0.05,0,0.33,-0.09,lam(0x222222));bx(can,0.04,0.03,0.16,0,0.32,0.05,lam(0x8a1010));
-  ck(can,()=>hold==='can'?'Kanister zurückstellen':'Benzinkanister nehmen (voll)',()=>take('can'));
+  tck(can,()=>hold==='can'?'Kanister zurückstellen':'Benzinkanister nehmen (voll)',()=>take('can'));
   const ham=new THREE.Group();ham.position.set(0.3,FL+0.02,2.1);G.add(ham);bx(ham,0.32,0.03,0.03,0,0,0,lam(0x8b5a2b));bx(ham,0.06,0.05,0.12,0.15,0.01,0,lam(0x777c84));
-  ck(ham,()=>hold==='ham'?'Hammer zurücklegen':'Hammer nehmen',()=>take('ham'));
+  tck(ham,()=>hold==='ham'?'Hammer zurücklegen':'Hammer nehmen',()=>take('ham'));
   const vests=[0,1].map(i=>{const v=new THREE.Group();v.position.set(-0.55,FL+0.02+i*0.035,2.05);G.add(v);bx(v,0.3,0.03,0.24,0,0,0,lam(0xf2e600));bx(v,0.3,0.032,0.03,0,0,-0.05,lam(0xd0d0d0));bx(v,0.3,0.032,0.03,0,0,0.06,lam(0xd0d0d0));
-    ck(v,()=>foot.vest?'Warnweste ausziehen und zurücklegen':CS.vests>0?`Warnweste anziehen 🦺 (${CS.vests} da)`:'Keine Warnweste mehr da',()=>takeVest());return v;});
+    tck(v,()=>foot.vest?'Warnweste ausziehen und zurücklegen':CS.vests>0?`Warnweste anziehen 🦺 (${CS.vests} da)`:'Keine Warnweste mehr da',()=>takeVest());return v;});
   // Tankdeckel hinten rechts
   const capG=new THREE.Group(),cy=0.3+bh-0.16;capG.position.set(W/2+0.014,cy,1.22);G.add(capG);bx(capG,0.02,0.13,0.15,0,0,0.075,cm);bx(G,0.01,0.1,0.1,W/2+0.006,cy,1.3,blk);
   ck(capG,()=>CS.cap?(hold==='can'?'⛽ Benzin einfüllen':'Tankdeckel schließen (zum Tanken: Kanister aus dem Kofferraum)'):'Tankdeckel öffnen',()=>{if(CS.cap&&hold==='can'){startPour('fuel');return;}cAct('cap',CS.cap?0:1);});
@@ -1577,7 +1687,7 @@ for(const k in carryM){carryG.add(carryM[k]);carryM[k].visible=false;}setLayer(c
 const lampLight=new THREE.SpotLight(0xfff2d0,0,30,0.45,0.5,1);lampLight.position.set(0.2,-0.2,0);camera.add(lampLight);lampLight.target.position.set(0,-0.5,-6);camera.add(lampLight.target);
 function setCarry(){for(const k in carryM)carryM[k].visible=hold===k;carryG.rotation.set(0,0,0);}
 function take(it){if(!CS.trunk)return;if(hold===it){hold=null;setCarry();cAct('back',it);return;}
-  if(hold){msg('Du hast schon '+HOLDN[hold]+' in der Hand.');return;}
+  if(hold){const h=hold;hold=null;setCarry();cAct('back',h);msg('↩ '+HOLDN[h]+' zurückgelegt.',1.5);return;}// anderes Teil angeklickt: Gehaltenes an seinen Platz
   if(it==='tri'&&CS.tri!==0){msg(CS.tri===3?'Leere Verpackung – dein Warndreieck liegt irgendwo auf der Autobahn. Im Shop (Zubehör → Kofferraum) gibt es ein neues.':'Nur noch die leere Verpackung – das Warndreieck ist schon draußen.',3);return;}
   if(it==='cone'&&CS.cones<=0){msg('Keine Pylonen im Kofferraum – im Shop unter Zubehör → Kofferraum kaufen.',3);return;}
   if(it==='bottle'&&CS.bottles<=0){msg('Der Wasserkasten ist leer.');return;}if(it==='lamp'&&!CS.lamp)return;if(it==='can'&&!CS.can)return;if(it==='ham'&&!CS.ham)return;
@@ -1618,7 +1728,7 @@ function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;le
   const sp=(keys.ShiftLeft||keys.ShiftRight?3.6:1.7)*dt/(mx&&mz?1.41:1),cy=Math.cos(look.y),sy=Math.sin(look.y);
   foot.x+=(mx*cy+mz*sy)*sp;foot.z+=(-mx*sy+mz*cy)*sp;if(mx||mz)foot.bob+=dt*(sp/dt)*5;
   const px=Math.abs(foot.x)-1.175,pz=Math.abs(foot.z)-2.55;if(px<0&&pz<0){if(px>pz)foot.x=Math.sign(foot.x||1)*1.175;else foot.z=Math.sign(foot.z||1)*2.55;}
-  foot.x=clamp(foot.x,RAIL_L+0.3-P.x,RAIL_R-0.3-P.x);foot.z=clamp(foot.z,-120,120);
+  {const[fl,fr]=sideBounds(P.s-foot.z,P.x+foot.x,0.3,true);foot.x=clamp(foot.x,fl-P.x,fr-P.x);}foot.z=clamp(foot.z,-120,120);
   if(pourT>=0){pourT+=dt;carryG.rotation.z=Math.min(1.9,pourT*3);if(pourT>(pourKind.includes('fuel')?2.4:1.6)){pourT=-1;carryG.rotation.z=0;finishPour();}}
   if(hitT>=0){hitT+=dt;carryG.rotation.x=-Math.sin(Math.min(1,hitT/0.35)*Math.PI)*1.3;if(hitT>0.35){hitT=-1;carryG.rotation.x=0;}}
   const fs=P.s-foot.z,fx=P.x+foot.x,own=NET.mode==='ride'?NET.remotes.get(NET.ride):null;
@@ -1828,7 +1938,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
 function rideUpdate(){const r=NET.remotes.get(NET.ride);if(!r)return;
   P.s=r.s;P.x=r.x;P.yaw=r.yaw;P.v=r.v;P.steer=r.steer;P.alive=!!r.al;P.brk=!!r.br;P.win=r.win||P.win;if(r.cs)Object.assign(CS,r.cs);
   // eigene Eingabe gerade erst gemacht: kurz nicht vom (älteren) Fahrer-Stand überschreiben
-  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;mirTw=r.mr||0;if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
+  if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;mirTw=r.mr||0;phPw=r.pp||'on';if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
   if(r.ra&&!(P.predT>0)){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
   if(lastRideS!==null){const ds=P.s-lastRideS;if(ds>0&&ds<50)addDist(ds);}lastRideS=P.s;rpm=1200+((P.v*3.6)%45)/45*3800;P.thr=false;}
 function addDist(ds){P.dist+=ds;P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
@@ -1842,7 +1952,7 @@ function update(dt){
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
   updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);
   // Spiegel dreht sich zur Seite (Spiegelbild dreht doppelt so weit mit) und kippt leicht nach unten
-  mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock?0.4:0)-hbG.rotation.x)*Math.min(1,dt*10);
+  mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock||(keys.Space&&state==='play'&&NET.mode==='drive'&&!foot.on)?0.4:0)-hbG.rotation.x)*Math.min(1,dt*12);// Leertaste zieht den Hebel sichtbar hoch
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
   const mySeat=NET.mode==='ride'?NET.seat:0,tgt=[22,30,37,46][mySeat<2?P.heat[mySeat]:0];P.myT+=(tgt-P.myT)*dt/35;
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
@@ -1929,7 +2039,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=0;P.x=LANE_X[1];P.v=100/3.6;}}
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
