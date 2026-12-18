@@ -40,7 +40,8 @@ const fin = v => typeof v === 'number' && Number.isFinite(v);
 const hash01 = k => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const restRaw = k => k > 8 && hash01(k * 17.31 + 5.7) < 0.024;
 function restAt(k) { if (!restRaw(k)) return false; for (let j = k - 12; j < k; j++) if (restRaw(j)) return false; return true; }
-function restNear(s) { const a = Math.floor((s - 1000) / CH), b = Math.floor((s + 1000) / CH); for (let k = a; k <= b; k++) if (restAt(k)) return k * CH; return null; }
+// Schutz: bei riesigen Werten würde k++ nichts mehr ändern → Endlosschleife
+function restNear(s) { if (!fin(s) || Math.abs(s) > 1e8) return null; const a = Math.floor((s - 1000) / CH), b = Math.floor((s + 1000) / CH); for (let k = a; k <= b; k++) if (restAt(k)) return k * CH; return null; }
 const smo = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const rampOut = u => 7.6 + 27.4 * smo(u / 280), rampIn = u => 35 - 27.4 * smo((u - 540) / 280);
 function detourX(u) { if (u < 280) return rampOut(u); if (u < 540) return 35 + 2.5 * smo((u - 280) / 22) - 2.5 * smo((u - 518) / 22); return rampIn(u); }
@@ -172,9 +173,15 @@ function roomDrivers(r, now) {
     D.push({ s: st.s + st.v * Math.min(0.5, (now - st.t) / 1000), x: st.x, v: st.v, cs: st.cs }); }
   return D;
 }
-let simTick = 0, simLast = Date.now();
+let simTick = 0, simLast = Date.now(), simMax = 0;
+// Fehler protokollieren statt den Prozess sterben/hängen zu lassen; alle 10 min ein Lebenszeichen ins Render-Log
+process.on('uncaughtException', e => console.error('uncaught', e && e.stack));
+process.on('unhandledRejection', e => console.error('unhandled', e));
+setInterval(() => { let n = 0; for (const r of rooms.values()) n += r.players.size;
+  console.log(`[ok] Räume ${rooms.size}, Spieler ${n}, Verbindungen ${wss.clients.size}, max Tick ${simMax} ms, RAM ${Math.round(process.memoryUsage().rss / 1e6)} MB`); simMax = 0; }, 600000);
 setInterval(() => {
   const now = Date.now(), dt = Math.min(0.1, (now - simLast) / 1000); simLast = now; simTick++;
+  const t0 = Date.now(); setImmediate(() => { simMax = Math.max(simMax, Date.now() - t0); });
   for (const r of rooms.values()) { if (!r.world) continue;
     try { r.world.step(dt, roomDrivers(r, now)); if (simTick % 2 === 0) bc(r, { t: 'traffic', l: r.world.list() }); }
     catch (e) { console.error('traffic error', e && e.message); r.world = makeWorld(r.cfg); } }
@@ -255,7 +262,7 @@ wss.on('connection', (ws, req) => {
         if (me.mode === 'drive' && fin(m.s)) room.world.clearNear(m.s);
         break;
       case 'st':
-        if (fin(m.s) && fin(m.x) && fin(m.v)) me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, t: Date.now() };
+        if (fin(m.s) && fin(m.x) && fin(m.v) && Math.abs(m.s) < 1e8 && Math.abs(m.x) < 500 && Math.abs(m.v) < 200) me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, t: Date.now() };
         bc(room, m, me);
         break;
       case 'crash':
@@ -282,7 +289,7 @@ wss.on('connection', (ws, req) => {
 setInterval(() => {
   for (const c of wss.clients) {
     if (!c.isAlive) { c.terminate(); continue; }
-    c.isAlive = false; c.ping();
+    c.isAlive = false; try { c.ping(); } catch { c.terminate(); }
   }
 }, 30000);
 
