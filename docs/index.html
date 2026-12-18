@@ -2857,7 +2857,12 @@ function goods(){if(GOODS_)return GOODS_;const T=()=>save.trunk;GOODS_={
   cig:{n:'Zigaretten (Schachtel, 6 Stück)',p:12,ok:()=>'',fn:()=>{cigMig();save.packs=(save.packs||0)+1;if(save.cigs<=0&&!save.emptyPack){save.packs--;save.cigs=6;}}}};
   for(const[id,d]of Object.entries(DRINKS))GOODS_['d_'+id]={n:d.n+' (2er-Pack)',p:d.p,ok:()=>'',fn:()=>{save.inv[id]=(save.inv[id]||0)+2;if(!myDrink()||!(save.inv[save.drink]>0))save.drink=id;}};
   return GOODS_;}
-function addGood(id){const g=goods()[id];let e=g.ok();if(!e&&['crate','tri','can','lamp','ham'].includes(id)&&TK.cart.some(f=>f[4]===id))e='Liegt schon im Korb.';if(e){msg(e,2.5);return;}addCart([g.n,g.p,0x888888,g.fn,id]);}
+function addGood(id){const g=goods()[id],inC=TK.cart.filter(f=>f[4]===id).length;let e=g.ok();
+  if(!e&&['crate','tri','can','lamp','ham'].includes(id)&&inC)e='Liegt schon im Korb.';
+  if(!e&&id==='cone'&&(save.trunk.cones|0)+inC>=CONE_MAX)e=`Mehr als ${CONE_MAX} Pylonen passen nicht in den Kofferraum (${save.trunk.cones|0} drin, ${inC} im Korb).`;
+  if(!e&&id==='vest'&&CS.vests+(foot.vest?1:0)+inC>=2)e=`Mehr als 2 Warnwesten passen nicht rein (${inC} im Korb).`;
+  if(!e&&TK.cart.length>=8)e='Der Korb ist voll – erst bezahlen.';
+  if(e){toast('🚫 '+e,'#8a2b00');AC&&tone(220,AC.currentTime,0.15,'square',0.06,sfx);return;}addCart([g.n,g.p,0x888888,g.fn,id]);toast(`🛒 ${g.n} im Korb (${g.p} Münzen)`,'#1b5e20');}
 function goodMesh(id){const g=new THREE.Group();
   if(id==='crate'){const cb=lam(0x2a6fb0);bx(g,0.42,0.2,0.3,0,0.1,0,cb);for(let i=0;i<6;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.26,10),new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.8}));b.position.set(-0.13+(i%3)*0.13,0.2,i<3?-0.065:0.065);g.add(b);bx(g,0.03,0.025,0.03,b.position.x,0.345,b.position.z,lam(0x1d4fa8));}}
   else if(id==='tri'){bx(g,0.5,0.05,0.12,0,0.025,0,lam(0x333333));const t=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.025,4,3),lam(0xd01818));t.rotation.z=Math.PI/2;t.position.y=0.22;g.add(t);}
