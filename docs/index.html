@@ -1505,7 +1505,8 @@ function collide(){
   const fz=freeZone();if(fz&&(P.x<XL||P.x>XR)){P.x=clamp(P.x,XL,XR);if(Math.abs(P.v)>1&&AC)tone(80,AC.currentTime,0.12,'square',0.08,sfx);P.v*=0.3;}
   else if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns],rem=new Set(NET.remotes.values());
-  for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
+  const ghost=performance.now()<(P.ghostT||0);
+  for(const o of obs){if(!o.active||!o.mesh)continue;if(ghost&&!rem.has(o))continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
     // Multiplayer: Verkehr (vom Host) und andere Spieler kommen leicht verzögert an. Solche Überlappungen nur sanft auflösen,
     // sonst wird das eigene Auto jedes Bild seitlich weggeschoben und wackelt von Leitplanke zu Leitplanke.
     const lag=rem.has(o)||(!SIMT()&&traffic.includes(o));
@@ -1542,7 +1543,10 @@ function showOver(){state='over';show('over');closePhone(true);persist();AC&&AC.
 $('bAgain').onclick=()=>{respawn();newRound();P.dist=0;startPlay();};
 $('bOverMenu').onclick=()=>{respawn();newRound();toMenu();};
 function respawn(){meOut=false;body.visible=false;
-  if(NET.mode==='drive'){P.alive=true;P.x=LANE_X[1];P.yaw=0;P.steer=0;P.v=90/3.6;if(SIMT()){for(const v of traffic)if(v.active&&Math.abs(v.s-P.s)<90)spawn(v);}else if(NET.online&&NET.srvT)send({t:'tclr',s:P.s});
+  if(NET.mode==='drive'){P.alive=true;P.x=LANE_X[1];P.yaw=0;P.steer=0;P.v=90/3.6;if(SIMT()){for(const v of traffic)if(v.active&&Math.abs(v.s-P.s)<90)spawn(v);}else if(NET.online&&NET.srvT){send({t:'tclr',s:P.s});
+      // lokale Kopien (Wrack!) sofort entfernen – der Server schickt sie ohnehin nicht mehr; sonst fährt man direkt wieder drauf
+      for(let i=traffic.length-1;i>=0;i--){const v=traffic[i];if(Math.abs(v.s-P.s)<90){if(v.mesh)scene.remove(v.mesh);traffic.splice(i,1);}}}
+    P.ghostT=performance.now()+2500;
     for(const v of localVeh)if(Math.abs(v.s-P.s)<90)v.s-=150;msg('Weiter geht’s!');}
   else msg('Zurück auf deinem Platz. Gurt nicht vergessen (G)!');setView(camPref);}
 
