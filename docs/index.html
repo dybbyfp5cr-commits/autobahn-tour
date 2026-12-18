@@ -1374,13 +1374,16 @@ function updateShards(dt){for(let i=shards.length-1;i>=0;i--){const s=shards[i];
 function occText(){const cid=carId(),n=NET.online?NET.players.filter(p=>p.id===cid||(p.mode==='ride'&&p.ride===cid)).length:1;return n>1?` – ${n} Personen im Auto`:' – allein im Auto';}
 function collide(){
   const[XL,XR]=sideBounds(P.s,P.x,P.w/2);// am Rastplatz darf man über Aus-/Auffahrt raus
-  if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
+  const fz=freeZone();if(fz&&(P.x<XL||P.x>XR)){P.x=clamp(P.x,XL,XR);if(Math.abs(P.v)>1&&AC)tone(80,AC.currentTime,0.12,'square',0.08,sfx);P.v*=0.3;}
+  else if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns],rem=new Set(NET.remotes.values());
   for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
     // Multiplayer: Verkehr (vom Host) und andere Spieler kommen leicht verzögert an. Solche Überlappungen nur sanft auflösen,
     // sonst wird das eigene Auto jedes Bild seitlich weggeschoben und wackelt von Leitplanke zu Leitplanke.
     const lag=rem.has(o)||(!NET.host&&traffic.includes(o));
     if(lag&&(ds<0||foot.on||os/(o.len+P.len)>=ox/(o.w+P.w))){if(!foot.on&&ds>=0)P.x-=Math.sign(dx||1)*Math.min(ox,0.04);continue;}
+    // Rastplatz, Rangiertempo: nur anstoßen und stehen bleiben (auch rückwärts)
+    if(fz&&Math.abs(P.v)<8&&!rem.has(o)){if(os/(o.len+P.len)<ox/(o.w+P.w))P.s-=Math.sign(ds||1)*(os+0.03);else P.x-=Math.sign(dx||1)*(ox+0.03);if(Math.abs(P.v)>0.8){if(AC)tone(90,AC.currentTime,0.15,'square',0.09,sfx);shake=Math.max(shake,0.12);}P.v=0;continue;}
     P.lastHit=o;const m=VT[o.type].mass;
     if(os/(o.len+P.len)<ox/(o.w+P.w)){
       if(ds>0){const rel=P.v-o.v;P.s=o.s-(o.len+P.len)/2-0.05;const nv=(P.v+o.v*m)/(1+m);P.v=Math.max(0,nv-Math.abs(rel)*0.15);o.v=nv+Math.abs(rel)*0.1/m;crash(Math.abs(rel)*3.6,false);}
