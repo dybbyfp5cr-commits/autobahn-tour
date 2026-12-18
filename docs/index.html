@@ -117,7 +117,7 @@ body.cine::before,body.cine::after{height:11vh}
 <body>
 <div id="loader" class="screen show"><div class="sign">AUTOBAHN TOUR</div><div class="bar"><div id="loadbar"></div></div><div id="err"></div></div>
 
-<div id="guide" class="screen"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><h2>🔧 Pannenhilfe – warum bleibt das Auto liegen?</h2><button class="btn small gray" id="bGuideBack">Zurück</button></div><div id="guideBody" class="man"></div></div></div>
+<div id="guide" class="screen"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><h2>❓ Hilfe</h2><button class="btn small gray" id="bGuideBack">Zurück</button></div><div id="guideBody" class="man"></div></div></div>
 <div id="modes" class="screen"><div class="panel" style="max-width:520px">
   <h2>Spielmodus wählen</h2>
   <button class="btn" data-mode="normal" style="width:100%;text-align:left">🚗 Normal<br><small style="opacity:.75">Freie Fahrt – alles wie gewohnt</small></button>
@@ -132,7 +132,7 @@ body.cine::before,body.cine::after{height:11vh}
   <button class="btn" id="bPlay">▶ Spielen</button>
   <div id="modeNote" class="pts" style="font-size:14px;color:#ffd75a"></div>
   <button class="btn" id="bShop">🛒 Shop</button>
-  <button class="btn" id="bGuide">🔧 Pannenhilfe</button>
+  <button class="btn" id="bGuide">❓ Hilfe</button>
   <button class="btn" id="bInvite">👥 Invite</button>
   <button class="btn gray" id="bSettings">⚙ Einstellungen</button>
 </div>
@@ -2845,12 +2845,24 @@ function manualHTML(){const st=a=>'<div class="steps">'+a.map(x=>`<span>${x}</sp
   const sec=(t,signs,steps,extra='')=>`<div class="sec"><h4>${t}</h4><p><b>Anzeichen:</b> ${signs}</p>${st(steps)}${extra?`<p>${extra}</p>`:''}</div>`;
   return `<p>Erst einmal sicher anhalten: <b>Standstreifen</b>, <b>Warnblinker</b> (▲ unter dem Radio), <b>Warnweste</b> 🦺 anziehen und das <b>Warndreieck</b> ⚠ hinter dem Auto aufstellen. Aussteigen und Einsteigen: einfach die Tür anklicken.</p>`+
   sec('🌡 Kühlwasser leer','Display zeigt „KÜHLWASSER NIEDRIG“, 🌡 leuchtet rot, das Auto wird immer langsamer. Im Stand überhitzt der Motor.',['🛑 anhalten','🧳 Kofferraum auf','💧 Wasserflasche nehmen','🔧 Motorhaube auf','🩷 Kühlwasserbehälter anklicken'],'Der Behälter ist der durchsichtige mit der pinken Flüssigkeit rechts im Motorraum.')+
-  sec('⛽ Sprit fast leer','Es piept, ⛽ blinkt und das Display zeigt „TANK FAST LEER“. Bei 0 % geht nichts mehr.',['🛑 anhalten','🧳 Kofferraum auf','⛽ Kanister nehmen (immer voll)','🔵 Tankdeckel hinten rechts öffnen','⛽ Tankdeckel anklicken = einfüllen'],'Den Kanister danach wieder in den Kofferraum stellen.')+
+  sec('⛽ Sprit fast leer','Es piept, ⛽ blinkt und das Display zeigt „TANK FAST LEER“. Bei 0 % geht nichts mehr.',['🛑 anhalten','🧳 Kofferraum auf','⛽ Kanister nehmen (immer voll)','🔵 Tankdeckel hinten rechts öffnen','🔩 Verschluss aufdrehen','⛽ Tankdeckel anklicken = einfüllen','🔩 zudrehen + Deckel zu'],'Den leeren Kanister danach wieder in den Kofferraum stellen – an der Tankstelle wird er mit aufgefüllt.')+
   sec('⚙ Motor stottert','Das Auto ruckelt, hat kaum Kraft (max. ~90 km/h), Display: „MOTORSTÖRUNG“.',['🛑 anhalten','🧳 Kofferraum auf','🔨 Hammer nehmen','🔧 Motorhaube auf','🔨 ein paar Mal auf den Motor hauen'],'Manchmal reicht ein Schlag, manchmal braucht es mehrere.')+
   sec('🚫 Auto fährt nicht los','Gas geben bewirkt nichts.',['🚪 alle Türen zu','🔧 Motorhaube zu','🧳 Kofferraum zu','🔵 Tankdeckel zu'],'Erst wenn alles geschlossen ist, startet das Auto.')+
-  sec('🤝 Anderen helfen','Pannenfahrzeuge auf dem Standstreifen haben entweder kein Kühlwasser oder keinen Sprit.',['🛑 dahinter anhalten','🧳 Wasser oder Kanister holen','🚗 Pannenauto anklicken'],'Dafür gibt es eine Belohnung – und der Fahrer kann weiterfahren.');}
+  sec('🤝 Anderen helfen','Pannenfahrzeuge auf dem Standstreifen haben entweder kein Kühlwasser oder keinen Sprit.',['🛑 dahinter anhalten','🧳 Wasser oder Kanister holen','⛽ Tankdeckel/🔧 Motorhaube am Pannenauto öffnen','auffüllen','alles wieder schließen'],'Genau wie beim eigenen Auto. Danach bedankt sich der Fahrer (er steht hinter der Leitplanke), gibt dir Geld und fährt los.');}
 function toggleManual(){const m=$('manual'),on=!m.classList.contains('open');if(on)m.innerHTML='<h2 style="margin:0 0 6px">📖 Bordhandbuch – Pannenhilfe</h2>'+manualHTML()+'<p style="color:#777;font-style:italic">(Klick = Handbuch schließen)</p>';m.classList.toggle('open',on);click();}
-$('bGuide').onclick=()=>{click();$('guideBody').innerHTML=manualHTML();show('guide');};
+$('bGuide').onclick=()=>{click();$('guideBody').innerHTML=helpHTML();show('guide');};
+// Hilfe im Hauptmenü: Überthemen zum Aufklappen
+function helpHTML(){const ds='margin:0 0 8px;background:#ffffff10;border-radius:10px;padding:8px 12px',ss='cursor:pointer;font-weight:bold;font-size:16px',
+    box=(t,body,open)=>`<details style="${ds}"${open?' open':''}><summary style="${ss}">${t}</summary><div style="margin-top:8px">${body}</div></details>`,
+    li=a=>'<ul style="margin:4px 0 0 18px;padding:0">'+a.map(x=>`<li style="margin:3px 0">${x}</li>`).join('')+'</ul>';
+  return box('🔧 Pannenhilfe – warum bleibt das Auto liegen?',manualHTML())+
+  box('🎮 Steuerung',li(['<b>W</b> Gas · <b>S</b> Bremse/rückwärts · <b>A/D</b> lenken · <b>Leertaste</b> Handbremse','<b>Q/E</b> Blinker · <b>F</b> Hupe · <b>R</b> Lichthupe · <b>G</b> Gurt (mit Gurt Risiko-Bonus weg, aber du überlebst mehr)','<b>X</b> Kamera wechseln · <b>V</b> Blick gerade · Maus umsehen · Mausrad Zoom','<b>Klick</b> auf Knöpfe, Türen, Kofferraum, Gegenstände · Mitte des Bildes = Zielpunkt','<b>I</b> Inventar 🎒 · <b>P</b> Handy (als Mitfahrer) · <b>Enter</b> Chat im Anruf · <b>Esc</b> Pause','<b>J</b> Mittelfinger 😉']))+
+  box('🦺 Job: Pannenhilfe / Abschleppdienst',li(['Im Menü <b>▶ Spielen → 🦺 Pannenhilfe</b> wählen: gelbes Einsatzauto, gelbe Uniform und gelbes Namensschild.','<b>Rundumleuchte</b> 🟠 und <b>Arbeitslicht</b> 💡: Knöpfe unter dem Warnblinker.','<b>Notrufe</b> kommen aufs Handy (App 🦺 Pannenhilfe): Annehmen → die Karte zeigt die Strecke, über dem Kunden schwebt eine gelbe Markierung.','Hinfahren, absichern (Dreiecke, Pylonen, Blitzleuchten), Tank oder Kühlwasser auffüllen, alles schließen – der Kunde zahlt den Einsatzlohn.','Wer vorbeifährt oder zu lange wartet, verpasst den Einsatz.','<b>Level:</b> alle 5 Einsätze ein Level höher, jedes Level +15 % Lohn.','Kofferraum: Profi-Kühlmittel (wird nie leer), Werkzeugkiste mit Hammer, bis 6 Pylonen, 2 Warndreiecke, bis 3 Blitzleuchten.']))+
+  box('🧳 Kofferraum & Absichern',li(['Kofferraum anklicken zum Öffnen, Gegenstand anklicken zum Nehmen, nochmal in den Kofferraum klicken zum Zurücklegen.','<b>Warndreieck</b> und <b>Pylonen</b>: in die Hand nehmen, auf die Straße klicken = aufstellen; anklicken = wieder aufheben.','Bis zu 4 (im Job 6) Pylonen kannst du gestapelt tragen – ein Klick in den Kofferraum legt alle zurück.','Liegen gelassen und weitergefahren = weg. Nachkaufen im Shop (Zubehör → 🧰 Kofferraum).']))+
+  box('🛒 Shop, Tankstelle & Rastplatz',li(['Im Menü-Shop: Autos, Lack, Felgen, Tuning, Hupen, Kofferraum, Getränke, Duftbäume, Fun-Artikel.','Oben im Kofferraum-Reiter wählst du, ob du für den <b>Normal-</b> oder den <b>Job-Kofferraum</b> einkaufst.','An der Tankstelle: Zapfhahn nehmen, in den Tankstutzen stecken, im Shop einkaufen und an der Kasse bezahlen.','Bezahltes Essen landet im Inventar (<b>I</b>).']))+
+  box('📱 Handy',li(['Apps: FlipFlop (Videos), Blitzer.ai (Blitzerwarner), Tic-Tac-Toe, Telefon (andere Spieler anrufen), Kurios24 (News) – im Job zusätzlich 🦺 Pannenhilfe.','Akku leer? Ladekabel aus dem Handschuhfach an die Steckdose unter dem Radio.','Unten am Rand tippen = zurück zum Startbildschirm.']))+
+  box('🥤 Essen, Trinken & Rauchen',li(['Du hast <b>2 Hände</b>: Mehr als 2 Sachen gleichzeitig gehen nicht. Ein Getränk passt zusätzlich in die Hand mit der Zigarette.','Getränke stehen in den Becherhaltern (2 pro Sitz). Leere Flaschen und Schachteln landen im Fußraum.','Zigarette anzünden braucht beide Hände frei. Fenster auf, sonst qualmt das Auto. (Nur im Spiel!)']))+
+  box('👥 Mehrspieler',li(['Über <b>👥 Invite</b> Freunde in deinen Raum einladen.','Andere können bei dir mitfahren, ihr seht Türen, Kofferraum, Pylonen usw. gleich.','Bricht die Verbindung ab, fährst du offline weiter.']));}
 $('bGuideBack').onclick=()=>{click();show('menu');};
 function applySeat(){EYE.copy(SEATS[NET.mode==='ride'?NET.seat:0]);EYE.y+=save.set.seatH/100;EYE.z+=save.set.seatZ/100;}
 function renderSettings(){const S=save.set;if(S.ctrlP==null)S.ctrlP=10;if(S.closedP==null)S.closedP=25;if(S.moldP==null)S.moldP=15;
