@@ -1842,7 +1842,7 @@ function placeCone(){const lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(loo
 // alle Hindernisse auf der Straße (Warndreiecke + Pylonen aller Autos) für die Verkehrs-KI
 let OBST=[];
 function roadObst(){const L=[],add=c=>{if(!c)return;if(c.tri===2)L.push({s:c.triS,x:c.triX,v:0,w:0.6,len:0.5});for(const k of c.cp||[])L.push({s:k[0],x:k[1],v:0,w:0.5,len:0.5});};
-  if(NET.mode==='drive')add(CS);for(const r of NET.remotes.values())add(r.cs);return ctrlObst(L.concat(hvObst()));}
+  if(NET.mode==='drive')add(CS);for(const r of NET.remotes.values())add(r.cs);for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked&&b.x<6.3)L.push({s:b.s,x:b.x,v:b.v,w:b.w,len:b.len,me:b});return ctrlObst(L.concat(hvObst()));}
 function cAct(a,x,y,z){act('cs',[a,x,y,z]);}
 function applyCS(a,x,y){const C=CS;
   if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;else if(a==='cap')C.cap=x;else if(a==='scr')C.scr=x;else if(a==='canF')C.canF=x;
@@ -2200,7 +2200,7 @@ function bdObstList(){const L=[],add=(s,x,w,len,v,me)=>L.push({s,x,w,len,v:v||0,
   for(const d of drivers)add(d.s,d.x,1.85,4.6,d.v,d);
   if(foot.on)add(P.s-foot.z,P.x+foot.x,0.6,0.6,0);
   for(const w of walkers.values()){const g=w.g||w;if(g&&g.visible&&g.position){const s=-g.position.z;add(s,g.position.x-cx(s),0.6,0.6,0);}}
-  for(const o of OBST)add(o.s,o.x,o.w,o.len,0);
+  for(const o of OBST)if(!o.me)add(o.s,o.x,o.w,o.len,0);
   const cs=[CS];for(const r of NET.remotes.values())if(r.cs)cs.push(r.cs);
   for(const c of cs){if(c.tri===2)add(c.triS,c.triX,0.7,0.6,0);for(const k of c.cp||[])add(k[0],k[1],0.6,0.6,0);}
   for(const v of traffic)if(v.active)add(v.s,v.x,v.w,v.len,v.v,v);
@@ -2210,19 +2210,20 @@ function bdFree(b,x,s0,s1,L,skip){for(const o of L){if(o.me===b||o===skip)contin
 function bdDrive(b,dt,L){if(b.wT==null){b.wT=1.5+Math.random();b.px=null;}// kurz warten (Blinker), dann schauen
   const ahead=b.len/2+4+b.v*1.6,tx=b.px!=null?b.px:(b.v>6&&!b.pass?LANE_X[2]:b.x);let o=null,best=1e9;
   for(const q of L){if(q.me===b||q.s<=b.s-0.5)continue;const d=q.s-q.len/2-(b.s+b.len/2);if(d>ahead+20||d>best)continue;
-    if(Math.abs(q.x-b.x)<(q.w+b.w)/2+0.4||Math.abs(q.x-tx)<(q.w+b.w)/2+0.4){best=d;o=q;}}
+    if(b.px!=null&&b.pass&&(q.me?q.me===b.pass.me:Math.abs(q.s-b.pass.s)<0.6))continue;if((b.px==null&&Math.abs(q.x-b.x)<(q.w+b.w)/2+0.4)||Math.abs(q.x-tx)<(q.w+b.w)/2+0.4){best=d;o=q;}}
   // Einfädeln auf die rechte Spur nur, wenn von hinten nichts kommt
   const merging=b.x>LANE_X[2]+0.6&&b.v>4&&b.px==null,back=merging&&L.some(q=>q.me!==b&&Math.abs(q.x-LANE_X[2])<1.6&&q.s<b.s+b.len&&q.s>b.s-70&&q.v>b.v+2);
   let tv=27;if(b.wT>0){b.wT-=dt;tv=0;}
   if(o){tv=Math.min(tv,clamp((best-1.5)*0.9,0,27),o.v>1?o.v+best*0.3:27);
     // steht es und blockiert: links vorbei, wenn dort frei ist und von hinten nichts kommt
     if(o.v<1&&b.v<3&&best<14&&b.px==null&&b.wT<=0){const px=o.x-(o.w+b.w)/2-0.7;
-      if(!bdFree(b,px,b.s-b.len/2,o.s+o.len/2+12,L,o)&&!L.some(q=>q.me!==b&&Math.abs(q.x-px)<(q.w+b.w)/2+0.5&&q.s<b.s&&q.s>b.s-80&&q.v>1)){b.px=px;b.pass=o;}}}
+      if(!bdFree(b,px,b.s-b.len/2,o.s+o.len/2+12,L,o)&&!L.some(q=>q.me!==b&&Math.abs(q.x-px)<(q.w+b.w)/2+0.5&&q.s<b.s&&q.s>b.s-80&&q.v>1)){b.px=px;b.pass={s:o.s,len:o.len,me:o.me};}}}
   if(back)b.x+=0;// bleibt auf dem Standstreifen, bis die Spur frei ist
   if(b.pass&&b.s-b.len/2>b.pass.s+b.pass.len/2+4){b.pass=null;b.px=null;}
   const bl=b.px!=null?-1:(o&&o.v<1&&b.v<1?-1:0);
+  if(b.px!=null&&Math.abs(b.x-b.px)>0.4)tv=Math.min(tv,b.v<0.5?0.8:2.2);// erst rauslenken
   if(tv>b.v)b.v=Math.min(tv,b.v+2.5*dt);else b.v=Math.max(tv,b.v-7*dt);b.s+=b.v*dt;
-  const want=b.px!=null?b.px:(!back&&b.v>6?LANE_X[2]:null);if(want!=null&&b.v>0.3)b.x+=(want-b.x)*Math.min(1,dt*(b.px!=null?0.9:0.4));
+  const want=b.px!=null?b.px:(!back&&b.v>6?LANE_X[2]:null);if(b.px!=null)b.x+=clamp(b.px-b.x,-1.1*dt,1.1*dt);else if(want!=null&&b.v>0.3)b.x+=(want-b.x)*Math.min(1,dt*0.4);
   placeOnRoad(b.mesh,b.s,b.x);setLights(b.mesh,false,b.v<12?bl||-1:0);}
 
 // ================= STREICHE, FUN-ARTIKEL, MITTELFINGER, NEWS =================
