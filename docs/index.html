@@ -375,6 +375,8 @@ const cx=s=>170*Math.sin(s/750)+55*Math.sin(s/340+1.3);
 const dcx=s=>170/750*Math.cos(s/750)+55/340*Math.cos(s/340+1.3);
 const ddcx=s=>-170/562500*Math.sin(s/750)-55/115600*Math.sin(s/340+1.3);
 const LANE_X=[-3.75,0,3.75];
+// Spur 3 = Standstreifen (Unfallwagen) – hat keinen Eintrag in LANE_X, sonst wird die Position NaN
+const laneX=l=>l>=3?7.6:Number.isFinite(LANE_X[l])?LANE_X[l]:LANE_X[2];
 const RAIL_L=-6.3,RAIL_R=9.3;
 
 class GB{constructor(){this.p=[];this.c=[];this.i=[];}
@@ -1452,7 +1454,7 @@ function vehAI(v,dt){
   if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min((v.panicT>0?7:9)*dt,v.v-target);v.v=Math.max(0,v.v);
   v.s+=v.v*dt;const ctx=ctrlTX(v);v.cd=ctx!=null;
   // Backup gegen Stau in der Kontrolle: wer dort lange steht (nicht wegen des Spielers), schlängelt sich kurz durch; hängt er weiter fest und ist weit weg, wird er neu eingesetzt
-  if(v.ghost>0)v.ghost-=dt;if(v.cd&&v.v<0.5&&!isP){v.cdSt=(v.cdSt||0)+dt;if(v.cdSt>5&&!(v.ghost>0))v.ghost=4;if(v.cdSt>15&&Math.abs(v.s-P.s)>80){v.cdSt=0;spawn(v);return;}}else v.cdSt=0;if(ctx!=null){v.lane=2;v.home=null;v.pend=null;v.x+=(ctx-v.x)*Math.min(1,dt*3);}else v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
+  if(v.ghost>0)v.ghost-=dt;if(v.cd&&v.v<0.5&&!isP){v.cdSt=(v.cdSt||0)+dt;if(v.cdSt>5&&!(v.ghost>0))v.ghost=4;if(v.cdSt>15&&Math.abs(v.s-P.s)>80){v.cdSt=0;spawn(v);return;}}else v.cdSt=0;if(ctx!=null){v.lane=2;v.home=null;v.pend=null;v.x+=(ctx-v.x)*Math.min(1,dt*3);}else v.x+=(laneX(v.lane)-v.x)*Math.min(1,dt*1.2);}
 // Fahrzeuge untereinander: auseinanderschieben, bei hartem Aufprall bleiben beide mit Warnblinker stehen
 function trafficCollide(){const L=[...traffic.filter(v=>v.active),...localVeh,...breakdowns];
   for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j];const ds=b.s-a.s;if(Math.abs(ds)>12)continue;
@@ -1471,7 +1473,7 @@ function updateTraffic(dt){
   if(SIMT()){OBST=roadObst();for(const v of traffic){if(v.active&&!(Number.isFinite(v.s)&&Number.isFinite(v.x)&&Number.isFinite(v.v)))v.active=false;if(!v.active){spawn(v);continue;}vehAI(v,dt);
       let near=1e9;for(const d of drivers)near=Math.min(near,Math.abs(v.s-d.s)+(v.s<d.s&&v.v<d.v?700:0));if(drivers.length&&near>1150)spawn(v);}
     trafficCollide();}
-  else for(const v of traffic){const c=(v.es||0)*Math.min(1,dt*4);v.s+=v.v*dt+c;v.es-=c;const ctx=ctrlTX(v);v.x+=((ctx!=null?ctx:LANE_X[v.lane])-v.x)*Math.min(1,dt*(ctx!=null?3:1.2));}
+  else for(const v of traffic){const c=(v.es||0)*Math.min(1,dt*4);v.s+=v.v*dt+c;v.es-=c;const ctx=ctrlTX(v);if(!Number.isFinite(v.x))v.x=laneX(v.lane);v.x+=((ctx!=null?ctx:laneX(v.lane))-v.x)*Math.min(1,dt*(ctx!=null?3:1.2));}
   for(const v of traffic){if(!v.active)continue;
     if(NET.mode==='drive'&&v.ahead&&v.s<=P.s&&P.alive){const g2=Math.abs(v.x-P.x)-(v.w+P.w)/2;if(g2<0.9&&P.v-v.v>4)bonus(25,'Knapp vorbei!');}
     // Geschnitten? Dann hupt er und gibt 2-3x Lichthupe
@@ -1555,7 +1557,7 @@ function collide(){
   else if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns],rem=new Set(NET.remotes.values());
   const ghost=performance.now()<(P.ghostT||0);
-  for(const o of obs){if(!o.active||!o.mesh)continue;if(!Number.isFinite(o.x)||!Number.isFinite(o.s)){diag('N',new Error('Hindernis ungültig x='+o.x+' s='+o.s+' type='+o.type+(breakdowns.includes(o)?' (Panne'+(o.fixed?', repariert':'')+')':'')));o.x=LANE_X[2];if(!Number.isFinite(o.s))o.active=false;continue;}if(ghost&&!rem.has(o))continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
+  for(const o of obs){if(!o.active||!o.mesh)continue;if(!Number.isFinite(o.x)||!Number.isFinite(o.s)){diag('N',new Error('Hindernis ungültig x='+o.x+' s='+o.s+' type='+o.type+(breakdowns.includes(o)?' (Panne'+(o.fixed?', repariert':'')+')':'')));o.x=laneX(o.wreck?3:o.lane);if(!Number.isFinite(o.s))o.active=false;continue;}if(ghost&&!rem.has(o))continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
     // Multiplayer: Verkehr (vom Host) und andere Spieler kommen leicht verzögert an. Solche Überlappungen nur sanft auflösen,
     // sonst wird das eigene Auto jedes Bild seitlich weggeschoben und wackelt von Leitplanke zu Leitplanke.
     const lag=rem.has(o)||(!SIMT()&&traffic.includes(o));
