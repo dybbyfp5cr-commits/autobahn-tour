@@ -934,8 +934,23 @@ const lightKnob=(()=>{const g=new THREE.Group();g.position.set(-0.72,0.8,-0.655)
 function updateLightKnob(dt){const a=LM_ANG[lightMode()];lightKnob.rot.rotation.z+=(a-lightKnob.rot.rotation.z)*Math.min(1,dt*12);const on=lightLit();lightKnob.km.emissiveIntensity=on?0.9:0;lightKnob.km.color.setHex(on?0x1f8f3a:0x2a2d33);
   egoBeam.intensity=on&&NIGHT>0.2&&!meOut?70*NIGHT:0;}
 const egoBeam=new THREE.SpotLight(0xfff0d0,0,80,0.42,0.6,1);egoBeam.position.set(0,0.7,-2.3);egoBeam.target.position.set(0,0,-30);rig.add(egoBeam,egoBeam.target);
-// Scheibenwischer-Hebel links am Lenkrad
-const wiperStalk=button(0.13,0.025,0.025,-0.62,0.93,-0.5,0x24262b,()=>`Scheibenwischer: ${WIPN[WEA.mode]} (klicken zum Umschalten)`,()=>act('wiper',0));
+// Lenkstockhebel wie im echten Auto: rechts Scheibenwischer, links Blinker (hoch = rechts, runter = links, Mitte = aus; Spitze = Lichthupe)
+const wiperStalk=button(0.13,0.025,0.025,-0.14,0.93,-0.5,0x24262b,()=>`Scheibenwischer: ${WIPN[WEA.mode]} (klicken zum Umschalten)`,()=>act('wiper',0));
+function stalkIcon(draw){const t=canvasTex(64,64),c=t.ctx;c.fillStyle='#24262b';c.fillRect(0,0,64,64);c.fillStyle='#fff';c.strokeStyle='#fff';c.lineWidth=4;c.lineCap='round';draw(c);return new THREE.MeshBasicMaterial({map:t.tex});}
+{const p=new THREE.Mesh(new THREE.PlaneGeometry(0.03,0.03),stalkIcon(c=>{c.beginPath();c.moveTo(8,20);c.quadraticCurveTo(26,8,40,20);c.stroke();c.beginPath();c.moveTo(14,30);c.quadraticCurveTo(28,20,40,30);c.stroke();c.fillRect(30,40,4,16);c.beginPath();c.arc(32,40,6,Math.PI,0);c.fill();}));
+  p.position.set(-0.075,0.93,-0.487);interior.add(p);p.userData=wiperStalk.userData;clickables.push(p);}// Wischer-Symbol auf dem Hebelende
+var blinkStalk=(()=>{const g=new THREE.Group();g.position.set(-0.5,0.93,-0.5);interior.add(g);const arm=new THREE.Group();g.add(arm);
+  const dark=lam(0x24262b),m=bx(arm,0.13,0.025,0.025,-0.065,0,0,dark);
+  const ic=new THREE.Mesh(new THREE.PlaneGeometry(0.035,0.035),stalkIcon(c=>{c.font='bold 26px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#3fdc5a';c.fillText('⇧',18,18);c.fillText('⇩',18,46);c.fillStyle='#fff';c.font='bold 18px sans-serif';c.fillText('R',46,18);c.fillText('L',46,46);}));
+  ic.position.set(-0.11,0,0.0135);arm.add(ic);
+  const tip=bx(arm,0.02,0.03,0.03,-0.14,0,0,lam(0x3a3d44));
+  const z=(y,lbl,fn)=>{const h=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));h.scale.set(0.12,0.03,0.04);h.position.set(-0.065,y,0);arm.add(h);h.userData={label:lbl,fn};clickables.push(h);};
+  z(0.027,()=>P.blink===1?'Blinker rechts aus (Hebel in die Mitte)':'⬆ Hebel hoch: Blinker rechts ➡',()=>act('blink',1));
+  z(-0.027,()=>P.blink===-1?'Blinker links aus (Hebel in die Mitte)':'⬇ Hebel runter: Blinker links ⬅',()=>act('blink',-1));
+  for(const o of[m,ic]){o.userData={label:()=>P.blink===1||P.blink===-1?'Blinker aus (Hebel in die Mitte)':'Blinkerhebel – oben anklicken = rechts, unten = links',fn:()=>act('blink',0)};clickables.push(o);}
+  tip.userData={label:'Lichthupe (Hebel kurz ziehen)',fn:()=>act('flash',0)};clickables.push(tip);
+  return arm;})();
+function updateBlinkStalk(dt){const t=P.blink===1?0.16:P.blink===-1?-0.16:0;blinkStalk.rotation.z+=(t-blinkStalk.rotation.z)*Math.min(1,dt*14);}
 // Zeitung vorne rechts, Lesebrille in der Mitte des Armaturenbretts
 const newsTex=canvasTex(256,180);{const c=newsTex.ctx;c.fillStyle='#ece6d6';c.fillRect(0,0,256,180);c.fillStyle='#111';c.font='bold 26px serif';c.fillText('AUTOBAHN-BLATT',14,34);
   c.fillRect(14,42,228,3);c.font='bold 15px serif';c.fillText('Stau? Nicht mit uns!',14,66);c.fillStyle='#555';for(let i=0;i<7;i++)c.fillRect(14,78+i*12,i%3===2?150:228,5);c.fillStyle='#8a8f96';c.fillRect(160,120,82,52);}
@@ -1268,7 +1283,7 @@ function act(a,arg){click();
   if(a==='heat'&&arg!==NET.seat){msg('Das ist nicht dein Sitz.');return;}
   send({t:'carAct',to:NET.ride,act:a,arg});predict(a,arg);}
 // Mitfahrer sieht das Ergebnis sofort (der Fahrer bestätigt kurz danach)
-function predict(a,arg){if(!['haz','radio','heat','ac','wiper','lock','hb','glove','mirror','cable'].includes(a))return;applyCarAct(a,arg,a==='mirror'||a==='cable'?mySeat():0);P.predT=0.8;}
+function predict(a,arg){if(!['haz','blink','radio','heat','ac','wiper','lock','hb','glove','mirror','cable'].includes(a))return;applyCarAct(a,arg,a==='mirror'||a==='cable'?mySeat():0);P.predT=0.8;}
 function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
@@ -1288,6 +1303,8 @@ function applyCarAct(a,arg,seat){const fr=seat<2;
   else if(a==='horn'){if(!fr)return;if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}
   else if(a==='cs')applyCS(arg[0],arg[1],arg[2],arg[3]);
   else if(a==='haz'){P.blink=P.blink===2?0:2;P.blinkOff=0;}
+  else if(a==='blink'){if(!fr)return;P.blink=arg===0||P.blink===arg?0:arg;P.blinkOff=0;}
+  else if(a==='flash'){if(!fr)return;if(P.alive&&!foot.on)playerFlash();}
   else if(a==='ac'){P.acT=clamp((P.acT||0)+arg,-3,3);msg(`❄🔥 Klimaanlage: ${acTemp()} °C`,1.5);}
   else if(a==='wiper'){WEA.mode=(WEA.mode+1)%4;msg('Scheibenwischer: '+WIPN[WEA.mode],1.5);}
   else if(a==='lock'){if(!fr)return;P.childLock=!P.childLock;msg(P.childLock?'Kindersicherung hinten AN 🔒':'Kindersicherung hinten AUS');}
@@ -2799,7 +2816,7 @@ function update(dt){
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
   for(let i=0;i<4;i++)winMeshes[i].position.y=1.27-P.win[i]*0.6;
   updateRemotes(dt);updateWalkers(dt);updateTraffic(dt);updateLocalVeh(dt);updateChunks(P.s);
-  P.flashT=Math.max(0,P.flashT-dt);if(exterior){const e=0.6-P.flashT;const fo=P.flashT>0&&(e<0.15||(e>0.3&&e<0.45));setFlash(exterior,fo,5);egoFlash.visible=fo&&NET.mode==='drive';setLights(exterior,P.brk,P.blink||0);}updateLightKnob(dt);
+  P.flashT=Math.max(0,P.flashT-dt);if(exterior){const e=0.6-P.flashT;const fo=P.flashT>0&&(e<0.15||(e>0.3&&e<0.45));setFlash(exterior,fo,5);egoFlash.visible=fo&&NET.mode==='drive';setLights(exterior,P.brk,P.blink||0);}updateLightKnob(dt);updateBlinkStalk(dt);
   const bo=!!P.blink&&blinkOn();if(bo!==P.lastBo){P.lastBo=bo;if(P.blink&&AC&&state==='play')tone(bo?1400:1000,AC.currentTime,0.025,'square',0.05,carG);}
   sendState(dt);sendTraffic(dt);
   if(AC&&state==='play'){const t=AC.currentTime,f=rpm/60*2,open=P.win.reduce((a,b)=>a+b,0),vv=Math.pow(P.v/50,2),thr=P.thr,ego=view==='ego';
@@ -2866,7 +2883,7 @@ function helpHTML(){const ds='margin:0 0 8px;background:#ffffff10;border-radius:
     box=(t,body,open)=>`<details style="${ds}"${open?' open':''}><summary style="${ss}">${t}</summary><div style="margin-top:8px">${body}</div></details>`,
     li=a=>'<ul style="margin:4px 0 0 18px;padding:0">'+a.map(x=>`<li style="margin:3px 0">${x}</li>`).join('')+'</ul>';
   return box('🔧 Pannenhilfe – warum bleibt das Auto liegen?',manualHTML())+
-  box('🎮 Steuerung',li(['<b>W</b> Gas · <b>S</b> Bremse/rückwärts · <b>A/D</b> lenken · <b>Leertaste</b> Handbremse','<b>Q/E</b> Blinker · <b>F</b> Hupe · <b>R</b> Lichthupe · <b>G</b> Gurt (mit Gurt Risiko-Bonus weg, aber du überlebst mehr)','<b>X</b> Kamera wechseln · <b>V</b> Blick gerade · Maus umsehen · Mausrad Zoom','<b>Klick</b> auf Knöpfe, Türen, Kofferraum, Gegenstände · Mitte des Bildes = Zielpunkt','<b>I</b> Inventar 🎒 · <b>P</b> Handy (als Mitfahrer) · <b>Enter</b> Chat im Anruf · <b>Esc</b> Pause','<b>J</b> Mittelfinger 😉']))+
+  box('🎮 Steuerung',li(['<b>W</b> Gas · <b>S</b> Bremse/rückwärts · <b>A/D</b> lenken · <b>Leertaste</b> Handbremse','<b>Q/E</b> Blinker · <b>F</b> Hupe · <b>R</b> Lichthupe · <b>G</b> Gurt (mit Gurt Risiko-Bonus weg, aber du überlebst mehr)','<b>X</b> Kamera wechseln · <b>V</b> Blick gerade · Maus umsehen · Mausrad Zoom','<b>Klick</b> auf Knöpfe, Türen, Kofferraum, Gegenstände · Mitte des Bildes = Zielpunkt','<b>I</b> Inventar 🎒 · <b>P</b> Handy (als Mitfahrer) · <b>Enter</b> Chat im Anruf · <b>Esc</b> Pause','<b>J</b> Mittelfinger 😉','<b>Im Auto per Klick:</b> Blinkerhebel links am Lenkrad (oben = rechts, unten = links, Mitte = aus, Spitze = Lichthupe), Wischerhebel rechts, Hupe in der Lenkradmitte, Handbremse, Pedale, Gurtschloss, Lichtschalter, Warnblinker, Klima.']))+
   box('🦺 Job: Pannenhilfe / Abschleppdienst',li(['Im Menü <b>▶ Spielen → 🦺 Pannenhilfe</b> wählen: gelbes Einsatzauto, gelbe Uniform und gelbes Namensschild.','<b>Rundumleuchte</b> 🟠 und <b>Arbeitslicht</b> 💡: Knöpfe unter dem Warnblinker.','<b>Notrufe</b> kommen aufs Handy (App 🦺 Pannenhilfe): Annehmen → die Karte zeigt die Strecke, über dem Kunden schwebt eine gelbe Markierung.','Hinfahren, absichern (Dreiecke, Pylonen, Blitzleuchten), Tank oder Kühlwasser auffüllen, alles schließen – der Kunde zahlt den Einsatzlohn.','Wer vorbeifährt oder zu lange wartet, verpasst den Einsatz.','<b>Level:</b> alle 5 Einsätze ein Level höher, jedes Level +15 % Lohn.','Kofferraum: Profi-Kühlmittel (wird nie leer), Werkzeugkiste mit Hammer, bis 6 Pylonen, 2 Warndreiecke, bis 3 Blitzleuchten.']))+
   box('🧳 Kofferraum & Absichern',li(['Kofferraum anklicken zum Öffnen, Gegenstand anklicken zum Nehmen, nochmal in den Kofferraum klicken zum Zurücklegen.','<b>Warndreieck</b> und <b>Pylonen</b>: in die Hand nehmen, auf die Straße klicken = aufstellen; anklicken = wieder aufheben.','Bis zu 4 (im Job 6) Pylonen kannst du gestapelt tragen – ein Klick in den Kofferraum legt alle zurück.','Liegen gelassen und weitergefahren = weg. Nachkaufen im Shop (Zubehör → 🧰 Kofferraum).']))+
   box('🛒 Shop, Tankstelle & Rastplatz',li(['Im Menü-Shop: Autos, Lack, Felgen, Tuning, Hupen, Kofferraum, Getränke, Duftbäume, Fun-Artikel.','Unter Zubehör: <b>🧰 Kofferraum</b> für dein normales Auto, <b>🦺 Kofferraum Pannenhilfe</b> für das Einsatzfahrzeug.','An der Tankstelle: Zapfhahn nehmen, in den Tankstutzen stecken, im Shop einkaufen und an der Kasse bezahlen.','Bezahltes Essen landet im Inventar (<b>I</b>).']))+
