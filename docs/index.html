@@ -2922,11 +2922,13 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   else if(shopCat==='horn')g=Object.entries(HORNS).map(([id,[n,p]])=>card('emo:📯',n,p?fmt(p)+' P':'gratis',useB('▶','test:'+id)+(own(id)?(save.horn===id?sel:useB('Einbauen','horn:'+id)):buyB(p,'buy:'+id+':'+p)),save.horn===id)).join('');
   else if(shopCat==='tune'){const f=save.car==='sport'?1.5:1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
     g=card('emo:⚙️','Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('emo:🛑','Bremsen',`Stufe ${c.brake}/3 · stärker bremsen`,c.brake<3?buyB(bp,'brk:'+bp):sel);}
-  if(shopCat==='trunk'){const T=save.trunk;h+='<div class="hint">Gilt für deinen Kofferraum, wenn du selbst fährst. Wer sein Warndreieck oder seine Pylonen auf der Autobahn liegen lässt und weiterfährt, hat danach nur noch die leere Verpackung – hier kannst du nachkaufen.</div><div class="sgrid">'
+  if(shopCat==='trunk')withTk(()=>{const T=save.trunk,tb=(id,l)=>`<button class="btn small${(shopTk||save.mode)===id?'':' gray'}" data-tk="${id}" style="margin:0 6px 8px 0">${l}</button>`;
+    h+='<div>Kofferraum für: '+tb('normal','🚗 Normal')+tb('job','🦺 Job Pannenhilfe')+'</div>';
+    h+='<div class="hint">Gilt für deinen Kofferraum, wenn du selbst fährst. Wer sein Warndreieck oder seine Pylonen auf der Autobahn liegen lässt und weiterfährt, hat danach nur noch die leere Verpackung – hier kannst du nachkaufen.</div><div class="sgrid">'
       +card('emo:⚠️','Warndreieck',T.tri?'liegt im Kofferraum':'❌ fehlt – nur noch die leere Verpackung',T.tri?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri:x','Nachkaufen'),!!T.tri)
       +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)
       +(isJob()?card('emo:⚠️','2. Warndreieck','🦺 Job: zweites Dreieck für die Absicherung',T.tri2?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri2:x'),!!T.tri2)
-        +card('emo:🔶','Blitzleuchte',`🦺 Job: blinkt neben den Pylonen · im Kofferraum: ${T.flash|0}/3`,(T.flash|0)<3?buyB(FLASH_P,'flash:x'):'<span class="sel">✔ Kofferraum voll</span>',(T.flash|0)>0):'')+'</div>';}
+        +card('emo:🔶','Blitzleuchte',`🦺 Job: blinkt neben den Pylonen · im Kofferraum: ${T.flash|0}/3`,(T.flash|0)<3?buyB(FLASH_P,'flash:x'):'<span class="sel">✔ Kofferraum voll</span>',(T.flash|0)>0):'')+'</div>';});
   else if(shopCat==='smoke'){h+='<div class="hint">Die Schachtel liegt im Auto neben deinem Platz: als Fahrer und Beifahrer am Armaturenbrett, hinten an der Tür. Anklicken = eine anzünden. Fenster auf, sonst qualmt das ganze Auto. (Nur im Spiel – in echt ist Rauchen ungesund.)</div><div class="sgrid">'
       +card('emo:🚬','Zigaretten',`Schachtel mit 20 Stück · Vorrat: ${save.cigs||0}`,buyB(CIG_P,'cig:x','Schachtel'),(save.cigs||0)>0)+'</div>';}
   else if(shopCat==='inv'){const T=save.trunk||{},it=[];const cnt={};for(const fi of save.pack||[])cnt[fi]=(cnt[fi]||0)+1;
@@ -2969,6 +2971,10 @@ function carPreviewLoop(){const cvs=[...document.querySelectorAll('#shopBody can
     if(!pvMeshes[id]||pvMeshes[id].key!==key){if(pvMeshes[id])pvScene.remove(pvMeshes[id].m);const m=makeVehicleMesh('car',(COLORS[cf.color]||COLORS.c_silber)[2],(RIMS[cf.rim]||RIMS.r_stahl)[2],id);pvMeshes[id]={m,key};pvScene.add(m);}
     for(const k in pvMeshes)pvMeshes[k].m.visible=k===id;pvMeshes[id].m.rotation.y=t*0.8;pvR.render(pvScene,pvCam);const x=cv.getContext('2d');x.clearRect(0,0,168,96);x.drawImage(pvR.domElement,0,0,168,96);}
   requestAnimationFrame(carPreviewLoop);}
+// Shop-Kofferraum: man wählt, für welchen Kofferraum (Normal/Job) eingekauft wird – unabhängig vom zuletzt gespielten Modus
+var shopTk=null,tkLive=true;// tkLive: gewählter Kofferraum ist der des gerade gefahrenen Autos → CS mit anpassen
+function withTk(fn){const m=save.mode,t=save.trunk,cm=CONE_MAX,tk=shopTk||save.mode;tkLive=tk===m;save.mode=tk;save.trunk=tk==='job'?save.trunkJ:save.trunkN;CONE_MAX=tk==='job'?6:4;try{return fn();}finally{save.mode=m;save.trunk=t;CONE_MAX=cm;tkLive=true;}}
+$('shopBody').addEventListener('click',e=>{const tb=e.target.closest('[data-tk]');if(tb){e.preventDefault();shopTk=tb.dataset.tk;renderShop();return;}});
 $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const a=el.dataset.a;e.preventDefault();const[k,id,p]=a.split(':'),c=save.cfg[save.car];initAudio();
   if(k==='cat'){shopCat=id;click();renderShop();return;}
   if(k==='pack'){const d=DRINKS[id];if(save.points<d.p)return;save.points-=d.p;save.inv[id]=(save.inv[id]||0)+2;if(!myDrink()||!(save.inv[save.drink]>0))save.drink=id;}
@@ -2978,11 +2984,11 @@ $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]')
   else if(k==='frb'){const f=FRESH[id];if(save.points<f.p)return;save.points-=f.p;(save.freshOwn??={})[id]=1;save.freshOn=id;}
   else if(k==='frs')save.freshOn=id;else if(k==='fru')save.freshOn=null;
   else if(k==='uneq')save.funEq=save.funEq.filter(x=>x!==id);
-  else if(k==='tri'){if(save.trunk.tri||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri=1;}
+  else if(k==='tri')withTk(()=>{if(save.trunk.tri||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri=1;});
   else if(k==='cig'){if(save.points<CIG_P)return;save.points-=CIG_P;save.cigs=(save.cigs||0)+20;}
-  else if(k==='cone'){if(save.trunk.cones>=CONE_MAX||save.points<CONE_P)return;save.points-=CONE_P;save.trunk.cones++;}
-  else if(k==='tri2'){if(!isJob()||save.trunk.tri2||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri2=1;if(typeof CS!=='undefined'&&CS.cp&&!CS.cp.some(c=>c[3]==='t')&&hold!=='tri2')CS.tri2=1;}
-  else if(k==='flash'){if(!isJob()||(save.trunk.flash|0)>=3||save.points<FLASH_P)return;save.points-=FLASH_P;save.trunk.flash=(save.trunk.flash|0)+1;if(typeof CS!=='undefined')CS.flash=Math.min(3,(CS.flash|0)+1);}
+  else if(k==='cone')withTk(()=>{if(save.trunk.cones>=CONE_MAX||save.points<CONE_P)return;save.points-=CONE_P;save.trunk.cones++;});
+  else if(k==='tri2')withTk(()=>{if(!isJob()||save.trunk.tri2||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri2=1;if(tkLive&&CS.cp&&!CS.cp.some(c=>c[3]==='t')&&hold!=='tri2')CS.tri2=1;});
+  else if(k==='flash')withTk(()=>{if(!isJob()||(save.trunk.flash|0)>=3||save.points<FLASH_P)return;save.points-=FLASH_P;save.trunk.flash=(save.trunk.flash|0)+1;if(tkLive)CS.flash=Math.min(3,(CS.flash|0)+1);});
   else if(k==='drk')save.drink=id;else if(k==='car')save.car=id;else if(k==='col')c.color=id;else if(k==='rim')c.rim=id;else if(k==='horn')save.horn=id;
   else if(k==='eng'){if(save.points<+id)return;save.points-=+id;c.engine++;}else if(k==='brk'){if(save.points<+id)return;save.points-=+id;c.brake++;}
   else if(k==='test'){honk(HORNS[id][2],0.5,0.16,sfx);return;}
