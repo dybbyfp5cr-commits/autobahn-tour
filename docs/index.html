@@ -2239,9 +2239,11 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
     const tb=new THREE.Group();tb.position.set(0.3,FL,2.1);G.add(tb);bx(tb,0.42,0.16,0.2,0,0.08,0,lam(0xc81e1e));bx(tb,0.43,0.02,0.21,0,0.165,0,lam(0x8a1010));bx(tb,0.16,0.03,0.03,0,0.2,0,lam(0x222222));
     tck(tb,()=>hold==='ham'?'Hammer zurück in die Werkzeugkiste':'🧰 Werkzeugkiste – Hammer nehmen',()=>take('ham'));
     // Blitzleuchten (bis 3) liegend vorn links, 2. Warndreieck in eigener Hülle neben dem ersten
-    for(let i=0;i<3;i++){const f=makeFlash();f.scale.setScalar(0.7);f.rotation.x=-Math.PI/2;f.position.set(-0.62+i*0.14,FL+0.05,1.62);G.add(f);flashT.push(f);
+    // Job: Warndreiecke nach vorn (an die Rückwand), Blitzleuchten dahinter – getauschte Plätze
+    pkg.position.z=1.62;triIn.position.z=1.655;
+    for(let i=0;i<3;i++){const f=makeFlash();f.scale.setScalar(0.7);f.rotation.x=-Math.PI/2;f.position.set(-0.62+i*0.14,FL+0.05,1.8);G.add(f);flashT.push(f);
       tck(f,()=>hold==='flash'?'Blitzleuchte zurücklegen':CS.flash>0?`🔶 Blitzleuchte nehmen (${CS.flash} da)`:'Keine Blitzleuchte mehr',()=>take('flash'));}
-    const p2=bx(G,0.46,0.36,0.05,-0.5,FL+0.18,1.74,lam(0xc81e1e));tri2T=new THREE.Group();tri2T.position.set(-0.5,FL+0.19,1.775);tri2T.scale.setScalar(0.44);G.add(tri2T);
+    const p2=bx(G,0.46,0.36,0.05,-0.5,FL+0.18,1.56,lam(0xc81e1e));tri2T=new THREE.Group();tri2T.position.set(-0.5,FL+0.19,1.595);tri2T.scale.setScalar(0.44);G.add(tri2T);
     tri2T.add(new THREE.Mesh(triGeo,triRed));{const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;tri2T.add(w);}
     const l2=()=>hold==='tri2'?'2. Warndreieck zurücklegen':CS.tri2?'2. Warndreieck herausnehmen':'Leere Hülle – das 2. Warndreieck ist draußen';tck(p2,l2,()=>take('tri2'));tck(tri2T,l2,()=>take('tri2'));}
   setLayer(G,2);rig.add(G);PT={flashT,tri2T,crate,hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
