@@ -1059,7 +1059,7 @@ const body=new THREE.Group();bx(body,0.42,0.6,0.25,0,0.3,0,lam(0x2e6bd1));bx(bod
 const bodyVel=new V3(),bodySpin=new V3();
 
 // ---- Anzeigen zeichnen ----
-function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,256,96);c.textAlign='center';c.fillStyle='#e8f4ff';c.font='bold 40px sans-serif';c.fillText(Math.round(P.v*3.6),128,50);
+function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,256,96);c.textAlign='center';c.fillStyle='#e8f4ff';c.font='bold 40px sans-serif';c.fillText(Math.round(Math.abs(P.v)*3.6),128,50);
   c.font='12px sans-serif';c.fillStyle='#8ab';c.fillText('km/h',128,66);c.fillStyle='#222';c.fillRect(20,78,216,8);c.fillStyle=rpm>5000?'#f44':'#4cf';c.fillRect(20,78,216*clamp(rpm/6500,0,1),8);
   // Kontrollleuchten
   const bo=blinkOn();const ic=[[P.blink===-1&&bo,'#33ff55','◀'],[P.blink===1&&bo,'#33ff55','▶'],[P.flashT>0,'#3d8bff','≣D'],[!!hornHold,'#ffd400','📯'],[!P.belt&&performance.now()%1000<600,'#ff3333','GURT'],[(!!keys.Space||!!P.hbLock)&&NET.mode==='drive','#ff3333','(P)'],[P.childLock,'#ff8800','🔒'],[P.heat[0]>0,'#ff5a1f','♨'],[!CS.cool,'#ff3333','🌡'],[CS.fuel<0.12&&bo,'#ffaa00','⛽'],[CS.rough>0,'#ffaa00','⚙']];
@@ -1423,7 +1423,7 @@ function msg(t,d=2.6){if(save.set.hints!==true&&state==='play'){dispMsg=t;dispMs
 function bonus(n,t){const b=Math.round(n*mult);save.points+=b;msg(`${t} +${b}`,1.6);}
 let hudT=0,dispT=0;
 function updateHUD(dt,rpm){hudT-=dt;if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.opacity=0;}if(hudT>0)return;hudT=0.1;
-  $('pts').textContent=fmt(save.points);$('mult').textContent='×'+mult.toFixed(1);$('spd').firstChild.nodeValue=Math.round(P.v*3.6);
+  $('pts').textContent=fmt(save.points);$('mult').textContent='×'+mult.toFixed(1);$('spd').firstChild.nodeValue=Math.round(Math.abs(P.v)*3.6);
   $('belt').innerHTML=(NET.mode==='ride'?'🪑 Mitfahrer · ':'')+(P.belt?'🟢 Angeschnallt':'<span style="color:#f66">🔴 Nicht angeschnallt (G) – Risiko-Bonus ×1,5</span>');
   $('help').style.display=NET.mode==='ride'?'none':'';
   drawCluster(rpm);syncLeds();updateTip();dispT-=0.1;if(dispT<=0){dispT=1;drawDisplay();}
@@ -2357,6 +2357,8 @@ function camFx(){if(P.headT!=null&&P.headT<1){const a=Math.sin(Math.min(1,P.head
   camera.rotation.y+=P.slapY||0;}
 
 // ================= SPIEL-UPDATE =================
+// frei fahrbarer Bereich: Rastplatz samt Rampen, abseits der Autobahn-Fahrbahn
+function freeZone(){const S=restNear(P.s);if(S==null)return false;const u=P.s-S;return u>20&&u<815&&P.x>11.5;}
 let rpm=1000,beltBeepT=0,lastRideS=null,frameNo=0;
 function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
   // Kühlwasser-Panne: kommt zufällig, Auto wird langsamer; im Stand überhitzt der Motor
@@ -2374,14 +2376,24 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
     if(P.forceT>0){P.forceT-=dt;if(P.force==='gas'&&!isOpen&&!P.engOff&&CS.fuel>0)thr=true;}// Beifahrer tritt aufs Pedal
     const br=(ctl&&(keys.KeyS||keys.ArrowDown))||(P.forceT>0&&P.force==='brk'),hb=(ctl&&keys.Space)||P.hbLock,steerIn=ctl?(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0):0;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
-    P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);if(foot.on)P.v=Math.max(0,P.v-7*dt);
+    // Rastplatz (abseits der Autobahn): frei fahren mit echtem Wendekreis, rückwärts erlaubt (S im Stand)
+    const fz=freeZone();
+    if(fz&&P.v<=0.05&&br&&!thr&&!hb)P.v=Math.max(-3.5,P.v-2.5*dt);
+    else if(P.v<0)P.v=Math.min(0,P.v+(thr||hb?7:br?0.4:1.5)*dt);
+    else P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);
+    if(foot.on)P.v=P.v>0?Math.max(0,P.v-7*dt):Math.min(0,P.v+7*dt);
     P.steer+=(steerIn-P.steer)*Math.min(1,dt*(steerIn?12:9));
-    let ty=P.steer*clamp(9/P.v,0.07,0.36);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
-    P.yaw+=(ty-P.yaw)*Math.min(1,dt*10);
+    const av=Math.abs(P.v),grip=clamp(av/7,0,1);// im Stand drehen sich nur die Räder, das Auto nicht
+    if(fz){const d=P.steer*clamp(0.6*(1-av/45),0.12,0.6);P.yaw+=P.v*Math.tan(d)/2.7*dt;}
+    else{P.yaw=Math.atan2(Math.sin(P.yaw),Math.cos(P.yaw));
+      if(Math.abs(P.yaw)>0.5){// falsch herum auf die Autobahn → Auto wird in Fahrtrichtung gedreht
+        P.yaw-=Math.sign(P.yaw)*Math.min(Math.abs(P.yaw)-0.35,dt*2.5);if(P.v<0)P.v=0;P.v=Math.min(P.v,8);if(Math.abs(P.yaw)>1.6&&(!P.wrongT||performance.now()-P.wrongT>4000)){P.wrongT=performance.now();toast('↩ Falsche Richtung! Das Auto wird gedreht.','#b71c1c');}}
+      else{if(P.v<0)P.v=0;let ty=P.steer*clamp(9/Math.max(P.v,0.1),0.07,0.36);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
+        P.yaw+=(ty-P.yaw)*Math.min(1,dt*10*grip);}}
     const pl=playerLane();if(pl!==P.lastLane){if(P.blink&&Math.sign(pl-P.lastLane)===P.blink)P.blinkOff=1.2;P.lastLane=pl;P.lcT=0;}P.lcT=(P.lcT||0)+dt;
     if(P.blinkOff>0){P.blinkOff-=dt;if(P.blinkOff<=0)P.blink=0;}P.brk=!!(br||hb);
     P.x+=(P.v*Math.sin(P.yaw)-ddcx(P.s)*P.v*P.v*0.6)*dt;
-    const ds=P.v*Math.cos(P.yaw)*dt;P.s+=ds;addDist(ds);
+    const ds=P.v*Math.cos(P.yaw)*dt;P.s+=ds;if(ds>0)addDist(ds);
     rpm=1200+((P.v*3.6)%45)/45*3800+(thr?400:0);if(P.v*3.6>225)rpm=5200+(thr?600:0);P.thr=thr;
   }else{P.v=Math.max(0,P.v-5*dt);P.s+=P.v*dt;rpm=900;P.thr=false;}
   for(let i=0;i<4;i++)if(P.winDir[i]){P.win[i]=clamp(P.win[i]+P.winDir[i]*dt*0.45,0,1);if(P.win[i]===0||P.win[i]===1)P.winDir[i]=0;}
