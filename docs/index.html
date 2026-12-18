@@ -1232,7 +1232,7 @@ function applyCarAct(a,arg,seat){const fr=seat<2;
   else if(a==='mirror'){if(seat===0){if(mirTw){mirTw=0;msg('🪞 Spiegel wieder richtig eingestellt');}}
     else if(!mirTw){mirTw=(seat%2?-1:1)*(0.55+Math.random()*0.15);msg(seat===mySeat()?'🪞 Du hast den Rückspiegel verdreht 😈':'😠 Jemand hat den Rückspiegel verdreht! Fahrer: Spiegel antippen');}}
   else if(a==='glove'){if(seat>1)return;gloveOpen=!gloveOpen;manualM.visible=gloveOpen;}
-  else if(a==='hb'){if(!fr)return;P.hbLock=!P.hbLock;msg((seat?'Beifahrer: ':'')+(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst'));}
+  else if(a==='hb'){if(!fr)return;P.hbLock=!P.hbLock;hbSnd(!P.hbLock);msg((seat?'Beifahrer: ':'')+(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst'));}
   else if(a==='pedal'){if(!fr)return;P.force=arg;P.forceT=1.4;if(seat)msg(arg==='gas'?'😱 Der Beifahrer tritt aufs Gas!':'😱 Der Beifahrer tritt auf die Bremse!',1.5);}
   else if(a==='horn'){if(!fr)return;if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}
   else if(a==='cs')applyCS(arg[0],arg[1],arg[2]);
@@ -1588,6 +1588,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   if(e.code==='Enter'||e.code==='NumpadEnter')openChat();
   if(e.code==='KeyI'){if(invOpen)closeInv();else if(!UIOPT)openInv();}
   if(e.code==='KeyG')toggleBelt();
+  if(e.code==='Space'&&drv)hbSnd();
   if(e.code==='KeyJ'&&!meOut&&!foot.on)flipOff();
   const k=(e.key||'').toLowerCase();
   if(k==='x'&&!meOut&&!foot.on){camPref=camPref==='ego'?'third':'ego';setView(camPref);}
@@ -2429,7 +2430,7 @@ function buildCigsOld(){for(const m of cigMs){interior.remove(m);const k=clickab
   else if(s===1)button(0.06,0.085,0.025,0.19,0.712,-0.6,0xf4f4f0,lbl,smokeCig,ic);
   else{const sd=s%2?1:-1;button(0.085,0.025,0.06,sd*0.8,0.45,1.45,0xf4f4f0,lbl,smokeCig,ic,'y');}
   for(const m of clickables.slice(n0)){m.userData.on=()=>save.cigs>0||smokeT>0;cigMs.push(m);setLayer(m,1);}}
-function smokeCig(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs<=0)return;save.cigs--;if(save.cigs<=0)save.emptyPack=1;persist();buildCigPack();smokeT=45;puffT=2.5;
+function smokeCig(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs<=0)return;save.cigs--;if(save.cigs<=0){save.emptyPack=1;setTimeout(()=>{if(save.emptyPack&&save.cigs<=0&&NET.mode!=='ride')tossPack();},1800);}persist();buildCigPack();smokeT=45;puffT=2.5;
   if(AC){noise(AC.currentTime,0.12,0.25,3000,sfx);tone(180,AC.currentTime+0.1,0.3,'sine',0.04,sfx);}
   send({t:'crash',smoke:1,seat:mySeat(),car:carId()});
   msg('🚬 Zigarette angezündet.'+(P.win.some(w=>w>0.3)?'':' Fenster auf – sonst qualmt das ganze Auto!'),2.5);}
@@ -2991,12 +2992,15 @@ function buildCigPack(){cigMig();for(const m of cigMs)interior.remove(m);cigMs.l
     const lbl=()=>smokeT>0?'🚬 Du rauchst gerade':save.cigs>0?`🚬 Zigarette anzünden (${save.cigs} in der Schachtel${save.packs?', '+save.packs+' Schachtel(n) Vorrat':''})`:'🗑 Leere Schachtel auf den Boden werfen';
     const lblR=()=>'🚬 Die Schachtel gehört dem Fahrer',fnR=()=>msg('🚬 Die Schachtel gehört dem Fahrer.');
     g.traverse(m=>{if(m.isMesh){m.userData=NET.mode==='ride'?{label:lblR,fn:fnR}:{label:lbl,fn:cigClick};clickables.push(m);cigClk.push(m);}});}
-  for(let i=0;i<Math.min(12,pkF);i++){const f=makePack(0,true);f.position.set(-0.75+hash01(i*3.7+1)*1.5,0.335,-0.55+hash01(i*9.1+4)*1.6);f.rotation.set(Math.PI/2,hash01(i*5.3)*6,0);interior.add(f);cigMs.push(f);}
+  for(let i=0;i<Math.min(12,pkF);i++){const f=makePack(0,true);f.position.set(0.2+hash01(i*3.7+1)*0.52,0.335+Math.floor(i/6)*0.03,-0.88+hash01(i*9.1+4)*0.55);f.rotation.set(Math.PI/2,hash01(i*5.3)*6,0);interior.add(f);cigMs.push(f);}
   for(const m of cigMs)setLayer(m,1);}
-function cigClick(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs>0){smokeCig();return;}
+function cigClick(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs>0){smokeCig();return;}tossPack();}
+function tossPack(){
   if(save.emptyPack){save.emptyPack=0;save.floorPacks=(save.floorPacks||0)+1;AC&&noise(AC.currentTime,0.12,0.15,1800,sfx);
     if((save.packs||0)>0){save.packs--;save.cigs=6;msg(`🗑 Leere Schachtel in den Fußraum. 🚬 Neue Schachtel aufgemacht (${save.packs} noch im Vorrat).`,3);}else msg('🗑 Leere Schachtel liegt jetzt im Fußraum. Neue gibt es an der Tankstelle.',3);
     persist();buildCigPack();}}
+// Handbremse: Ratschen-Krick beim Ziehen, kurzer Klack beim Lösen
+function hbSnd(rel){if(!AC)return;const n=AC.currentTime;if(rel){noise(n,0.03,0.14,1400,sfx);return;}for(let i=0;i<4;i++)noise(n+i*0.035,0.014,0.13,2600+i*250,sfx);tone(180,n+0.15,0.05,'square',0.03,sfx);}
 // ---- Duftbäume am Innenspiegel (eigene Pendel-Physik) ----
 var FRESH={tanne:{n:'Tannenduft',ic:'🌲',p:25,c:'#1f7a3a',d:'Klassisch grün – riecht nach Wald.'},vanille:{n:'Vanille',ic:'🍦',p:25,c:'#efdc94',d:'Süß und cremig.'},kirsche:{n:'Kirsche',ic:'🍒',p:30,c:'#c8102e',d:'Fruchtig rot.'},
   ozean:{n:'Ozeanbrise',ic:'🌊',p:30,c:'#2b7bd6',d:'Frisch wie das Meer.'},zitrone:{n:'Zitrone',ic:'🍋',p:30,c:'#f2d200',d:'Spritzig gelb.'},neuwagen:{n:'Neuwagen',ic:'🚗',p:40,c:'#1c1c1c',d:'Schwarz – riecht wie frisch vom Händler.'}};
