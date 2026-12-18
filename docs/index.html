@@ -1321,7 +1321,7 @@ function vehAI(v,dt){
   // Unfallwagen werden nach kurzer Zeit auf den Standstreifen geschoben (blockieren keine Spur) und später abgeschleppt
   if(v.wreck){v.v=0;v.brk=false;v.bl=2;v.wT=(v.wT||0)+dt;if(v.wT>5){v.lane=3;v.x+=(7.6-v.x)*Math.min(1,dt*0.6);}if(v.wT>45&&Math.abs(v.s-P.s)>150)spawn(v);return;}let gap=1e9,lv=0,isP=false;
   const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||(!(v.cd&&o.cd)&&Math.abs(o.x-v.x)>=(w+v.w)/2+0.3))return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
-  for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const d of drivers)see(d,1.85,d===P?4.6:10,d===P);for(const o of OBST)see(o,o.w,o.len,false);
+  if(!(v.ghost>0)){for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const o of OBST)see(o,o.w,o.len,false);}for(const d of drivers)see(d,1.85,d===P?4.6:10,d===P);
   let target=v.vt;
   if(v.tail&&isP&&gap<200)target=P.v+clamp((gap-7)*0.7,-12,25);
   else{const safe=v.v*1.1+6;if(gap<safe)target=Math.min(target,lv-(safe-gap)*0.3);}
@@ -1356,7 +1356,9 @@ function vehAI(v,dt){
     else if(!obstIn(v.home,v.s-v.len-12,80)){v.hT=(v.hT??1.6)-dt;v.bl=v.home<v.lane?-1:1;
       if(v.hT<=0){if(laneSafe(v.home,v)){v.lane=v.home;v.home=null;v.bT2=1.2;v.bdir=v.bl;v.pend=null;v.lcCd=5;}v.hT=1.2;}}}
   if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min((v.panicT>0?7:9)*dt,v.v-target);v.v=Math.max(0,v.v);
-  v.s+=v.v*dt;const ctx=ctrlTX(v);v.cd=ctx!=null;if(ctx!=null){v.lane=2;v.home=null;v.pend=null;v.x+=(ctx-v.x)*Math.min(1,dt*3);}else v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
+  v.s+=v.v*dt;const ctx=ctrlTX(v);v.cd=ctx!=null;
+  // Backup gegen Stau in der Kontrolle: wer dort lange steht (nicht wegen des Spielers), schlängelt sich kurz durch; hängt er weiter fest und ist weit weg, wird er neu eingesetzt
+  if(v.ghost>0)v.ghost-=dt;if(v.cd&&v.v<0.5&&!isP){v.cdSt=(v.cdSt||0)+dt;if(v.cdSt>5&&!(v.ghost>0))v.ghost=4;if(v.cdSt>15&&Math.abs(v.s-P.s)>80){v.cdSt=0;spawn(v);return;}}else v.cdSt=0;if(ctx!=null){v.lane=2;v.home=null;v.pend=null;v.x+=(ctx-v.x)*Math.min(1,dt*3);}else v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
 // Fahrzeuge untereinander: auseinanderschieben, bei hartem Aufprall bleiben beide mit Warnblinker stehen
 function trafficCollide(){const L=[...traffic.filter(v=>v.active),...localVeh,...breakdowns];
   for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j];const ds=b.s-a.s;if(Math.abs(ds)>12)continue;
@@ -1913,7 +1915,7 @@ function updateCabin(dt){beltSendT-=dt;if(beltSendT<=0||myHand()!==lastHand)send
   const ego=view==='ego'&&!meOut&&state==='play';$('frost').style.opacity=ego?cold.toFixed(2):0;P.hotK=hot;
   $('specs').style.display=glassesOn&&ego?'block':'none';
   updateAlc(dt);P.drunkV=(P.drunkV||0)+((P.drunk||0)-(P.drunkV||0))*Math.min(1,dt/3);
-  const fxs=P.alcFx||{},now=performance.now(),b=cold*3+hot*2.5+Math.min(3,P.drunkV*0.6),f=(b>0.05?`blur(${b.toFixed(1)}px) `:'')
+  const fxs=P.alcFx||{},now=performance.now(),b=cold*3+hot*2.5+Math.min(3.5,P.drunkV*1.1),f=(b>0.05?`blur(${b.toFixed(1)}px) `:'')
     +(fxs.spin>0.05?`hue-rotate(${Math.round(Math.sin(now/900)*40*fxs.spin)}deg) saturate(${(1+fxs.spin*0.6).toFixed(2)}) `:'')
     +(fxs.tired>0.05?`brightness(${(1-fxs.tired*0.45*Math.max(0,Math.sin(now/1400))**6).toFixed(2)})`:'');if(f!==P.lastF){P.lastF=f;cvs.style.filter=f;}
   hazBtn.material.emissive.setHex(P.blink===2&&blinkOn()?0xff3300:0);
@@ -2547,13 +2549,13 @@ function update(dt){
 const ALC_START={sway:'🍺 Das Bier steigt dir langsam zu Kopf…',tired:'🌾 Das Weizen macht schwer und müde…',hicks:'🥂 *hicks* – der Prosecco kribbelt im Kopf!',spin:'🦌 Uff… alles dreht sich und wird bunt!'};
 function addAlc(d){const v=()=>0.7+Math.random()*0.6;(P.alcQ=P.alcQ||[]).push({t:0,on:d.on*v(),dur:d.dur*v(),amp:d.alc*v(),fx:d.fx,st:0});}
 function updateAlc(dt){const Q=P.alcQ||[],fx={sway:0,tired:0,hicks:0,spin:0};let sum=0;
-  for(const q of Q){q.t+=dt;const u=q.t-q.on;if(u<0)continue;if(!q.st){q.st=1;msg(ALC_START[q.fx]||'🥴 Alles wird schwummrig…',3);}
+  for(const q of Q){q.t+=dt;const u=q.t-q.on;if(u<0)continue;if(!q.st){q.st=1;toast(ALC_START[q.fx]||'🥴 Alles wird schwummrig…',3);}
     const lvl=q.amp*Math.min(1,u/12)*Math.max(0,Math.min(1,(q.dur-u)/25));sum+=lvl;fx[q.fx]+=lvl;}
   P.alcQ=Q.filter(q=>q.t<q.on+q.dur);P.drunk=sum;P.alcFx=fx;
   if(fx.hicks>0.1){P.hicksT=(P.hicksT||rnd(3,8))-dt;if(P.hicksT<=0){P.hicksT=rnd(4,9)/Math.min(2,fx.hicks);P.hicksK=1;AC&&tone(rnd(500,700),AC.currentTime,0.08,'triangle',0.06,sfx);if(Math.random()<0.4)msg('*hicks*',1);}}
   P.hicksK=Math.max(0,(P.hicksK||0)-dt*5);}
 function drunkSway(){const D=Math.min(4,P.drunkV||0),F=P.alcFx||{};if(D<0.05&&!(P.hicksK>0))return;const t=performance.now()/1000,sw=1+(F.sway||0)*0.6+(F.spin||0)*1.2;
-  camera.rotation.z+=Math.sin(t*0.8)*0.025*D*sw+(F.spin||0)*0.05*Math.sin(t*0.37);camera.rotation.y+=Math.sin(t*0.53)*0.02*D*sw;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D+(P.hicksK||0)*0.06
+  camera.rotation.z+=Math.sin(t*0.8)*0.045*D*sw+(F.spin||0)*0.05*Math.sin(t*0.37);camera.rotation.y+=Math.sin(t*0.53)*0.035*D*sw;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D+(P.hicksK||0)*0.06
     -(F.tired||0)*0.05*Math.max(0,Math.sin(t*0.72))**6;}// müde: Kopf nickt kurz weg
 function render(dt){
   placeOnRoad(rig,P.s,P.x,P.yaw);steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
