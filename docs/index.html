@@ -2191,7 +2191,7 @@ function updateHelper(dt){const t=performance.now()/1000;
     if(j==='check'){if(HV.t>0.6+HV.k*0.8&&HV.k<6){HV.k++;if(AC){const n=AC.currentTime;tone(1300+Math.random()*500,n,0.05,'square',0.05,sfx);tone(1100,n+0.12,0.05,'square',0.04,sfx);}}}
     if(j==='fuel'&&HV.t>0.5&&!HV.k){HV.k=1;AC&&noise(AC.currentTime,3,0.12,700,sfx);}
     const done=j==='rough'?(CS.rough<=0&&HV.t>1.5)||HV.t>7:j==='check'?HV.t>5.5:HV.t>4.2;
-    if(done){HV.work=false;if(j==='check'){const f=sysFix();cAct('hood',0);hvSay(f.length?'🦺 „*Ratsch ratsch* – da war was locker. Jetzt läuft die Kiste wieder.“':'🦺 „Motor durchgecheckt. Alles fest. Läuft.“');}
+    if(done){HV.work=false;if(j==='check'){const f=sysFix();cAct('hood',0);if(!f.length&&HV.jobs.length===1){const g=['Ich fahr hier 30 Kilometer raus – und die Karre is GAR NICH kaputt?!','Sach mal, willste mich verarschen? Die läuft doch einwandfrei!','Toll. Ganz toll. Nix kaputt. Und ich hab Feierabend verschoben.'];hvSay('🦺😤 \u201E'+g[Math.floor(Math.random()*g.length)]+'\u201C Die Anfahrt zahlste trotzdem!');AC&&tone(140,AC.currentTime,0.35,'sawtooth',0.05,sfx);}else hvSay(f.length?'🦺 „*Ratsch ratsch* – da war was locker. Jetzt läuft die Kiste wieder.“':'🦺 „Motor durchgecheckt. Alles fest. Läuft.“');}
       else if(j==='cool'){cAct('fill');cAct('hood',0);hvSay('🦺 „So, Kühlwasser is drin. Nächstes Mal selber gucken!“');}
       else if(j==='rough'){cAct('hood',0);hvSay('🦺 „*KLONK* – läuft wieder. Fachmann eben.“');}
       else{cAct('refuel');if(!HV.leak)cAct('scr',0);cAct('cap',0);hvSay('🦺 „Sprit is drin. Tank voll.“');}// 15 %: Tankverschluss vergessen (läuft später aus)
