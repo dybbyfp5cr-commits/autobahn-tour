@@ -28,7 +28,160 @@ const perIp = new Map();
 let nextId = 1;
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16) || 'Fahrer';
 
-const list = r => [...r.players.values()].map(p => ({ id: p.id, name: p.name, mode: p.mode, ride: p.ride, seat: p.seat }));
+// ================= VERKEHR SERVERSEITIG =================
+// Alle im Raum sehen denselben Verkehr. Portiert aus docs/index.html (vehAI, spawn, …) – bei Änderungen dort hier mitziehen.
+const LANE_X = [-3.75, 0, 3.75], CH = 200;
+const VT = { truck: { len: 16.5, w: 2.55 }, camper: { len: 7.2, w: 2.3 }, sprinter: { len: 6, w: 2.0 }, car: { len: 4.6, w: 1.85 } };
+const TYPES = ['truck', 'camper', 'sprinter', 'car'], VARIANTS = ['limo', 'kombi', 'sport'];
+const CARCOL = [0xffffff, 0x111111, 0x9aa0a6, 0x2b4f8c, 0x8c1d1d, 0x3d3d3d, 0xd9d9d9, 0x1f5e3a, 0xc4b59a, 0x6b7f99];
+const TRAIL = [0xffffff, 0xdddddd, 0x1d4e89, 0xb22222, 0x2e7d32, 0xf0c000, 0x8a8f96];
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+const fin = v => typeof v === 'number' && Number.isFinite(v);
+const hash01 = k => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const restRaw = k => k > 8 && hash01(k * 17.31 + 5.7) < 0.024;
+function restAt(k) { if (!restRaw(k)) return false; for (let j = k - 12; j < k; j++) if (restRaw(j)) return false; return true; }
+function restNear(s) { const a = Math.floor((s - 1000) / CH), b = Math.floor((s + 1000) / CH); for (let k = a; k <= b; k++) if (restAt(k)) return k * CH; return null; }
+const smo = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const rampOut = u => 7.6 + 27.4 * smo(u / 280), rampIn = u => 35 - 27.4 * smo((u - 540) / 280);
+function detourX(u) { if (u < 280) return rampOut(u); if (u < 540) return 35 + 2.5 * smo((u - 280) / 22) - 2.5 * smo((u - 518) / 22); return rampIn(u); }
+function pickType(l) { const r = Math.random(); if (l === 2) return r < .5 ? 'truck' : r < .65 ? 'camper' : r < .78 ? 'sprinter' : 'car'; if (l === 1) return r < .07 ? 'truck' : r < .17 ? 'camper' : r < .35 ? 'sprinter' : 'car'; return r < .12 ? 'sprinter' : 'car'; }
+function laneSpeed(t, l) { const r = Math.random(); if (t === 'truck') return 80 + r * 9; if (t === 'camper') return (l === 2 ? 88 : 100) + r * 12; if (t === 'sprinter') return [140, 120, 105][l] + r * 20; return [150, 120, 100][l] + r * [45, 25, 20][l]; }
+
+function makeWorld(cfg) {
+  const T = []; let D = [], OBST = [], idc = 0, panicCd = rnd(70, 140);
+  const ctrlAt = S => S != null && (cfg.q != null ? cfg.q === '1' : cfg.c !== false && hash01(S * 0.517 + 3.3) < (cfg.p ?? 10) / 100);
+  const ctrlTX = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; return u >= -10 && u < 830 ? detourX(u) : null; };
+  const ctrlLim = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; if (u < -320 || u > 830) return null; return u < -200 ? 24 : u < -120 ? 20 : u < 0 ? 16 : u < 260 ? 14 : u < 540 ? 8 : 15; };
+  const nearD = s => { let n = 1e9; for (const d of D) n = Math.min(n, Math.abs(s - d.s)); return n; };
+  function laneFree(l, s, len, margin = 12) {
+    for (const o of T) if (o.active && o.lane === l && Math.abs(o.s - s) < (o.len + len) / 2 + margin) return false;
+    for (const d of D) if (Math.abs(d.x - LANE_X[l]) < 2.2 && Math.abs(d.s - s) < (4.6 + len) / 2 + margin) return false; return true;
+  }
+  const obstIn = (l, s, ahead) => OBST.find(o => o.s > s - 3 && o.s - s < ahead && Math.abs(o.x - LANE_X[l]) < 1.6);
+  function laneSafe(l, v) {
+    if (!laneFree(l, v.s, v.len, 10) || obstIn(l, v.s, 170)) return false;
+    for (const o of T) if (o.active && o !== v && o.lane === l && o.s < v.s && v.s - o.s < 70 && o.v > v.v + 2) return false;
+    for (const d of D) if (Math.abs(d.x - LANE_X[l]) < 2.2 && d.s < v.s && v.s - d.s < 70 && d.v > v.v + 2) return false; return true;
+  }
+  function zipSafe(l, v, end) {
+    if (!end) return laneSafe(l, v); if (!laneFree(l, v.s, v.len, 3)) return false;
+    for (const o of T) if (o.active && o !== v && o.lane === l && o.s < v.s && v.s - o.s < (o.len + v.len) / 2 + 4 + Math.max(0, o.v - v.v) * 1.6) return false;
+    for (const d of D) if (Math.abs(d.x - LANE_X[l]) < 2.2 && d.s < v.s && v.s - d.s < 7 + Math.max(0, d.v - v.v) * 1.6) return false; return true;
+  }
+  function behindIn(l, s) { let b = null; for (const o of T) if (o.active && o.lane === l && o.s < s && (!b || o.s > b.s)) b = o; return b; }
+  function setVehicle(v, type, lane, s, spd) {
+    for (const k in v) delete v[k];
+    Object.assign(v, { id: ++idc, type, lane, s, x: LANE_X[lane], v: spd, vt: spd, len: VT[type].len, w: VT[type].w, active: true, pend: null, bl: 0, brk: false, bT2: 0, home: null, zipHold: 0, yieldHold: 0, zipW: 0, wreck: false, panicT: 0, annoy: 0, stur: Math.random() < 0.25, need: 1 + Math.floor(Math.random() * 3),
+      col: type === 'camper' ? pick([0x2a5caa, 0x8b3a3a, 0x777777]) : pick(CARCOL), col2: type === 'truck' ? pick(TRAIL) : 0, variant: pick(['limo', 'kombi', 'limo', 'sport']) });
+  }
+  function spawn(v) {
+    if (!D.length) { v.active = false; return; } const init = !v.id;
+    for (let tr = 0; tr < 12; tr++) {
+      const b = pick(D), lane = Math.random() < 0.3 ? 0 : Math.random() < 0.5 ? 1 : 2, type = pickType(lane), spd = laneSpeed(type, lane) / 3.6; let s;
+      if (init) s = b.s + rnd(-350, 1000); else if (spd > b.v + 3 && Math.random() < 0.55) s = b.s - rnd(260, 420); else s = b.s + rnd(550, 950);
+      if (D.some(d => Math.abs(s - d.s) < 60) || !laneFree(lane, s, VT[type].len, 25)) continue; setVehicle(v, type, lane, s, spd); return;
+    }
+    v.active = false;
+  }
+  function roadObst() {
+    const L = [];
+    for (const d of D) { const c = d.cs; if (!c || typeof c !== 'object') continue;
+      if (c.tri === 2 && fin(c.triS) && fin(c.triX)) L.push({ s: c.triS, x: c.triX, v: 0, w: 0.6, len: 0.5 });
+      if (Array.isArray(c.cp)) for (const k of c.cp.slice(0, 8)) if (Array.isArray(k) && fin(k[0]) && fin(k[1])) L.push({ s: k[0], x: k[1], v: 0, w: 0.5, len: 0.5 }); }
+    const seen = new Set();
+    for (const d of D) { const S = restNear(d.s + 400); if (!ctrlAt(S) || seen.has(S)) continue; seen.add(S);
+      for (const [l, u0] of [[0, -240], [1, -120]]) for (let u = u0; u <= 105; u += 20) L.push({ s: S + u, x: LANE_X[l], v: 0, w: 0.6, len: 0.6 }); }
+    return L;
+  }
+  function vehAI(v, dt) {
+    if (v.wreck) { v.v = 0; v.brk = false; v.bl = 2; v.wT = (v.wT || 0) + dt; if (v.wT > 5) { v.lane = 3; v.x += (7.6 - v.x) * Math.min(1, dt * 0.6); } if (v.wT > 45 && nearD(v.s) > 150) spawn(v); return; }
+    let gap = 1e9, lv = 0, isP = false;
+    const see = (o, w, len, p) => { if (o === v || o.s <= v.s || (!(v.cd && o.cd) && Math.abs(o.x - v.x) >= (w + v.w) / 2 + 0.3)) return; const d = o.s - v.s - (len + v.len) / 2; if (d < gap) { gap = d; lv = o.v; isP = p; } };
+    if (!(v.ghost > 0)) { for (const o of T) if (o.active) see(o, o.w, o.len, false); for (const o of OBST) see(o, o.w, o.len, false); }
+    for (const d of D) see(d, 1.85, 6, true);
+    let target = v.vt;
+    { const safe = v.v * 1.1 + 6; if (gap < safe) target = Math.min(target, lv - (safe - gap) * 0.3); }
+    if (v.panicT > 0) { v.panicT -= dt; target = Math.min(target, v.panicMin); }
+    const ob = obstIn(v.lane, v.s + v.len / 2, 160); v.zipL = null;
+    if (ob && v.pend == null) {
+      const cand = [v.lane - 1, v.lane + 1].filter(l => l >= 0 && l <= 2 && !obstIn(l, ob.s - 25, 50));
+      if (cand.length) { const l = cand[0]; v.zipL = l; v.bdir = l < v.lane ? -1 : 1;
+        if (v.zipHold > 0) { v.zipHold -= dt; v.zipL = null; }
+        else if (zipSafe(l, v, ob.s - v.s < 45)) { if (v.home == null) v.home = v.lane; v.lane = l; v.bT2 = 1.2; v.zipL = null; v.lcCd = 4; v.zipW = 0; const o = behindIn(l, v.s); if (o) o.yieldCd = 12; }
+        else if (v.v < 0.6) { v.zipW = (v.zipW || 0) + dt; if (v.zipW > 1) { v.zipW = 0; let o = null, od = 13; for (const q of T) if (q.active && q !== v && q.lane === l && Math.abs(q.s - v.s) < od) { od = Math.abs(q.s - v.s); o = q; }
+          if (!o || o.s < v.s - (o.len + v.len) / 2 - 0.5) { if (o) o.yieldHold = 3; if (v.home == null) v.home = v.lane; v.lane = l; v.bT2 = 1.2; v.zipL = null; v.lcCd = 4; }
+          else { v.zipHold = 3; o.yieldCd = 6; } } } else v.zipW = 0; }
+      if (v.bT2 > 0) v.bT2 -= dt; v.bl = v.zipL != null || v.bT2 > 0 ? v.bdir : 0;
+    }
+    if (v.yieldCd > 0) v.yieldCd -= dt; else for (const m of T) { if (!m.active || m === v || m.zipL !== v.lane) continue; const d = m.s - v.s; if (d > -2 && d < 45) { target = Math.min(target, Math.max(0, m.v - 1 + (d - 14) * 0.5)); break; } }
+    if (v.yieldHold > 0) { v.yieldHold -= dt; target = 0; }
+    { const cl = ctrlLim(v); if (cl != null) target = Math.min(target, cl); }
+    v.brk = target < v.v - 0.6;
+    if (v.type !== 'truck' && !ob) {
+      v.lcCd = (v.lcCd ?? rnd(2, 6)) - dt; if (v.bT2 > 0) v.bT2 -= dt;
+      if (v.pend != null) { v.bT -= dt; if (v.bT <= 0) { if (laneSafe(v.pend, v)) { v.lane = v.pend; v.bT2 = 1.2; } v.pend = null; v.lcCd = 5; } }
+      else if (v.lcCd <= 0) { v.lcCd = 2.5;
+        const stuck = gap < 30 && lv < 4;
+        if (v.lane > 0 && gap < Math.max(v.v * 2.2, 30) && lv < v.vt - 3 && laneSafe(v.lane - 1, v)) { v.pend = v.lane - 1; v.bT = stuck ? 1 : 1.8; v.bdir = -1; }
+        else if (v.lane < 2 && (stuck || (!v.stur && gap > 90 && Math.random() < 0.25)) && laneSafe(v.lane + 1, v)) { v.pend = v.lane + 1; v.bT = stuck ? 1 : 1.8; v.bdir = 1; }
+        if (stuck) v.lcCd = 1; }
+      v.bl = v.pend != null || v.bT2 > 0 ? v.bdir : 0;
+    }
+    if (v.home != null && !ob) { if (v.lane === v.home || v.home < 0 || v.home > 2) v.home = null;
+      else if (!obstIn(v.home, v.s - v.len - 12, 80)) { v.hT = (v.hT ?? 1.6) - dt; v.bl = v.home < v.lane ? -1 : 1;
+        if (v.hT <= 0) { if (laneSafe(v.home, v)) { v.lane = v.home; v.home = null; v.bT2 = 1.2; v.bdir = v.bl; v.pend = null; v.lcCd = 5; } v.hT = 1.2; } } }
+    if (target > v.v) v.v += Math.min(2.4 * dt, target - v.v); else v.v -= Math.min((v.panicT > 0 ? 7 : 9) * dt, v.v - target); v.v = Math.max(0, v.v);
+    v.s += v.v * dt; const ctx = ctrlTX(v); v.cd = ctx != null;
+    if (v.ghost > 0) v.ghost -= dt;
+    if (v.cd && v.v < 0.5 && !isP) { v.cdSt = (v.cdSt || 0) + dt; if (v.cdSt > 5 && !(v.ghost > 0)) v.ghost = 4; if (v.cdSt > 15 && nearD(v.s) > 80) { v.cdSt = 0; spawn(v); return; } } else v.cdSt = 0;
+    if (ctx != null) { v.lane = 2; v.home = null; v.pend = null; v.x += (ctx - v.x) * Math.min(1, dt * 3); } else v.x += (LANE_X[v.lane] - v.x) * Math.min(1, dt * 1.2);
+  }
+  function wreck(o) { o.v = 0; o.vt = 0; o.wreck = true; o.bl = 2; o.pend = null; }
+  function collide() {
+    const L = T.filter(v => v.active);
+    for (let i = 0; i < L.length; i++) { const a = L[i]; for (let j = i + 1; j < L.length; j++) { const b = L[j]; const ds = b.s - a.s; if (Math.abs(ds) > 12) continue;
+      const os = (a.len + b.len) / 2 - Math.abs(ds), ox = (a.w + b.w) / 2 - Math.abs(b.x - a.x); if (os <= 0 || ox <= 0) continue;
+      const back = ds > 0 ? a : b, front = ds > 0 ? b : a, rel = back.v - front.v;
+      if (os / (a.len + b.len) < ox / (a.w + b.w)) { if (!back.wreck) back.s = front.s - (a.len + b.len) / 2 - 0.05;
+        if (rel > 7 && ctrlLim(back) == null && ctrlLim(front) == null) { if (!back.wreck) wreck(back); if (!front.wreck) wreck(front); }
+        else { const m = (back.v + front.v) / 2; if (!back.wreck) back.v = m - 0.5; if (!front.wreck) front.v = m + 0.5; } }
+      else { const sg = Math.sign(b.x - a.x) || 1; if (!a.wreck) a.x -= sg * ox / 2; if (!b.wreck) b.x += sg * ox / 2; } } }
+  }
+  return {
+    step(dt, drivers) {
+      D = drivers; if (!D.length) { T.length = 0; return; }
+      if (!T.length) for (let i = 0; i < 42; i++) { const v = { active: false }; T.push(v); spawn(v); }
+      panicCd -= dt; if (panicCd <= 0) { panicCd = rnd(80, 160); const d = pick(D);
+        const c = T.filter(v => v.active && !v.wreck && v.s - d.s > 60 && v.s - d.s < 150); if (c.length) { const v = pick(c); v.panicT = rnd(1.8, 3); v.panicMin = v.v * rnd(0.35, 0.55); } }
+      OBST = roadObst();
+      for (const v of T) { if (!v.active) { spawn(v); continue; } vehAI(v, dt);
+        let near = 1e9; for (const d of D) near = Math.min(near, Math.abs(v.s - d.s) + (v.s < d.s && v.v < d.v ? 700 : 0)); if (near > 1150) spawn(v); }
+      collide();
+    },
+    list: () => T.filter(v => v.active).map(v => [v.id, TYPES.indexOf(v.type), v.lane, +v.s.toFixed(1), +v.x.toFixed(2), +v.v.toFixed(2), v.col, VARIANTS.indexOf(v.variant), v.col2 || 0, v.bl || 0, v.brk ? 1 : 0]),
+    nudge(id) { const v = T.find(o => o.active && o.id === id); if (!v) return; const now = Date.now(); if (now - (v.lastNudge || 0) < 350) return; v.lastNudge = now; v.annoy = (v.annoy || 0) + 1;
+      if (v.stur) return; if (v.annoy >= v.need && v.lane < 2 && v.pend == null && laneFree(v.lane + 1, v.s, v.len)) { v.pend = v.lane + 1; v.bT = 0.8; v.bdir = 1; v.annoy = 0; } },
+    wreck(id) { const v = T.find(o => o.active && o.id === id); if (v && !v.wreck) wreck(v); },
+    clearNear(s) { for (const v of T) if (v.active && Math.abs(v.s - s) < 90) spawn(v); }
+  };
+}
+// Fahrer eines Raums (aus ihren Statusmeldungen, kurz hochgerechnet)
+function roomDrivers(r, now) {
+  const D = [];
+  for (const p of r.players.values()) { const st = p.st; if (p.mode !== 'drive' || !st || now - st.t > 4000) continue;
+    D.push({ s: st.s + st.v * Math.min(0.5, (now - st.t) / 1000), x: st.x, v: st.v, cs: st.cs }); }
+  return D;
+}
+let simTick = 0, simLast = Date.now();
+setInterval(() => {
+  const now = Date.now(), dt = Math.min(0.1, (now - simLast) / 1000); simLast = now; simTick++;
+  for (const r of rooms.values()) { if (!r.world) continue;
+    try { r.world.step(dt, roomDrivers(r, now)); if (simTick % 2 === 0) bc(r, { t: 'traffic', l: r.world.list() }); }
+    catch (e) { console.error('traffic error', e && e.message); r.world = makeWorld(r.cfg); } }
+}, 50);
+const cleanCfg = c => (c && typeof c === 'object') ? { c: c.c !== false, p: fin(c.p) ? Math.max(0, Math.min(100, c.p)) : 10, q: c.q === '1' || c.q === '0' ? c.q : null } : { c: true, p: 10, q: null };
+
+const list = r =>[...r.players.values()].map(p => ({ id: p.id, name: p.name, mode: p.mode, ride: p.ride, seat: p.seat }));
 function bc(r, obj, except) {
   const s = JSON.stringify(obj);
   for (const p of r.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s);
@@ -64,12 +217,12 @@ wss.on('connection', (ws, req) => {
       const code = String(m.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
       if (code.length < 4) return;
       room = rooms.get(code);
-      if (!room) { if (rooms.size >= MAX_ROOMS) { ws.send(JSON.stringify({ t: 'full' })); room = null; return; } room = { code, players: new Map(), host: null }; rooms.set(code, room); }
+      if (!room) { if (rooms.size >= MAX_ROOMS) { ws.send(JSON.stringify({ t: 'full' })); room = null; return; } const cfg = cleanCfg(m.cfg); room = { code, players: new Map(), host: null, cfg, world: makeWorld(cfg) }; rooms.set(code, room); }
       if (room.players.size >= 12) { ws.send(JSON.stringify({ t: 'full' })); room = null; return; }
       me = { id: nextId++, name: cleanName(m.name), ws, mode: 'choose', ride: null, seat: 0 };
       room.players.set(me.id, me);
       if (!room.host) room.host = me.id;
-      ws.send(JSON.stringify({ t: 'welcome', id: me.id, host: room.host, room: code }));
+      ws.send(JSON.stringify({ t: 'welcome', id: me.id, host: room.host, room: code, srvT: 1, cfg: room.cfg }));
       sendPlayers(room);
       return;
     }
@@ -97,9 +250,20 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'traffic':
-        if (room.host === me.id) bc(room, m, me);
+        break; // Verkehr kommt jetzt vom Server – Clients dürfen keinen eigenen schicken
+      case 'tclr':
+        if (me.mode === 'drive' && fin(m.s)) room.world.clearNear(m.s);
         break;
-      case 'st': case 'crash': case 'honk': case 'ph':
+      case 'st':
+        if (fin(m.s) && fin(m.x) && fin(m.v)) me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, t: Date.now() };
+        bc(room, m, me);
+        break;
+      case 'crash':
+        if (fin(m.nudge)) room.world.nudge(m.nudge);
+        if (fin(m.wreck)) room.world.wreck(m.wreck);
+        bc(room, m, me);
+        break;
+      case 'honk': case 'ph':
         bc(room, m, me);
         break;
     }
