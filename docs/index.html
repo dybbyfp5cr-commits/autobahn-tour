@@ -2912,7 +2912,7 @@ setInterval(()=>{if(state==='play')persist();},5000);
 // ---- Shop ----
 // ---- Shop: Kategorien links, einheitliche Karten mit Vorschau ----
 let shopCat='cars';
-const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['inv','🎒 Inventar'],['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
+const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['inv','🎒 Inventar'],['trunk','🧰 Kofferraum'],['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
