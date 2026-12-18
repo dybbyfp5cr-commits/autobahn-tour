@@ -593,6 +593,7 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
   if(ctrlAt(S))ctrlChunk(grp,S,at,k);}
 // ================= POLIZEIKONTROLLE (Einstellung „Gelegentliche Kontrollen“, 10 % der Rastplätze) =================
 // Autobahn hinter der Ausfahrt komplett gesperrt, alle Fahrzeuge fahren über den Rastplatz. Nur Spieler werden angehalten.
+const BAKE_TEX=(()=>{const ct=canvasTex(64,224),c=ct.ctx;c.fillStyle='#fff';c.fillRect(0,0,64,224);c.fillStyle='#d01818';for(let i=-2;i<8;i++){c.beginPath();c.moveTo(0,i*40+30);c.lineTo(64,i*40);c.lineTo(64,i*40+20);c.lineTo(0,i*40+50);c.fill();}c.fillStyle='#ffd400';c.beginPath();c.arc(32,14,8,0,7);c.fill();return ct.tex;})();
 const CTRLQ=new URLSearchParams(location.search).get('ctrl'),CTRL_OFF=new Map(),CT={st:'',S:null,done:new Set(),t:0};
 function ctrlAt(S){return S!=null&&(CTRLQ!=null?CTRLQ==='1':save.set.ctrl!==false&&hash01(S*0.517+3.3)<(save.set.ctrlP??10)/100);}
 // Umleitung über den Platz: Ausfahrt → links am Tankdach vorbei → Mitte (Kontrollstelle) → Auffahrt
@@ -608,15 +609,16 @@ function yellowSign(w,h,lines){const ct=canvasTex(Math.round(w*160),Math.round(h
   c.fillStyle='#111';c.textAlign='center';c.textBaseline='middle';lines.forEach((t,i)=>{c.font=`bold ${H*(i?0.13:0.19)}px sans-serif`;c.fillText(t,W/2,H*(0.24+i*0.24));});
   return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex,side:THREE.DoubleSide}));}
 function ctrlChunk(grp,S,at,k){const cone=(u,x)=>{if(!at(u))return;const c=makeCone();placeOnRoad(c,S+u,x,0);grp.add(c);};
-  const pol=(u,x,yaw,block)=>{if(!at(u))return;const m=makePolice();placeOnRoad(m,S+u,x,yaw);grp.add(m);
-    breakdowns.push({k,s:S+u,x,v:0,type:'car',len:block?1.85:4.6,w:block?4.6:1.85,active:true,mesh:m,police:true,fixed:false});};
+  const leitbake=(u,x)=>{if(!at(u))return;const g=new THREE.Group(),p=new THREE.Mesh(new THREE.PlaneGeometry(0.28,1.0),new THREE.MeshBasicMaterial({map:BAKE_TEX,side:THREE.DoubleSide}));p.position.y=0.75;g.add(p);bx(g,0.5,0.1,0.35,0,0.05,0,lam(0x222222));bx(g,0.04,0.3,0.04,0,0.2,-0.02,lam(0x555555));placeOnRoad(g,S+u,x,0);grp.add(g);};
+  const pol=(u,x,yaw)=>{if(!at(u))return;const m=makePolice();placeOnRoad(m,S+u,x,yaw);grp.add(m);const co=Math.abs(Math.cos(yaw)),si=Math.abs(Math.sin(yaw));
+    breakdowns.push({k,s:S+u,x,v:0,type:'car',len:4.6*co+1.85*si,w:1.85*co+4.6*si,active:true,mesh:m,police:true,fixed:false});};
   for(const d of[900,450])if(at(-d)){const m=yellowSign(3.4,2.2,['POLIZEIKONTROLLE','Autobahn gesperrt','Alle Fahrzeuge ausfahren ➘']);signPosts(grp,S-d,11.4,3.4,2.2,1.3,m);}
   // Verschwenkung: linke und mittlere Spur werden mit Pylonen zugemacht, dann Vollsperrung hinter der Ausfahrt
   for(let u=-300;u<=-60;u+=10)cone(u,-5.6+(1.9+5.6)*((u+300)/240));for(let u=-50;u<=105;u+=10)cone(u,1.9);
-  for(let x=-5.6;x<=9.1;x+=1.2)cone(108,x);pol(-310,-5.2,0.25,false);
-  [[-4.3,1.4],[0.1,1.6],[4.5,1.5],[8.1,1.3]].forEach(([x,y])=>pol(118,x,y,true));
+  for(let x=-5.4;x<=9.1;x+=1.45)leitbake(104,x);pol(-330,-5.6,0.05);
+  [[112,-3.9,0.6],[120,-0.3,-0.55],[113,3.3,0.6],[121,7.0,-0.5]].forEach(([u,x,y])=>pol(u,x,y));
   // auf dem Platz: Streifenwagen, Polizei-Transporter, viele Polizisten, Kontrollstelle mit Haltschild
-  pol(392,51.3,0,false);pol(401,51.3,0,false);pol(486,51.3,0,false);
+  [[392,51.0],[399,51.0],[406,51.0]].forEach(([u,x])=>pol(u,x,-0.45));pol(488,51.2,0.05);
   if(at(470)){const m=makeVehicleMesh('sprinter',0xdfe3e6,0x9aa0a6,'limo');const ct=canvasTex(512,96),c=ct.ctx;c.fillStyle='#1b4fb8';c.fillRect(0,0,512,96);c.fillStyle='#fff';c.font='bold 60px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('POLIZEI',256,50);
     for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(3,0.55),new THREE.MeshBasicMaterial({map:ct.tex}));p.position.set(sd*1.02,1.4,0.4);p.rotation.y=sd*Math.PI/2;m.add(p);}
     placeOnRoad(m,S+470,51.4,0);grp.add(m);breakdowns.push({k,s:S+470,x:51.4,v:0,type:'sprinter',len:6,w:2,active:true,mesh:m,police:true,fixed:false});}
@@ -1400,7 +1402,7 @@ function collide(){
     const lag=rem.has(o)||(!NET.host&&traffic.includes(o));
     if(lag&&(ds<0||foot.on||os/(o.len+P.len)>=ox/(o.w+P.w))){if(!foot.on&&ds>=0)P.x-=Math.sign(dx||1)*Math.min(ox,0.04);continue;}
     // Rastplatz, Rangiertempo: nur anstoßen und stehen bleiben (auch rückwärts)
-    if(fz&&Math.abs(P.v)<8&&!rem.has(o)){if(os/(o.len+P.len)<ox/(o.w+P.w))P.s-=Math.sign(ds||1)*(os+0.03);else P.x-=Math.sign(dx||1)*(ox+0.03);if(Math.abs(P.v)>0.8){if(AC)tone(90,AC.currentTime,0.15,'square',0.09,sfx);shake=Math.max(shake,0.12);}P.v=0;continue;}
+    if((fz||P.v<0)&&Math.abs(P.v)<8&&!rem.has(o)){if(os/(o.len+P.len)<ox/(o.w+P.w))P.s-=Math.sign(ds||1)*(os+0.03);else P.x-=Math.sign(dx||1)*(ox+0.03);if(Math.abs(P.v)>0.8){if(AC)tone(90,AC.currentTime,0.15,'square',0.09,sfx);shake=Math.max(shake,0.12);}P.v=0;continue;}
     P.lastHit=o;const m=VT[o.type].mass;
     if(os/(o.len+P.len)<ox/(o.w+P.w)){
       if(ds>0){const rel=P.v-o.v;P.s=o.s-(o.len+P.len)/2-0.05;const nv=(P.v+o.v*m)/(1+m);P.v=Math.max(0,nv-Math.abs(rel)*0.15);o.v=nv+Math.abs(rel)*0.1/m;crash(Math.abs(rel)*3.6,false);}
@@ -2398,7 +2400,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
     // Rastplatz (abseits der Autobahn): frei fahren mit echtem Wendekreis, rückwärts erlaubt (S im Stand)
     const fz=freeZone();
-    if(fz&&P.v<=0.05&&br&&!thr&&!hb)P.v=Math.max(-3.5,P.v-2.5*dt);
+    if(P.v<=0.05&&br&&!thr&&!hb)P.v=Math.max(fz?-3.5:-2.8,P.v-2.5*dt);// rückwärts: überall langsam erlaubt (z. B. vor einer Sperrung), umdrehen nur auf dem Rastplatz
     else if(P.v<0)P.v=Math.min(0,P.v+(thr||hb?7:br?0.4:1.5)*dt);
     else P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);
     if(foot.on)P.v=P.v>0?Math.max(0,P.v-7*dt):Math.min(0,P.v+7*dt);
@@ -2408,7 +2410,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
     else{P.yaw=Math.atan2(Math.sin(P.yaw),Math.cos(P.yaw));
       if(Math.abs(P.yaw)>0.5){// falsch herum auf die Autobahn → Auto wird in Fahrtrichtung gedreht
         P.yaw-=Math.sign(P.yaw)*Math.min(Math.abs(P.yaw)-0.35,dt*2.5);if(P.v<0)P.v=0;P.v=Math.min(P.v,8);if(Math.abs(P.yaw)>1.6&&(!P.wrongT||performance.now()-P.wrongT>4000)){P.wrongT=performance.now();toast('↩ Falsche Richtung! Das Auto wird gedreht.','#b71c1c');}}
-      else{if(P.v<0)P.v=0;let ty=P.steer*clamp(9/Math.max(P.v,0.1),0.07,0.36);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
+      else{let ty=P.steer*clamp(9/Math.max(P.v,0.1),0.07,0.36);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
         P.yaw+=(ty-P.yaw)*Math.min(1,dt*10*grip);}}
     const pl=playerLane();if(pl!==P.lastLane){if(P.blink&&Math.sign(pl-P.lastLane)===P.blink)P.blinkOff=1.2;P.lastLane=pl;P.lcT=0;}P.lcT=(P.lcT||0)+dt;
     if(P.blinkOff>0){P.blinkOff-=dt;if(P.blinkOff<=0)P.blink=0;}P.brk=!!(br||hb);
