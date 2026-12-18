@@ -759,7 +759,8 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
       for(const sd of[-1,1]){bx(g,0.06,bh,1.3,sd*(W/2-0.03),yb,-1.65,cm);bx(g,0.06,bh,0.8,sd*(W/2-0.03),yb,1.9,cm);}
       bx(g,W,bh,0.08,0,yb,-L/2+0.04,cm);bx(g,W,0.2,0.1,0,0.4,L/2-0.04,cm);// hinten nur Stoßstange, der Rest ist Heckklappe
       // durchsichtige Scheiben, Kabine so hoch wie der Innenraum, damit man von außen hineinsieht
-      const c2=1.62-0.3-bh,gl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});bx(g,W*0.86,c2,2.45,0,0.3+bh+c2/2,0.275,gl);
+      const c2=1.62-0.3-bh,gl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});// nur Heck- und hintere Seitenscheiben fest – die Türscheiben hängen an den Türen
+      bx(g,W*0.86,c2,0.02,0,0.3+bh+c2/2,1.49,gl);for(const sd of[-1,1])bx(g,0.02,c2,0.24,sd*W*0.43,0.3+bh+c2/2,1.37,gl);
       bx(g,W*0.84,0.05,2.3,0,1.645,0.3,cm);for(const z of[0.25,1.48])for(const sd of[-1,1])bx(g,0.06,c2,0.08,sd*W*0.43,0.3+bh+c2/2,z,cm);
       // A-Säulen außen schräg wie die Frontscheibe
       for(const sd of[-1,1]){const a=bx(g,0.07,Math.hypot(c2,0.36)+0.04,0.08,sd*W*0.43,0.3+bh+c2/2,-0.8,cm);a.rotation.x=Math.atan2(0.36,c2);}}
@@ -1151,7 +1152,7 @@ function updateTrash(dt){const lat=(P.yaw-lastYaw)/Math.max(dt,0.001)*P.v;lastYa
   // rausgeworfener Müll fliegt im Bogen an den Rand und bleibt dort liegen
   for(let i=thrown.length-1;i>=0;i--){const t=thrown[i];if(t.k<1){t.k=Math.min(1,t.k+dt/0.9);t.o.position.lerpVectors(t.from,t.to,t.k);t.o.position.y+=Math.sin(t.k*Math.PI)*1.4+(1-t.k)*0+0.05;t.o.rotation.x+=dt*9;}
     if(P.s-t.s>400||thrown.length>60){scene.remove(t.o);thrown.splice(i,1);}}}
-function startDrink(s){if(drink.t>=0||!s.g)return;if(!cupOwn(s)){msg('Das ist nicht dein Getränk.');return;}drink.t=0;drink.slot=s;drink.start=s.level;drink.sl=false;s.g.userData.hand.visible=true;}
+function startDrink(s){if(drink.t>=0||!s.g)return;if(!(smokeT>0)&&handsFull())return;if(!cupOwn(s)){msg('Das ist nicht dein Getränk.');return;}drink.t=0;drink.slot=s;drink.start=s.level;drink.sl=false;s.g.userData.hand.visible=true;}
 function slurp(){if(!AC)return;const t0=AC.currentTime;
   for(let i=0;i<3;i++){const t=t0+i*0.32+Math.random()*0.05,s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=3;
     f.frequency.setValueAtTime(600,t);f.frequency.linearRampToValueAtTime(1600+Math.random()*600,t+0.22);const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.22,t+0.04);
@@ -1527,7 +1528,7 @@ function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
 function newRound(){resetCar();P.hbLock=false;
   // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
-  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcSum=0;P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();hvOff();PH.npc=null;BAGH=[];NZ.on=false;eatT=-1;if(CT.st==='talk')ctrlClose();CT.st='';CT.cop=0;CT.done.clear();P.overNote='';noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
+  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcSum=0;P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();hvOff();PH.npc=null;BAGH=[];NZ.on=false;eatT=-1;if(CT.st==='talk')ctrlClose();CT.st='';CT.cop=0;CT.done.clear();P.overNote='';noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;lightT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(SIMT())wreckVeh(o);else send({t:'crash',wreck:o.id});}}
@@ -1812,7 +1813,7 @@ function updateChat(){const el=$('chat'),now=performance.now(),ls=PH.log.filter(
   el.innerHTML=ls.map(l=>l.n?`<b>${esc(l.n)}:</b> ${esc(l.txt)}`:`<i>${esc(l.txt)}</i>`).join('<br>')+(PH.call?'<div class="hint">Enter = tippen</div>':'');}
 function openChat(){if(!PH.call){msg('Ruf erst jemanden an (Handy → Telefon).');return;}const i=$('chatIn');i.style.display='block';i.value='';for(const k in keys)keys[k]=false;hornRelease();setTimeout(()=>i.focus(),0);}
 $('chatIn').addEventListener('keydown',e=>{e.stopPropagation();const i=e.target;if(e.key==='Enter'){const v=i.value.trim();if(v&&PH.call){phSend({k:'msg',cid:PH.call.cid,txt:v});addLog('Du',v);}i.style.display='none';i.blur();}else if(e.key==='Escape'){i.style.display='none';i.blur();}});
-function openPhone(){PH.open=true;$('phoneBox').style.display='block';if(locked())document.exitPointerLock();drawPhone();}
+function openPhone(){if(!PH.open&&handsFull())return;PH.open=true;$('phoneBox').style.display='block';if(locked())document.exitPointerLock();drawPhone();}
 function closePhone(noLock){PH.open=false;$('phoneBox').style.display='none';if(!noLock&&state==='play')lockMouse();}
 $('phoneBox').appendChild(phc.cv);
 phc.cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=phc.cv.getBoundingClientRect();phoneTap((e.clientX-r.left)/r.width*PHW,(e.clientY-r.top)/r.height*PHH);e.stopPropagation();});
@@ -2055,7 +2056,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   // Heckklappe wie beim echten Kombi: Deckel + Rückwand bis zur Stoßstange schwingen zusammen nach oben
   const tk=makeTailgate(G,top,W,variant,cm,exterior&&exterior.userData);ck(tk,()=>CS.trunk?'Kofferraum schließen':'Kofferraum öffnen',()=>cAct('trunk',CS.trunk?0:1));
   const doors=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len],i)=>{const d=new THREE.Group();d.position.set(sd*(W/2+0.012),0,z0);
-    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.02,ch-0.08,len*0.86,-sd*0.12,top+ch/2,len/2,dgl);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
+    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
     G.add(d);ck(d,()=>i===mySeat()&&CS.door[i]?'🚪 Einsteigen':(CS.door[i]?'Tür schließen':'Tür öffnen')+` (Platz ${i+1})`,()=>{if(i===mySeat()&&CS.door[i]){enterCar();return;}cAct('door',i,CS.door[i]?0:1);});return d;});
   // Motorraum: Block, Zündspulen, Ansaugbrücke, Kühler, Lüfter, Riementrieb, Batterie, Luftfilter, Kühlwasserbehälter
   const eng=new THREE.Group();G.add(eng);bx(eng,0.56,0.3,0.5,0,0.65,-1.62,gray);bx(eng,0.5,0.07,0.44,0,0.835,-1.62,lam(0x8a1c1c));
@@ -2127,7 +2128,7 @@ carryM.nozB=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d3
 for(const k in carryM){carryG.add(carryM[k]);carryM[k].visible=false;}setLayer(carryG,2);
 const lampLight=new THREE.SpotLight(0xfff2d0,0,30,0.45,0.5,1);lampLight.position.set(0.2,-0.2,0);camera.add(lampLight);lampLight.target.position.set(0,-0.5,-6);camera.add(lampLight.target);
 function setCarry(){for(const k in carryM)carryM[k].visible=hold===k;if(hold==='food'&&carryM.food.userData.fi!==HOLDF){const g=carryM.food;g.clear();const m=makeFood(HOLDF);m.position.y=-0.05;setLayer(m,2);g.add(m);g.userData.fi=HOLDF;}carryG.rotation.set(0,0,0);}
-function take(it){if(!CS.trunk)return;if(hold==='bag'){bagIn();return;}if(hold==='food'){cAct('bagIn',String(HOLDF));hold=null;setCarry();msg('↩ Zurück in die Tüte.',1.5);return;}if(hold==='noz'||hold==='nozB'){msg('Der Zapfhahn gehört nicht in den Kofferraum.');return;}if(hold===it){hold=null;setCarry();cAct('back',it);return;}
+function take(it){if(!CS.trunk)return;if(!hold&&handsFull())return;if(hold==='bag'){bagIn();return;}if(hold==='food'){cAct('bagIn',String(HOLDF));hold=null;setCarry();msg('↩ Zurück in die Tüte.',1.5);return;}if(hold==='noz'||hold==='nozB'){msg('Der Zapfhahn gehört nicht in den Kofferraum.');return;}if(hold===it){hold=null;setCarry();cAct('back',it);return;}
   if(hold){const h=hold;hold=null;setCarry();cAct('back',h);msg('↩ '+HOLDN[h]+' zurückgelegt.',1.5);return;}// anderes Teil angeklickt: Gehaltenes an seinen Platz
   if(it==='tri'&&CS.tri!==0){msg(CS.tri===3?'Leere Verpackung – dein Warndreieck liegt irgendwo auf der Autobahn. Im Shop (Zubehör → Kofferraum) gibt es ein neues.':'Nur noch die leere Verpackung – das Warndreieck ist schon draußen.',3);return;}
   if(it==='cone'&&CS.cones<=0){msg('Keine Pylonen im Kofferraum – im Shop unter Zubehör → Kofferraum kaufen.',3);return;}
@@ -2331,12 +2332,17 @@ function updateWalkers(dt){
     base.updateMatrixWorld();w.g.position.copy(base.localToWorld(_wv.set(w.x,0,w.z)));w.g.rotation.y=base.rotation.y+w.yaw;}}
 // Sitze von Spielern, die gerade draußen herumlaufen (deren Figur im Auto ausblenden)
 const walkingSeats=car=>{const s=new Set();for(const w of walkers.values())if(w.on&&w.car===car)s.add(w.seat);return s;};
+// Türinnenseiten (Verkleidung, Armlehne, Griff, Fensterheber, Kindersicherung, Scheibe) hängen an einem Scharnier und schwenken mit der Tür
+const doorPiv=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len])=>{const p=new THREE.Group();p.position.set(sd*0.937,0,z0);p.userData={sd,z0,len};interior.add(p);return p;});
+{interior.updateMatrixWorld(true);const _s=new V3();for(const m of[...interior.children]){if(doorPiv.includes(m))continue;const x=m.position.x,y=m.position.y,z=m.position.z,win=winMeshes.includes(m);
+  if(Math.abs(x)<0.76||y<0.3||(y>1.0&&!win))continue;if(m.geometry&&!win){m.geometry.computeBoundingBox();m.geometry.boundingBox.getSize(_s);if(_s.y>0.5&&_s.z<0.2)continue;}
+  const i=doorPiv.findIndex(p=>Math.sign(x)===p.userData.sd&&z>p.userData.z0+0.02&&z<p.userData.z0+p.userData.len-0.02);if(i>=0)doorPiv[i].attach(m);}}
 function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   T.hd.rotation.x+=((CS.hood?1.15:0)-T.hd.rotation.x)*k;T.tk.rotation.x+=((CS.trunk?-1.85:0)-T.tk.rotation.x)*k;
   T.doors.forEach((d,i)=>{d.rotation.y+=((CS.door[i]?(i%2?1:-1)*1.05:0)-d.rotation.y)*k;});
   const th=T.hd.rotation.x;hood.position.set(0,0.94+0.725*Math.sin(th),-0.925-0.725*Math.cos(th));hood.rotation.x=th;
   glove.rotation.x+=((gloveOpen?1.25:0)-glove.rotation.x)*k;
-  doorTrim.forEach((a,i)=>a.forEach(m=>m.visible=!CS.door[i]));winMeshes.forEach((w,i)=>w.visible=!CS.door[i]);
+  doorPiv.forEach((p,i)=>{p.rotation.y=T.doors[i].rotation.y;});
   hood.visible=!foot.on;rearWall.forEach(m=>m.visible=!foot.on);
   T.capG.rotation.y+=((CS.cap?1.3:0)-T.capG.rotation.y)*k;if(T.scrG){const sg=T.scrG;sg.visible=CS.cap||T.capG.rotation.y>0.2;if(sg.userData.y0==null)sg.userData.y0=sg.position.y;
     sg.position.y+=((sg.userData.y0-(CS.scr?0.11:0))-sg.position.y)*k;sg.rotation.x+=((CS.scr?1.2:0)-sg.rotation.x)*k;}T.can.visible=!!CS.can;T.ham.visible=!!CS.ham;T.vests.forEach((v,i)=>v.visible=i<CS.vests);
@@ -2416,7 +2422,7 @@ let funLeft=[];const pocketMs=[];
 // ================= ZIGARETTEN =================
 // Schachtel liegt neben dem eigenen Platz: Fahrer/Beifahrer am Armaturenbrett, hinten an der Tür
 if(save.cigs==null)save.cigs=0;
-const cigMs=[],smokers=new Map(),puffs=[];let smokeT=0,puffT=0,inhT=-1,drawT=0;
+const cigMs=[],smokers=new Map(),puffs=[];let smokeT=0,puffT=0,inhT=-1,drawT=0;var lightT=-1;
 const puffMat=new THREE.SpriteMaterial({map:glowTex,color:0xc8c8c8,transparent:true,depthWrite:false,opacity:0.5});
 const cigG=new THREE.Group();{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.0045,0.0045,0.075,8),lam(0xf4f4f0));c.rotation.z=Math.PI/2;cigG.add(c);
   const f=new THREE.Mesh(new THREE.CylinderGeometry(0.0048,0.0048,0.025,8),lam(0xd08a3a));f.rotation.z=Math.PI/2;f.position.x=-0.048;cigG.add(f);
@@ -2424,30 +2430,44 @@ const cigG=new THREE.Group();{const c=new THREE.Mesh(new THREE.CylinderGeometry(
   const hand=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),lam(0xe0b090));hand.scale.set(1,0.8,1.4);hand.position.set(-0.03,-0.03,0);cigG.add(hand);}
 const CIG_REST=new V3(0.15,-0.17,-0.33),CIG_MOUTH=new V3(0.03,-0.07,-0.12);cigG.position.copy(CIG_REST);cigG.rotation.y=0.6;cigG.visible=false;camera.add(cigG);
 function buildCigs(){buildCigPack();}
+// Feuerzeug in der linken Hand (nur beim Anzünden sichtbar)
+const lightG=new THREE.Group();{lightG.add(new THREE.Mesh(new THREE.BoxGeometry(0.018,0.045,0.01),lam(0xc81e1e)));const top=new THREE.Mesh(new THREE.BoxGeometry(0.018,0.008,0.01),lam(0x9aa0a8));top.position.y=0.026;lightG.add(top);
+  const fl=new THREE.Mesh(new THREE.ConeGeometry(0.004,0.018,8),new THREE.MeshBasicMaterial({color:0xffa020,transparent:true,opacity:0.9}));fl.position.y=0.039;fl.visible=false;lightG.add(fl);lightG.userData.fl=fl;
+  const h=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),lam(0xe0b090));h.scale.set(1,0.8,1.4);h.position.set(-0.012,-0.03,0.012);lightG.add(h);}
+const LIT_REST=new V3(-0.22,-0.34,-0.3),LIT_AT=new V3(0.06,-0.118,-0.146);lightG.position.copy(LIT_REST);lightG.visible=false;camera.add(lightG);
+// Zwei Hände: Gehaltenes, Handy, Zigarette, Getränk (Getränk darf in die Zigarettenhand)
+function handsUsed(){return(hold?1:0)+(PH.open?1:0)+(smokeT>0?1:0)+(drink.t>=0&&!(smokeT>0)?1:0);}
+function handsFull(){if(handsUsed()<2)return false;msg('✋ Du hast nur zwei Hände – erst etwas weglegen.',2.2);return true;}
 function buildCigsOld(){for(const m of cigMs){interior.remove(m);const k=clickables.indexOf(m);if(k>=0)clickables.splice(k,1);}cigMs.length=0;
   const s=mySeat(),n0=clickables.length,lbl=()=>smokeT>0?'🚬 Du rauchst gerade':`🚬 Zigarette anzünden (${save.cigs} übrig)`,ic=['🚬','#f4f4f0','#c81e1e'];
   if(s===0)button(0.06,0.085,0.025,-0.05,0.712,-0.6,0xf4f4f0,lbl,smokeCig,ic);
   else if(s===1)button(0.06,0.085,0.025,0.19,0.712,-0.6,0xf4f4f0,lbl,smokeCig,ic);
   else{const sd=s%2?1:-1;button(0.085,0.025,0.06,sd*0.8,0.45,1.45,0xf4f4f0,lbl,smokeCig,ic,'y');}
   for(const m of clickables.slice(n0)){m.userData.on=()=>save.cigs>0||smokeT>0;cigMs.push(m);setLayer(m,1);}}
-function smokeCig(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs<=0)return;save.cigs--;if(save.cigs<=0){save.emptyPack=1;setTimeout(()=>{if(save.emptyPack&&save.cigs<=0&&NET.mode!=='ride')tossPack();},1800);}persist();buildCigPack();smokeT=45;puffT=2.5;
-  if(AC){noise(AC.currentTime,0.12,0.25,3000,sfx);tone(180,AC.currentTime+0.1,0.3,'sine',0.04,sfx);}
+function smokeCig(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs<=0)return;
+  if(hold||PH.open||drink.t>=0){msg('✋ Zum Anzünden brauchst du beide Hände frei – rechts die Zigarette, links das Feuerzeug.',3);return;}lightT=0;save.cigs--;if(save.cigs<=0){save.emptyPack=1;setTimeout(()=>{if(save.emptyPack&&save.cigs<=0&&NET.mode!=='ride')tossPack();},1800);}persist();buildCigPack();smokeT=47.5;puffT=99;
   send({t:'crash',smoke:1,seat:mySeat(),car:carId()});
-  msg('🚬 Zigarette angezündet.'+(P.win.some(w=>w>0.3)?'':' Fenster auf – sonst qualmt das ganze Auto!'),2.5);}
+  setTimeout(()=>msg('🚬 Zigarette angezündet.'+(P.win.some(w=>w>0.3)?'':' Fenster auf – sonst qualmt das ganze Auto!'),2.5),1600);}
 const _pv=new V3();
 function addPuff(pos,n,big){for(let i=0;i<n;i++){const m=new THREE.Sprite(puffMat.clone());rig.add(m);m.position.copy(pos).add(new V3(rnd(-0.03,0.03),rnd(-0.02,0.02),rnd(-0.03,0.03)));
   m.scale.setScalar(big?0.08:0.03);puffs.push({m,life:0,max:big?rnd(2.2,3.2):rnd(1.2,1.8),vy:rnd(0.05,0.14),vz:rnd(-0.12,-0.02),big});}}
 function updateCig(dt){const winOpen=P.win.some(w=>w>0.3),out=winOpen?1.8:1;
 
-  if(smokeT>0){smokeT-=dt;const ego=(view==='ego'||view==='foot')&&!meOut&&state==='play';cigG.visible=ego&&smokeT>0;
+  if(lightT>=0&&smokeT>0){lightT+=dt;smokeT-=dt;const ego=(view==='ego'||view==='foot')&&!meOut&&state==='play';cigG.visible=ego;lightG.visible=ego;
+    const e=x=>x<0?0:x>1?1:x*x*(3-2*x),fl=lightG.userData.fl,on=lightT>1.0&&lightT<1.85;
+    cigG.position.lerpVectors(CIG_REST,CIG_MOUTH,e(lightT/0.5)-e((lightT-2.0)/0.5));lightG.position.lerpVectors(LIT_REST,LIT_AT,e((lightT-0.4)/0.5)-e((lightT-1.9)/0.5));
+    if(on&&!fl.visible&&AC){noise(AC.currentTime,0.03,0.22,4000,sfx);noise(AC.currentTime+0.05,0.25,0.05,600,sfx);}fl.visible=on;if(on){fl.scale.set(1,0.7+Math.random()*0.6,1);}
+    cigG.userData.tip.material.color.setHex(lightT<1.45?0x6a6a6a:0xff6a10);if(lightT>=1.45&&lightT-dt<1.45&&AC)tone(180,AC.currentTime,0.3,'sine',0.04,sfx);
+    if(lightT>2.5){lightT=-1;lightG.visible=false;fl.visible=false;cigG.position.copy(CIG_REST);puffT=2.5;}}
+  else if(smokeT>0){smokeT-=dt;const ego=(view==='ego'||view==='foot')&&!meOut&&state==='play';cigG.visible=ego&&smokeT>0;
     cigG.userData.tip.material.color.setHex(inhT>=0?0xffb040:Math.random()<0.5?0xff4a10:0xe03000);
     puffT-=dt;if(puffT<=0&&inhT<0){puffT=rnd(5,8);inhT=0;}
     if(inhT>=0){inhT+=dt;const k=inhT<0.6?inhT/0.6:inhT<1.4?1:Math.max(0,1-(inhT-1.4)/0.6);cigG.position.lerpVectors(CIG_REST,CIG_MOUTH,k);
       if(inhT>2.2&&inhT-dt<=2.2){camera.getWorldPosition(_pv);_pv.add(new V3(0,-0.05,0).applyQuaternion(camera.quaternion));rig.worldToLocal(_pv);addPuff(_pv,7,true);}
       if(inhT>2.6)inhT=-1;}
     drawT-=dt;if(drawT<=0){drawT=0.35;cigG.userData.tip.getWorldPosition(_pv);rig.worldToLocal(_pv);addPuff(_pv,1,false);}
-    if(smokeT<=0){cigG.visible=false;inhT=-1;cigG.position.copy(CIG_REST);msg('🚬 Zigarette ist aus.'+(save.cigs?'':' Schachtel leer – Schachtel anklicken = auf den Boden werfen. Nachschub an der Tankstelle.'),2);}}
-  else cigG.visible=false;
+    if(smokeT<=0){cigG.visible=false;inhT=-1;cigG.position.copy(CIG_REST);msg('🚬 Zigarette ist aus.'+(save.cigs?'':' '+(save.packs?'':'Keine Zigaretten mehr – Nachschub an der Tankstelle.')),2);}}
+  else{cigG.visible=false;lightG.visible=false;lightT=-1;}
   // Mitfahrer, die rauchen
   for(const[s,t]of smokers){if(t<=0||s===mySeat()){smokers.delete(s);continue;}smokers.set(s,t-dt);if(Math.random()<dt*3){const p=SEATS[s];addPuff(new V3(p.x+(s%2?-0.12:0.12),p.y-0.15,p.z-0.3),Math.random()<0.2?5:1,Math.random()<0.2);}}
   for(let i=puffs.length-1;i>=0;i--){const q=puffs[i];q.life+=dt*out;const k=q.life/q.max;
@@ -2812,7 +2832,7 @@ var invOpen=false;
 function invBox(){let d=$('invBox');if(!d){d=document.createElement('div');d.id='invBox';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:86vh;overflow:auto;z-index:32;background:#fffdf5;color:#222;border-radius:14px;padding:14px 16px;font:15px sans-serif;box-shadow:0 10px 30px #0009;border:3px solid #ddd';document.body.appendChild(d);}return d;}
 function closeInv(){invOpen=false;const d=$('invBox');if(d)d.style.display='none';if(UIOPT&&UIOPT.inv)UIOPT=null;if(state==='play'&&!TOUCH)lockMouse();}
 function cartRemove(i){const f=TK.cart[i];if(!f)return;TK.cart.splice(i,1);updateCartHud();msg(`🛒 ${f[0]} zurück ins Regal gelegt.`,2);}
-function invEat(k){const fi=save.pack[k];if(fi==null)return;if(hold){msg('Erst die Hände frei machen.',2);return;}save.pack.splice(k,1);persist();closeInv();hold='food';HOLDF=fi;setCarry();eatHeld();}
+function invEat(k){const fi=save.pack[k];if(fi==null)return;if(!hold&&handsFull())return;if(hold){msg('Erst die Hände frei machen.',2);return;}save.pack.splice(k,1);persist();closeInv();hold='food';HOLDF=fi;setCarry();eatHeld();}
 function invDrop(k){const fi=save.pack[k];if(fi==null)return;save.pack.splice(k,1);persist();msg(`🗑 ${FOOD[fi][0]} weggeworfen.`,2);openInv();}
 function invCup(id){save.drink=id;persist();msg(`🥤 ${DRINKS[id].n} kommt in deinen Becherhalter.`,2.5);openInv();}
 function openInv(){invOpen=true;const d=invBox(),acts=[];let n=0;const key=f=>{acts.push(f);n++;return n<=9&&!TOUCH?numKey(n):'';};
