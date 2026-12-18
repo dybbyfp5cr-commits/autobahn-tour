@@ -259,6 +259,13 @@ function initAudio(){
   const rn=AC.createBufferSource();rn.buffer=noiseBuf;rn.loop=true;engN=AC.createBiquadFilter();engN.type='bandpass';engN.Q.value=2;engN.frequency.value=80;
   const rg=AC.createGain();rg.gain.value=0.35;rn.connect(engN);engN.connect(rg);rg.connect(engF);rn.start();
   engF.connect(engG);engG.connect(carG);engO1.start();engO2.start();engO3.start();
+  // Last-Schicht: verzerrter Sägezahn + Unterton, wird beim kräftigen Gasgeben laut und heller (Auspuff-Röhren)
+  engLo1=AC.createOscillator();engLo1.type='sawtooth';engLo2=AC.createOscillator();engLo2.type='square';engLo2.detune.value=-9;
+  const lws=AC.createWaveShaper(),lc=new Float32Array(512);for(let i=0;i<512;i++){const x=i/256-1;lc[i]=Math.tanh(x*3.5);}lws.curve=lc;
+  const lg2=AC.createGain();lg2.gain.value=0.45;engLF=AC.createBiquadFilter();engLF.type='lowpass';engLF.frequency.value=500;engLF.Q.value=1.4;engL=AC.createGain();engL.gain.value=0;
+  engLo1.connect(lws);engLo2.connect(lg2);lg2.connect(lws);lws.connect(engLF);
+  const ln=AC.createBufferSource();ln.buffer=noiseBuf;ln.loop=true;const lnf=AC.createBiquadFilter();lnf.type='lowpass';lnf.frequency.value=220;const lng=AC.createGain();lng.gain.value=0.5;ln.connect(lnf);lnf.connect(lng);lng.connect(engLF);ln.start();
+  engLF.connect(engL);engL.connect(carG);engLo1.start();engLo2.start();
   const wn=AC.createBufferSource();wn.buffer=noiseBuf;wn.loop=true;windF=AC.createBiquadFilter();windF.type='bandpass';windF.Q.value=0.6;windG=AC.createGain();windG.gain.value=0;
   wn.connect(windF);windF.connect(windG);windG.connect(master);wn.start();
   const bn=AC.createBufferSource();bn.buffer=noiseBuf;bn.loop=true;const bf=AC.createBiquadFilter();bf.type='lowpass';bf.frequency.value=110;
@@ -266,6 +273,7 @@ function initAudio(){
   buffG=AC.createGain();buffG.gain.value=0;bn.connect(bf);bf.connect(am);am.connect(buffG);buffG.connect(master);bn.start();
 }
 const mtof=n=>440*Math.pow(2,(n-69)/12);
+var engL=null,engLo1=null,engLo2=null,engLF=null;
 function tone(f,t,dur,type,vol,dest){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+0.008);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+0.05);}
 function noise(t,dur,vol,hp,dest){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);s.connect(f);f.connect(g);g.connect(dest);s.start(t,Math.random()*1.5,dur+0.05);}
 function kick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+0.12);g.gain.setValueAtTime(0.55,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.connect(g);g.connect(radioGain);o.start(t);o.stop(t+0.3);}
@@ -2653,7 +2661,12 @@ function update(dt){
     const wob=1+0.012*Math.sin(t*2.3)+0.007*Math.sin(t*6.1+1);P.eLoad=(P.eLoad||0)+((thr?1:0)-(P.eLoad||0))*0.05;
     engO1.frequency.setTargetAtTime(f*wob,t,0.12);engO2.frequency.setTargetAtTime(f*0.5*wob,t,0.12);engO3.frequency.setTargetAtTime(f*1.007,t,0.12);engN.frequency.setTargetAtTime(f*0.5,t,0.12);
     engF.frequency.setTargetAtTime(180+rpm*0.07+P.eLoad*350,t,0.25);
-    engG.gain.setTargetAtTime(P.alive?(ego?0.07:0.1)*(0.75+P.eLoad*0.35):0,t,0.2);
+    // Beschleunigung messen: kräftiges Gasgeben (v. a. beim Anfahren) = laut und kernig, Rollen = leise
+    const dv=(P.v-(P.lastSV??P.v))/Math.max(dt,0.001);P.lastSV=P.v;P.accS=(P.accS||0)+(Math.max(0,Math.min(12,dv))-(P.accS||0))*0.08;
+    const push=Math.min(1,P.accS/3.5)*(thr?1:0.25),load=thr?Math.max(push,0.35):0;
+    engG.gain.setTargetAtTime(P.alive?(ego?0.07:0.1)*(0.6+P.eLoad*0.35+push*0.6):0,t,0.15);
+    if(engL){engLo1.frequency.setTargetAtTime(f*wob,t,0.06);engLo2.frequency.setTargetAtTime(f*0.5*wob,t,0.06);engLF.frequency.setTargetAtTime(350+rpm*0.1+push*1100,t,0.12);
+      engL.gain.setTargetAtTime(P.alive?(ego?0.045:0.065)*(load*0.6+push*1.1):0,t,0.1);}
     // Auto-Geräusche hängen am Auto: zu Fuß mit Abstand leiser, ab ca. 25 m nicht mehr zu hören
     const dC=foot.on?Math.hypot(foot.x,foot.z):0;carG.gain.setTargetAtTime(Math.pow(clamp(1-(dC-1.5)/24,0,1),2),t,0.1);
     const ns=save.set.noise!==false?1:0;// Einstellung: Rauschen (Fahrtwind/Verkehr) aus
