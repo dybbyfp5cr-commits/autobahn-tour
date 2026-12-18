@@ -188,7 +188,7 @@ body.cine::before,body.cine::after{height:11vh}
     <div id="tPed"><div class="tb brk" data-k="KeyS">🛑</div><div class="tb gas" data-k="KeyW">⏫</div></div>
     <div id="tJoy"><i></i></div>
     <div id="tTop"><div class="tb" data-k="Escape">⏸</div><div class="tb" data-k="KeyG">⛓</div><div class="tb" data-k="KeyX">🎥</div><div class="tb dr" data-k="KeyF">📯</div>
-      <div class="tb dr" data-k="KeyR">💡</div><div class="tb dr" data-k="KeyQ">⬅</div><div class="tb dr" data-k="KeyE">➡</div><div class="tb" data-k="KeyJ">🖕</div><div class="tb" data-k="Space" id="tHb">(P)</div></div>
+      <div class="tb dr" data-k="KeyR">💡</div><div class="tb dr" data-k="KeyQ">⬅</div><div class="tb dr" data-k="KeyE">➡</div><div class="tb" data-k="KeyJ">🖕</div><div class="tb" data-k="KeyI">🎒</div><div class="tb" data-k="Space" id="tHb">(P)</div></div>
   </div>
   <div id="chat"></div>
 </div>
@@ -468,7 +468,7 @@ function makeFood(i){const g=new THREE.Group(),M=c=>FOODM[c]||(FOODM[c]=new THRE
   else{cyl(0.045,0.034,0.13,0xffffff,0,0.065,0,18);cyl(0.044,0.04,0.045,0x8d6e4b,0,0.07,0,18);cyl(0.047,0.047,0.012,0x222222,0,0.136,0,18);cyl(0.012,0.012,0.01,0x222222,0.02,0.145,0,8);}
   return g;}
 const TK={owe:0,oweS:0,cart:[],gut:null,gutT:0,nextT:0};
-function resetTK(){TK.owe=0;TK.cart=[];TK.gut=null;TK.gutT=0;}
+function resetTK(){TK.owe=0;TK.cart=[];TK.gut=null;TK.gutT=0;try{updateCartHud();}catch(e){}}
 // Deutliche Rückmeldung (auch wenn Hinweis-Texte aus sind): großes Banner + Ton
 function toast(t,col='#1b5e20'){let d=$('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:40;padding:12px 22px;border-radius:12px;font:bold 22px sans-serif;color:#fff;box-shadow:0 4px 18px #0006;pointer-events:none;transition:opacity .4s;text-align:center';document.body.appendChild(d);}
   d.textContent=t;d.style.background=col;d.style.opacity=1;clearTimeout(d._t);d._t=setTimeout(()=>d.style.opacity=0,2600);}
@@ -479,13 +479,14 @@ function refuel(ss){if(restClosed(restNear(ss))){msg('⛽ Die Tankstelle hat ges
   const fuelC=Math.ceil((1-CS.fuel)*FUEL_PRICE),canC=CS.canF?0:CAN_PRICE;if(fuelC+canC<1){msg('⛽ Der Tank ist schon voll.');return;}
   cAct('refuel');if(canC)cAct('canF',1);TK.owe+=fuelC+canC;TK.oweS=restNear(P.s)??P.s;fuelOk(`⛽ Vollgetankt! ${fuelC+canC} Münzen – drinnen an der Kasse zahlen`);
   msg(`⛽ Vollgetankt${canC?' (Kanister auch aufgefüllt)':''}. Macht ${TK.owe} Münzen – bitte drinnen an der Kasse bezahlen!`,3.5);}
-function addCart(f){if(TK.cart.length>=8){msg('🛒 Der Korb ist voll – erst bezahlen.',2);return;}TK.cart.push(f);click();msg(`🛒 ${f[0]} in den Korb (${f[1]} Münzen). Bezahlen an der Kasse.`,2.2);}
+function addCart(f){if(TK.cart.length>=8){msg('🛒 Der Korb ist voll – erst bezahlen.',2);return;}TK.cart.push(f);click();msg(`🛒 ${f[0]} in den Korb (${f[1]} Münzen). Bezahlen an der Kasse.`,2.2);updateCartHud();}
 function cashLabel(){const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);return sum?`💶 Bezahlen: ${sum} Münzen`+(TK.owe?` (Sprit ${TK.owe})`:''):'🧑‍💼 Kassierer';}
-function payCash(S){if(restClosed(S))return;const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);if(TK.cart.length&&hold&&hold!=='bag'){msg('Erst die Hände frei machen – du bekommst eine Tüte.',2.5);return;}
+function payCash(S){if(restClosed(S))return;const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);
   if(!sum){msg('🧑‍💼 „'+pk(['Moin! Sonst noch was?','Zapfsäule wie viel?','Kaffee ist frisch – von heute morgen.','Die Toilette ist draußen links.','Wir haben auch Sushi. Frisch… irgendwie.'])+'“',3);return;}
   if(save.points<sum){msg(`💶 Zu wenig Münzen (${sum} nötig, du hast ${save.points}).`,3);return;}
   save.points-=sum;persist();AC&&tone(1200,AC.currentTime,0.08,'square',0.05,sfx);const food=TK.cart.filter(f=>!f[3]),gds=TK.cart.filter(f=>f[3]);TK.owe=0;TK.cart=[];if(gds.length){for(const f of gds)f[3]();trunkSave();persist();buildCigs();setTimeout(()=>msg('🧳 '+gds.map(f=>f[0]).join(', ')+' – liegt im Kofferraum bzw. im Vorrat.',3.5),2600);}
-  toast(`💶 Bezahlt: ${sum} Münzen`,'#2e7d32');msg(`🧑‍💼 „${sum} Münzen, danke! Gute Fahrt.“`,2.5);kasEv={S,t:performance.now()};if(food.length){for(const f of food)BAGH.push(FOOD.indexOf(f));BAGH=BAGH.slice(0,12);hold='bag';setCarry();msg(`🛍 ${food.length} Sachen in der Tüte – ab in den Kofferraum damit (Kofferraum auf, reinklicken).`,3.5);}}
+  toast(`💶 Bezahlt: ${sum} Münzen`,'#2e7d32');msg(`🧑‍💼 „${sum} Münzen, danke! Gute Fahrt.“`,2.5);kasEv={S,t:performance.now()};updateCartHud();
+  if(food.length){for(const f of food){const fi=FOOD.indexOf(f);if(fi>=0)save.pack.push(fi);}save.pack=save.pack.slice(-16);persist();setTimeout(()=>msg(`🎒 ${food.map(f=>f[0]).join(', ')} – liegt jetzt in deinem Inventar (${TOUCH?'🎒':'Taste I'}). Dort essen oder aufheben.`,3.5),1200);}}
 // Essen: 15 % Chance, dass es verschimmelt ist → Blähungen oder Durchfall
 function eatFood(f){if(Math.random()<(save.set.moldP??15)/100){const df=Math.random()<0.5;TK.gut=df?'df':'bl';TK.gutT=df?240:150;TK.nextT=rnd(3,6);
     msg(`🤢 ${f[0]} schmeckt … komisch. Da war Schimmel dran!`+(df?' Dein Bauch grummelt gefährlich…':' Dein Bauch bläht sich auf…'),3.5);}
@@ -1576,7 +1577,7 @@ const DRIVE_KEYS=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','Arr
 // Auswahl in Dialogen per Zahlentaste (Maus bleibt im Spiel gefangen); Touch: direkt antippen
 let UIOPT=null;
 addEventListener('keydown',e=>{if(!UIOPT||state!=='play'||e.target.tagName==='INPUT')return;const m=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);
-  if(e.code==='Escape'&&UIOPT.esc){e.preventDefault();e.stopImmediatePropagation();UIOPT.esc();return;}if(!m)return;const n=+m[1],o=n===0?(UIOPT.esc?{f:UIOPT.esc}:null):UIOPT.list[n-1];
+  if(e.code==='KeyI'&&UIOPT.inv){e.preventDefault();e.stopImmediatePropagation();closeInv();return;}if(e.code==='Escape'&&UIOPT.esc){e.preventDefault();e.stopImmediatePropagation();UIOPT.esc();return;}if(!m)return;const n=+m[1],o=n===0?(UIOPT.esc?{f:UIOPT.esc}:null):UIOPT.list[n-1];
   if(o){e.preventDefault();e.stopImmediatePropagation();click();o.f();}},true);
 const numKey=i=>TOUCH?'':`<b style="display:inline-block;min-width:1.4em;padding:0 4px;margin-right:6px;border-radius:5px;background:#0004;text-align:center">${i}</b>`;
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='play'){if(e.code==='Escape'&&state==='pause')resume();return;}
@@ -1585,6 +1586,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   if(e.code==='Escape'){if(PH.open)closePhone();else pause();}
   if(e.code==='KeyP'&&NET.mode!=='drive'){if(PH.open)closePhone();else openPhone();}
   if(e.code==='Enter'||e.code==='NumpadEnter')openChat();
+  if(e.code==='KeyI'){if(invOpen)closeInv();else if(!UIOPT)openInv();}
   if(e.code==='KeyG')toggleBelt();
   if(e.code==='KeyJ'&&!meOut&&!foot.on)flipOff();
   const k=(e.key||'').toLowerCase();
@@ -2687,7 +2689,7 @@ setInterval(()=>{if(state==='play')persist();},5000);
 // ---- Shop ----
 // ---- Shop: Kategorien links, einheitliche Karten mit Vorschau ----
 let shopCat='cars';
-const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
+const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['inv','🎒 Inventar'],['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
@@ -2704,6 +2706,10 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
       +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)+'</div>';}
   else if(shopCat==='smoke'){h+='<div class="hint">Die Schachtel liegt im Auto neben deinem Platz: als Fahrer und Beifahrer am Armaturenbrett, hinten an der Tür. Anklicken = eine anzünden. Fenster auf, sonst qualmt das ganze Auto. (Nur im Spiel – in echt ist Rauchen ungesund.)</div><div class="sgrid">'
       +card('emo:🚬','Zigaretten',`Schachtel mit 20 Stück · Vorrat: ${save.cigs||0}`,buyB(CIG_P,'cig:x','Schachtel'),(save.cigs||0)>0)+'</div>';}
+  else if(shopCat==='inv'){const T=save.trunk||{},it=[];const cnt={};for(const fi of save.pack||[])cnt[fi]=(cnt[fi]||0)+1;
+    for(const[fi,n]of Object.entries(cnt))it.push(['🍔',FOOD[fi][0],'×'+n+' im Inventar']);for(const id of Object.keys(DRINKS))if((save.inv[id]||0)>0)it.push([DRINKS[id].logo,DRINKS[id].n,'×'+save.inv[id]]);
+    it.push(['🔺','Pylonen',(T.cones|0)+' / '+CONE_MAX+' im Kofferraum'],['⚠️','Warndreieck',T.tri?'im Kofferraum':'keins – an der Tankstelle kaufen'],['🚬','Zigaretten',(save.cigs|0)+' offen + '+(save.packs|0)+' Schachtel(n)']);
+    h+='<div class="hint">Alles, was du dabei hast. Gekauft wird an der Tankstelle (Regale + Kühlschrank). Im Spiel: Taste I bzw. 🎒.</div><div class="sgrid">'+it.map(([ic,n,d])=>card('emo:'+ic,n,d,'',false)).join('')+'</div>';}
   else if(shopCat==='duft'){h+='<div class="hint">Duftbäume hängen in deinem eigenen Auto am Innenspiegel – immer nur einer. Sie baumeln, wenn du lenkst, bremst oder Gas gibst.</div><div class="sgrid">'+Object.entries(FRESH).map(([id,f])=>card('emo:'+f.ic,f.n,f.d,save.freshOwn?.[id]?(save.freshOn===id?useB('✔ Hängt (abnehmen)','fru:x'):useB('Aufhängen','frs:'+id)):buyB(f.p,'frb:'+id),save.freshOn===id)).join('')+'</div>';}
   else if(shopCat==='fun'){h+='<div class="hint">Fun-Artikel liegen im Türfach an deinem Platz – maximal 2 pro Runde ausrüsten. Nur Mitfahrer kommen dran, der Fahrer nicht. Zünden = im Auto auf das Türfach klicken. Wirkt sofort und ohne Vorwarnung auf alle im Auto!</div>';
     h+='<div class="sgrid">'+Object.entries(FUN).map(([id,f])=>{const n=save.fun[id]||0,eq=save.funEq.includes(id);
@@ -2797,6 +2803,34 @@ function openBag(){const bag=CS.bag||[];if(!bag.length){msg('🛍 Die Tüte ist 
   d.style.display='block';const pick=i=>{const fi=bag[i];if(hold||fi==null){closeBag();return;}cAct('bagTake',i,fi);hold='food';HOLDF=fi;setCarry();closeBag();msg(`${FOOD[fi][0]} in der Hand – Klick = essen.`,2.5);};
   UIOPT={list:bag.slice(0,9).map((_,i)=>({f:()=>pick(i)})),esc:closeBag};
   d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();if(b.dataset.x){closeBag();return;}pick(+b.dataset.i);});}
+// ================= INVENTAR (Taste I / 🎒) =================
+// Essen trägt man bei sich (save.pack = Liste von FOOD-Nummern), Getränke sind der Vorrat (save.inv) und kommen automatisch in die eigenen 2 Becherhalter,
+// Sperriges (Pylonen, Warndreieck, Kasten …) liegt im Kofferraum. Unbezahltes liegt im Korb (TK.cart).
+if(!Array.isArray(save.pack))save.pack=[];
+var invOpen=false;
+function invBox(){let d=$('invBox');if(!d){d=document.createElement('div');d.id='invBox';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:86vh;overflow:auto;z-index:32;background:#fffdf5;color:#222;border-radius:14px;padding:14px 16px;font:15px sans-serif;box-shadow:0 10px 30px #0009;border:3px solid #ddd';document.body.appendChild(d);}return d;}
+function closeInv(){invOpen=false;const d=$('invBox');if(d)d.style.display='none';if(UIOPT&&UIOPT.inv)UIOPT=null;if(state==='play'&&!TOUCH)lockMouse();}
+function cartRemove(i){const f=TK.cart[i];if(!f)return;TK.cart.splice(i,1);updateCartHud();msg(`🛒 ${f[0]} zurück ins Regal gelegt.`,2);}
+function invEat(k){const fi=save.pack[k];if(fi==null)return;if(hold){msg('Erst die Hände frei machen.',2);return;}save.pack.splice(k,1);persist();closeInv();hold='food';HOLDF=fi;setCarry();eatHeld();}
+function invDrop(k){const fi=save.pack[k];if(fi==null)return;save.pack.splice(k,1);persist();msg(`🗑 ${FOOD[fi][0]} weggeworfen.`,2);openInv();}
+function invCup(id){save.drink=id;persist();msg(`🥤 ${DRINKS[id].n} kommt in deinen Becherhalter.`,2.5);openInv();}
+function openInv(){invOpen=true;const d=invBox(),acts=[];let n=0;const key=f=>{acts.push(f);n++;return n<=9&&!TOUCH?numKey(n):'';};
+  const B=(txt,a,col='#2e7d32')=>`<button class="btn small" data-a="${a}" style="margin:2px 0 2px 6px;padding:4px 10px;background:${col}">${txt}</button>`;
+  const row=(l,r)=>`<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee;padding:4px 0">${l}<span>${r}</span></div>`;
+  let h='<b style="font-size:18px">🎒 Inventar</b> <span style="font-size:12px;opacity:.6">(I / Esc = schließen)</span>';
+  if(TK.cart.length){h+='<h4 style="margin:10px 0 4px">🛒 Korb – noch nicht bezahlt</h4>'+TK.cart.map((f,i)=>row(`${f[0]} · ${f[1]} 🪙`,B('✕ zurücklegen','cr:'+i,'#9e9e9e'))).join('')+`<div style="font-size:13px;margin-top:4px">Summe: <b>${TK.cart.reduce((a,f)=>a+f[1],0)} Münzen</b> – an der Kasse bezahlen</div>`;}
+  h+='<h4 style="margin:10px 0 4px">🍔 Essen</h4>'+(save.pack.length?save.pack.map((fi,k)=>row(FOOD[fi][0],key(()=>invEat(k))+B('😋 Essen','ie:'+k)+B('🗑','id:'+k,'#9e9e9e'))).join(''):'<div style="opacity:.6">Nichts dabei – an der Tankstelle kaufen.</div>');
+  const dr=Object.keys(DRINKS).filter(id=>(save.inv[id]||0)>0);
+  h+='<h4 style="margin:10px 0 4px">🥤 Getränke <span style="font-size:12px;font-weight:normal;opacity:.6">(stehen automatisch in deinen 2 Becherhaltern)</span></h4>'+(dr.length?dr.map(id=>row(`${DRINKS[id].logo} ${DRINKS[id].n} ×${save.inv[id]}`,save.drink===id?'<span style="color:#2e7d32">✔ zuerst</span>':B('Zuerst trinken','ic:'+id,'#1565c0'))).join(''):'<div style="opacity:.6">Keine Getränke.</div>');
+  const T=save.trunk||{};h+='<h4 style="margin:10px 0 4px">🧳 Kofferraum</h4>'+[`🔺 Pylonen: ${T.cones|0} / ${CONE_MAX}`,`⚠️ Warndreieck: ${T.tri?(CS.tri===3?'verloren – neu kaufen':'ja'):'nein'}`,`🦺 Warnwesten: ${CS.vests|0}`,`💧 Wasserkasten: ${CS.crate===0?'keiner':(CS.bottles|0)+' Flaschen'}`,`🚬 Zigaretten: ${save.cigs|0} offen + ${save.packs|0} Schachtel(n)`].map(t=>`<div style="padding:2px 0">${t}</div>`).join('');
+  d.innerHTML=h;d.style.display='block';if(locked())document.exitPointerLock();
+  UIOPT={inv:1,list:acts.slice(0,9).map(f=>({f})),esc:closeInv};
+  d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();const[t,v]=b.dataset.a.split(':');
+    if(t==='cr'){cartRemove(+v);openInv();}else if(t==='ie')invEat(+v);else if(t==='id')invDrop(+v);else if(t==='ic')invCup(v);});}
+// Korb-Anzeige oben links, solange etwas Unbezahltes im Korb liegt
+function updateCartHud(){let d=$('cartHud');if(!d){d=document.createElement('div');d.id='cartHud';d.style.cssText='position:fixed;left:12px;top:120px;z-index:13;background:#000b;color:#fff;border-radius:10px;padding:8px 12px;font:13px sans-serif;max-width:240px;pointer-events:none;border:2px solid #fff4';document.body.appendChild(d);}
+  if(!TK.cart.length){d.style.display='none';return;}const sum=TK.cart.reduce((a,f)=>a+f[1],0);
+  d.innerHTML='<b>🛒 Korb</b><br>'+TK.cart.map(f=>`· ${esc(f[0])} <span style="opacity:.7">${f[1]}</span>`).join('<br>')+`<br><b>Summe ${sum}</b> · an der Kasse zahlen<br><span style="opacity:.7">I = Inventar (zurücklegen)</span>`;d.style.display='block';}
 function eatHeld(){if(eatT>=0)return;eatT=0;const fi=HOLDF;if(AC){const n=AC.currentTime;for(let i=0;i<4;i++)noise(n+i*0.22,0.1,0.08,1500,sfx);}
   send({t:'crash',eat:fi,car:carId(),n:save.name||'Jemand'});setTimeout(()=>{if(hold==='food'){hold=null;setCarry();}eatT=-1;carryG.position.set(0.28,-0.28,-0.55);eatFood(FOOD[fi]);},1100);}
 function onEat(m){const w=walkers.get(m.from);if(w){w.eatT=1.4;w.hf=m.eat;}if(m.car===carId()&&NET.mode!=='choose')msg(`😋 ${m.n} isst ${FOOD[m.eat][0]}.`,2.5);}
@@ -2879,7 +2913,7 @@ function sysFix(){const f=[],bad=v=>!Number.isFinite(v);
   if(P.hbLock&&CT.st!=='talk'&&CT.st!=='wave'){P.hbLock=false;f.push('hb');}
   if(CS.noz===1&&!NZ.on){CS.noz=0;f.push('noz');}
   if(CT.st&&CT.st!=='talk'&&CT.st!=='wave'){CT.st='';f.push('ctrl');}
-  if(UIOPT&&!($('ctrlBox')?.style.display==='block')&&!($('bagBox')?.style.display==='block')){UIOPT=null;f.push('ui');}
+  if(UIOPT&&!($('ctrlBox')?.style.display==='block')&&!($('bagBox')?.style.display==='block')&&!invOpen){UIOPT=null;f.push('ui');}
   for(const k in keys)keys[k]=false;
   const[XL,XR]=sideBounds(P.s,P.x,P.w/2);if(P.x<XL-0.01||P.x>XR+0.01){P.x=clamp(P.x,XL,XR);f.push('bounds');}
   for(const o of[...traffic,...breakdowns]){if(!o.active)continue;const os=(o.len+P.len)/2-Math.abs(o.s-P.s),ox=(o.w+P.w)/2-Math.abs(o.x-P.x);if(os>0&&ox>0){P.s=o.s-(o.len+P.len)/2-0.3;f.push('overlap');break;}}
@@ -2894,7 +2928,7 @@ function throwCrate(){hold=null;setCarry();const m=new THREE.Group(),cb=lam(0x2a
 var GOODS_=null;
 function goods(){if(GOODS_)return GOODS_;const T=()=>save.trunk;GOODS_={
   crate:{n:'Wasserkasten (6 Flaschen)',p:18,ok:()=>CS.crate!==0&&CS.bottles>=6?'Dein Wasserkasten im Kofferraum ist noch voll.':'',fn:()=>{CS.crate=1;CS.bottles=6;}},
-  tri:{n:'Warndreieck',p:TRI_P,ok:()=>T().tri?'Du hast schon ein Warndreieck.':'',fn:()=>{T().tri=1;if(CS.tri===3)CS.tri=0;}},
+  tri:{n:'Warndreieck',p:TRI_P,ok:()=>T().tri&&CS.tri!==3?'Pro Auto nur ein Warndreieck – deins ist noch da.':'',fn:()=>{T().tri=1;if(CS.tri===3)CS.tri=0;}},
   cone:{n:'Pylone',p:CONE_P,ok:()=>(T().cones|0)>=CONE_MAX?`Schon ${CONE_MAX} Pylonen im Kofferraum.`:'',fn:()=>{T().cones=Math.min(CONE_MAX,(T().cones|0)+1);CS.cones=Math.min(CONE_MAX,CS.cones+1);}},
   vest:{n:'Warnweste',p:15,ok:()=>CS.vests+(foot.vest?1:0)>=2?'Du hast schon 2 Warnwesten.':'',fn:()=>{CS.vests=Math.min(2,CS.vests+1);}},
   can:{n:'Benzinkanister (voll)',p:45,ok:()=>(CS.can||hold==='can')&&CS.canF?'Dein Kanister ist noch voll.':'',fn:()=>{if(hold!=='can')CS.can=1;CS.canF=1;}},
