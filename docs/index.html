@@ -444,7 +444,7 @@ const FOOD=[['Bockwurst mit Senf',4,0xc8643c],['Belegtes Brötchen',5,0xe0b46c],
 // Waren als richtige kleine Modelle (Ursprung: unten mittig, Maße in Metern)
 var FOODTX={},FOODM={},FOODL={};
 function foodLabel(i){if(FOODTX[i])return FOODTX[i];const t=canvasTex(128,160),c=t.ctx;
-  const d=[['#5a1d6e','#f3d27a','CHOCO','KING'],null,null,['#2e7d32','#fff','SAND','WICH'],null,['#f2c200','#c62828','CHIPS','XXL'],['#d2231e','#fff','GUMMI','BÄRCHEN']][i];
+  const d=[null,null,['#5a1d6e','#f3d27a','CHOCO','KING'],['#2e7d32','#fff','SAND','WICH'],null,['#f2c200','#c62828','CHIPS','XXL'],['#d2231e','#fff','GUMMI','BÄRCHEN']][i];
   if(i===3){c.fillStyle='#e3c389';c.fillRect(0,0,128,160);[['#7cb342',50],['#f48fb1',70],['#ffe082',90],['#7cb342',105]].forEach(([f,y])=>{c.fillStyle=f;c.fillRect(0,y,128,10);});}
   else{c.fillStyle=d[0];c.fillRect(0,0,128,160);c.fillStyle=d[1];c.textAlign='center';c.font='bold 30px sans-serif';c.fillText(d[2],64,52);c.font='bold 24px sans-serif';c.fillText(d[3],64,84);
     if(i===5){c.fillStyle='#e0a82e';for(let k=0;k<5;k++){c.beginPath();c.ellipse(30+k*17,122+(k%2)*8,13,9,k,0,7);c.fill();}}
