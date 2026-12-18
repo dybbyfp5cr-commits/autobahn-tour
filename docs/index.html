@@ -486,7 +486,7 @@ function payCash(S){if(restClosed(S))return;const sum=TK.owe+TK.cart.reduce((a,f
   save.points-=sum;persist();AC&&tone(1200,AC.currentTime,0.08,'square',0.05,sfx);const food=TK.cart;TK.owe=0;TK.cart=[];
   toast(`💶 Bezahlt: ${sum} Münzen`,'#2e7d32');msg(`🧑‍💼 „${sum} Münzen, danke! Gute Fahrt.“`,2.5);kasEv={S,t:performance.now()};if(food.length){for(const f of food)BAGH.push(FOOD.indexOf(f));BAGH=BAGH.slice(0,12);hold='bag';setCarry();msg(`🛍 ${food.length} Sachen in der Tüte – ab in den Kofferraum damit (Kofferraum auf, reinklicken).`,3.5);}}
 // Essen: 15 % Chance, dass es verschimmelt ist → Blähungen oder Durchfall
-function eatFood(f){if(Math.random()<(save.set.moldP??15)/100){const df=Math.random()<0.5;TK.gut=df?'df':'bl';TK.gutT=df?240:150;TK.nextT=rnd(8,14);
+function eatFood(f){if(Math.random()<(save.set.moldP??15)/100){const df=Math.random()<0.5;TK.gut=df?'df':'bl';TK.gutT=df?240:150;TK.nextT=rnd(3,6);
     msg(`🤢 ${f[0]} schmeckt … komisch. Da war Schimmel dran!`+(df?' Dein Bauch grummelt gefährlich…':' Dein Bauch bläht sich auf…'),3.5);}
   else msg(pk([`😋 ${f[0]} – lecker!`,`😋 ${f[0]}. Genau das hat gefehlt.`,`🙂 ${f[0]} war okay. Für eine Raststätte.`]),2.2);}
 function fartSnd(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<5;i++)tone(rnd(55,95),t+i*0.09,0.14,'sawtooth',0.12,sfx);noise(t,0.6,0.08,120,sfx);}
@@ -661,13 +661,13 @@ function ctrlChunk(grp,S,at,k){const cone=(u,x)=>{if(!at(u))return;const c=makeC
     red.position.y=2.1;wt.position.set(0,2.1,0.01);sg.add(red,wt);bx(sg,0.06,2,0.06,0,1,-0.02,lam(0x8a8f96));placeOnRoad(sg,S+412,41.0,0);grp.add(sg);}}
 // ---- Kontrolle des Spielers ----
 function ctrlBox(html,btns){let d=$('ctrlBox');if(!d){d=document.createElement('div');d.id='ctrlBox';d.style.cssText='position:fixed;left:50%;bottom:9%;transform:translateX(-50%);width:min(560px,92vw);z-index:30;background:#0d1f3cf0;color:#fff;border:2px solid #3d7bd9;border-radius:14px;padding:14px 16px;font:16px sans-serif;box-shadow:0 8px 30px #0008';document.body.appendChild(d);}
-  d.style.display='block';d.innerHTML=`<div style="margin-bottom:10px;line-height:1.4">${html}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${btns.map((b,i)=>`<button class="btn small" data-i="${i}" style="flex:1 1 40%">${b[0]}</button>`).join('')}</div>`;
-  d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();btns[+b.dataset.i][1]();});if(locked())document.exitPointerLock();}
-function ctrlClose(){const d=$('ctrlBox');if(d)d.style.display='none';}
+  d.style.display='block';d.innerHTML=`<div style="margin-bottom:10px;line-height:1.4">${html}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${btns.map((b,i)=>`<button class="btn small" data-i="${i}" style="flex:1 1 40%;text-align:left">${numKey(i+1)}${b[0]}</button>`).join('')}</div>`+(btns.length&&!TOUCH?'<div style="font-size:12px;opacity:.6;margin-top:6px">Zahlentaste drücken</div>':'');UIOPT=btns.length?{list:btns.map(b=>({f:b[1]}))}:null;
+  d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();btns[+b.dataset.i][1]();});}
+function ctrlClose(){const d=$('ctrlBox');if(d)d.style.display='none';UIOPT=null;}
 function copSay(t,btns){ctrlBox('👮 <b>Polizist:</b> „'+t+'“',btns);send({t:'crash',hvsay:'👮 „'+t+'“',car:carId()});}
 const promille=()=>Math.round(Math.max(0,P.drunk||0)*0.3*100)/100;
 function ctrlStart(S){CT.st='talk';CT.S=S;P.hbLock=true;
-  copSay('Guten Tag, Polizei. Allgemeine Verkehrskontrolle. Machen Sie bitte mal das Fenster runter.',[['🪟 Fenster runterlassen',()=>{P.winDir[0]=1;ctrlBox('🪟 <i>Das Fenster fährt runter …</i>',[]);setTimeout(ctrlAsk,1400);}]]);}
+  CT.wantWin=true;copSay('Guten Tag, Polizei. Allgemeine Verkehrskontrolle. Machen Sie bitte mal das Fenster runter.',[]);setTimeout(()=>{if(CT.wantWin&&CT.st==='talk')msg('🪟 Fensterknopf an der Fahrertür drücken',3);},2500);}
 function ctrlAsk(){const nx=t=>()=>{copSay(t,[]);setTimeout(ctrlBlow,1800);};
   copSay('Haben Sie heute Alkohol getrunken?',[['Ja',nx('Danke für die Ehrlichkeit. Dann pusten wir mal.')],['Nein',nx('Das sagen sie alle. Pusten Sie bitte trotzdem.')],
     ['Nur ein bisschen …',nx('Ein bisschen ist auch Alkohol. Pusten, bitte.')],['Sag ich nicht.',nx('Müssen Sie auch nicht. Pusten müssen Sie trotzdem.')]]);}
@@ -689,7 +689,8 @@ function updateCops(dt){const T=performance.now()/1000;for(let i=COPS.length-1;i
     const ds=c.ts-c.s,dx=c.tx-c.x,d=Math.hypot(ds,dx),walk=d>0.08;if(walk){const st=Math.min(d,1.1*dt);c.s+=ds/d*st;c.x+=dx/d*st;c.yaw=Math.atan2(-dx,ds);}else if(c.look!=null){c.yaw+=(c.look-c.yaw)*Math.min(1,dt*1.5);}
     const sw=walk?Math.sin(T*7+c.ph)*0.45:0;U.legs[0].rotation.x=sw;U.legs[1].rotation.x=-sw;U.arms[0].rotation.x=-sw*0.6;
     if(c.radio>0){c.radio-=dt;U.arms[1].rotation.x=-2.5;U.arms[1].rotation.z=-0.6;}else{U.arms[1].rotation.x=sw*0.6;U.arms[1].rotation.z=0;}placeOnRoad(c.g,c.s,c.x,c.yaw);}}
-function updateCtrl(dt){const O=CT.S!=null?CTRL_OFF.get(CT.S):null;
+function updateCtrl(dt){if(CT.wantWin&&CT.st==='talk'&&(P.win[0]||0)>0.6){CT.wantWin=false;setTimeout(ctrlAsk,500);}
+  const O=CT.S!=null?CTRL_OFF.get(CT.S):null;
   // Polizist geht ans Fahrerfenster, solange kontrolliert wird
   updateCops(dt);
   for(const[S,o]of CTRL_OFF){if(!o.g.parent){CTRL_OFF.delete(S);continue;}const U=o.g.userData,T=performance.now()/1000;let ts=o.s,tx=o.x,yaw=-Math.PI/2,a0x=0,a0z=0,a1x=-0.35,a1z=0;
@@ -1497,6 +1498,12 @@ function sendBelt(){lastHand=myHand();if(NET.online&&NET.mode!=='choose')send({t
 // ================= EINGABE =================
 const keys={};let view='third',camPref='ego';const look={y:0,p:-0.08};let hornHold=null;
 const DRIVE_KEYS=['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+// Auswahl in Dialogen per Zahlentaste (Maus bleibt im Spiel gefangen); Touch: direkt antippen
+let UIOPT=null;
+addEventListener('keydown',e=>{if(!UIOPT||state!=='play'||e.target.tagName==='INPUT')return;const m=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+  if(e.code==='Escape'&&UIOPT.esc){e.preventDefault();e.stopImmediatePropagation();UIOPT.esc();return;}if(!m)return;const n=+m[1],o=n===0?(UIOPT.esc?{f:UIOPT.esc}:null):UIOPT.list[n-1];
+  if(o){e.preventDefault();e.stopImmediatePropagation();click();o.f();}},true);
+const numKey=i=>TOUCH?'':`<b style="display:inline-block;min-width:1.4em;padding:0 4px;margin-right:6px;border-radius:5px;background:#0004;text-align:center">${i}</b>`;
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='play'){if(e.code==='Escape'&&state==='pause')resume();return;}
   if(DRIVE_KEYS.includes(e.code))e.preventDefault();if(e.repeat)return;
   keys[e.code]=true;const drv=NET.mode==='drive';
@@ -1569,7 +1576,7 @@ let zoom=1;
 cvs.addEventListener('wheel',e=>{if(view==='third')tp.dist=clamp(tp.dist+e.deltaY*0.01,4,18);else if(view==='ego')zoom=clamp(zoom*(e.deltaY>0?0.87:1.15),1,5);},{passive:true});
 function applyZoom(){const f=view==='ego'?72/zoom:72;if(Math.abs(camera.fov-f)>0.01){camera.fov+= (f-camera.fov)*0.25;camera.updateProjectionMatrix();}}
 const tpOffset=()=>new V3(Math.sin(tp.yaw)*Math.cos(tp.pitch)*tp.dist,1+Math.sin(tp.pitch)*tp.dist,Math.cos(tp.yaw)*Math.cos(tp.pitch)*tp.dist);
-document.addEventListener('pointerlockchange',()=>{if(!locked()&&state==='play'&&!PH.open)pause();if(locked()&&PH.open)closePhone(true);});
+document.addEventListener('pointerlockchange',()=>{if(!locked()&&state==='play'&&!PH.open&&!UIOPT)pause();if(locked()&&PH.open)closePhone(true);});
 function updateTip(){const tip=$('tip');updateTouchUI();if(TOUCH){tip.style.display='none';return;}const show=state==='play'&&(view==='ego'||view==='foot')&&locked();$('cross').style.display=show?'block':'none';
   const o=show?pickCenter():null;if(o){const l=o.userData.label;tip.textContent=typeof l==='function'?l():l;tip.style.display='block';$('cross').style.background='#ffd75e';}else{tip.style.display='none';$('cross').style.background='#fffc';}
   if(state==='play'&&!locked()){tip.textContent='Klick ins Bild, um dich mit der Maus umzusehen';tip.style.display='block';}}
@@ -2691,12 +2698,12 @@ requestAnimationFrame(function frame(now){requestAnimationFrame(frame);const rdt
 let BAGH=[],HOLDF=0,eatT=-1,kasEv={S:null,t:0};
 function bagIn(){if(!BAGH.length){hold=null;setCarry();return;}cAct('bagIn',BAGH.join(','));msg(`🛍 Tüte in den Kofferraum gestellt (${BAGH.length} Sachen). Anklicken = etwas herausnehmen.`,3);BAGH=[];hold=null;setCarry();}
 function bagBox(){let d=$('bagBox');if(!d){d=document.createElement('div');d.id='bagBox';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,90vw);z-index:31;background:#fffdf5;color:#222;border-radius:14px;padding:14px;font:16px sans-serif;box-shadow:0 10px 30px #0009;border:3px solid #ddd';document.body.appendChild(d);}return d;}
-function closeBag(){const d=$('bagBox');if(d)d.style.display='none';if(state==='play')lockMouse();}
+function closeBag(){const d=$('bagBox');if(d)d.style.display='none';UIOPT=null;}
 function openBag(){const bag=CS.bag||[];if(!bag.length){msg('🛍 Die Tüte ist leer.');return;}if(hold){msg('Hände voll!');return;}const d=bagBox();
-  d.innerHTML='<b>🛍 Einkaufstüte</b><div style="font-size:12px;opacity:.6;margin-bottom:8px">Was nimmst du raus?</div>'+bag.map((fi,i)=>`<button class="btn small" data-i="${i}" style="display:block;width:100%;margin:4px 0;text-align:left;background:#${FOOD[fi][2].toString(16).padStart(6,'0')}33;color:#222">${FOOD[fi][0]}</button>`).join('')+'<button class="btn small gray" data-x="1" style="width:100%;margin-top:8px">Schließen</button>';
-  d.style.display='block';if(document.pointerLockElement)document.exitPointerLock();
-  d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();if(b.dataset.x){closeBag();return;}const i=+b.dataset.i,fi=bag[i];if(hold){closeBag();return;}
-    cAct('bagTake',i,fi);hold='food';HOLDF=fi;setCarry();closeBag();msg(`${FOOD[fi][0]} in der Hand – Klick = essen.`,2.5);});}
+  d.innerHTML='<b>🛍 Einkaufstüte</b><div style="font-size:12px;opacity:.6;margin-bottom:8px">Was nimmst du raus?</div>'+bag.map((fi,i)=>`<button class="btn small" data-i="${i}" style="display:block;width:100%;margin:4px 0;text-align:left;background:#${FOOD[fi][2].toString(16).padStart(6,'0')}33;color:#222">${i<9?numKey(i+1):''}${FOOD[fi][0]}</button>`).join('')+'<button class="btn small gray" data-x="1" style="width:100%;margin-top:8px">'+(TOUCH?'':numKey(0))+'Schließen'+(TOUCH?'':' (Esc)')+'</button>';
+  d.style.display='block';const pick=i=>{const fi=bag[i];if(hold||fi==null){closeBag();return;}cAct('bagTake',i,fi);hold='food';HOLDF=fi;setCarry();closeBag();msg(`${FOOD[fi][0]} in der Hand – Klick = essen.`,2.5);};
+  UIOPT={list:bag.slice(0,9).map((_,i)=>({f:()=>pick(i)})),esc:closeBag};
+  d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();if(b.dataset.x){closeBag();return;}pick(+b.dataset.i);});}
 function eatHeld(){if(eatT>=0)return;eatT=0;const fi=HOLDF;if(AC){const n=AC.currentTime;for(let i=0;i<4;i++)noise(n+i*0.22,0.1,0.08,1500,sfx);}
   send({t:'crash',eat:fi,car:carId(),n:save.name||'Jemand'});setTimeout(()=>{if(hold==='food'){hold=null;setCarry();}eatT=-1;carryG.position.set(0.28,-0.28,-0.55);eatFood(FOOD[fi]);},1100);}
 function onEat(m){const w=walkers.get(m.from);if(w){w.eatT=1.4;w.hf=m.eat;}if(m.car===carId()&&NET.mode!=='choose')msg(`😋 ${m.n} isst ${FOOD[m.eat][0]}.`,2.5);}
