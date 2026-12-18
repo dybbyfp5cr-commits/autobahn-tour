@@ -592,7 +592,7 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
 const CTRLQ=new URLSearchParams(location.search).get('ctrl'),CTRL_OFF=new Map(),CT={st:'',S:null,done:new Set(),t:0};
 function ctrlAt(S){return S!=null&&(CTRLQ!=null?CTRLQ==='1':save.set.ctrl!==false&&hash01(S*0.517+3.3)<0.10);}
 // Umleitung über den Platz: Ausfahrt → links am Tankdach vorbei → Mitte (Kontrollstelle) → Auffahrt
-function detourX(u){if(u<280)return rampOut(u);if(u<540)return 35+1.5*smo((u-280)/20)-1.5*smo((u-520)/20);return rampIn(u);}
+function detourX(u){if(u<280)return rampOut(u);if(u<540)return 35+2.5*smo((u-280)/22)-2.5*smo((u-518)/22);return rampIn(u);}
 // Verkehr: vor der Sperrung auf die rechte Spur, dann über den Platz (Spur x≈36,5), langsam an der Kontrolle vorbei
 function ctrlTX(v){const S=restNear(v.s);if(!ctrlAt(S))return null;const u=v.s-S;return u>=-10&&u<830?detourX(u):null;}
 function ctrlLim(v){const S=restNear(v.s);if(!ctrlAt(S))return null;const u=v.s-S;if(u<-320||u>830)return null;return u<-120?22:u<0?17:u<260?14:u<540?8:15;}
@@ -617,7 +617,7 @@ function ctrlChunk(grp,S,at,k){const cone=(u,x)=>{if(!at(u))return;const c=makeC
     for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(3,0.55),new THREE.MeshBasicMaterial({map:ct.tex}));p.position.set(sd*1.02,1.4,0.4);p.rotation.y=sd*Math.PI/2;m.add(p);}
     placeOnRoad(m,S+470,51.4,0);grp.add(m);breakdowns.push({k,s:S+470,x:51.4,v:0,type:'sprinter',len:6,w:2,active:true,mesh:m,police:true,fixed:true});}
   [[396,48.6,1.6],[405,49.2,2.2],[413,48.8,-1.4],[430,49.4,1.2],[438,48.9,2.6],[455,49.3,-1.8],[478,49.6,1.0],[384,48.5,0.4],[452,40.2,-1.2]].forEach(([u,x,y])=>{if(!at(u))return;const g=makeCop();placeOnRoad(g,S+u,x,y);grp.add(g);});
-  for(let u=362;u<=482;u+=10)cone(u,39.6);
+  for(let u=362;u<=482;u+=10)cone(u,40.4);
   if(at(420)){const g=makeCop();grp.add(g);CTRL_OFF.set(S,{g,s:S+420,x:42.6});placeOnRoad(g,S+420,42.6,-Math.PI/2);
     const sg=new THREE.Group(),red=new THREE.Mesh(new THREE.CircleGeometry(0.4,24),new THREE.MeshBasicMaterial({color:0xd01818,side:THREE.DoubleSide})),wt=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.16),new THREE.MeshBasicMaterial({map:signTex('HALT POLIZEI','#fff','#d01818'),side:THREE.DoubleSide}));
     red.position.y=2.1;wt.position.set(0,2.1,0.01);sg.add(red,wt);bx(sg,0.06,2,0.06,0,1,-0.02,lam(0x8a8f96));placeOnRoad(sg,S+412,41.0,0);grp.add(sg);}}
@@ -1234,7 +1234,7 @@ function initTraffic(){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);tra
 function vehAI(v,dt){
   // Unfallwagen werden nach kurzer Zeit auf den Standstreifen geschoben (blockieren keine Spur) und später abgeschleppt
   if(v.wreck){v.v=0;v.brk=false;v.bl=2;v.wT=(v.wT||0)+dt;if(v.wT>5){v.lane=3;v.x+=(7.6-v.x)*Math.min(1,dt*0.6);}if(v.wT>45&&Math.abs(v.s-P.s)>150)spawn(v);return;}let gap=1e9,lv=0,isP=false;
-  const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||Math.abs(o.x-v.x)>=(w+v.w)/2+0.3)return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
+  const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||(!(v.cd&&o.cd)&&Math.abs(o.x-v.x)>=(w+v.w)/2+0.3))return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
   for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const d of drivers)see(d,1.85,d===P?4.6:10,d===P);for(const o of OBST)see(o,o.w,o.len,false);
   let target=v.vt;
   if(v.tail&&isP&&gap<200)target=P.v+clamp((gap-7)*0.7,-12,25);
@@ -1270,14 +1270,14 @@ function vehAI(v,dt){
     else if(!obstIn(v.home,v.s-v.len-12,80)){v.hT=(v.hT??1.6)-dt;v.bl=v.home<v.lane?-1:1;
       if(v.hT<=0){if(laneSafe(v.home,v)){v.lane=v.home;v.home=null;v.bT2=1.2;v.bdir=v.bl;v.pend=null;v.lcCd=5;}v.hT=1.2;}}}
   if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min((v.panicT>0?7:9)*dt,v.v-target);v.v=Math.max(0,v.v);
-  v.s+=v.v*dt;const ctx=ctrlTX(v);if(ctx!=null){v.lane=2;v.home=null;v.pend=null;v.x+=(ctx-v.x)*Math.min(1,dt*3);}else v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
+  v.s+=v.v*dt;const ctx=ctrlTX(v);v.cd=ctx!=null;if(ctx!=null){v.lane=2;v.home=null;v.pend=null;v.x+=(ctx-v.x)*Math.min(1,dt*3);}else v.x+=(LANE_X[v.lane]-v.x)*Math.min(1,dt*1.2);}
 // Fahrzeuge untereinander: auseinanderschieben, bei hartem Aufprall bleiben beide mit Warnblinker stehen
 function trafficCollide(){const L=[...traffic.filter(v=>v.active),...localVeh,...breakdowns];
   for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j];const ds=b.s-a.s;if(Math.abs(ds)>12)continue;
     const os=(a.len+b.len)/2-Math.abs(ds),ox=(a.w+b.w)/2-Math.abs(b.x-a.x);if(os<=0||ox<=0)continue;
     const back=ds>0?a:b,front=ds>0?b:a,rel=back.v-front.v,fixF=breakdowns.includes(front)||front.wreck,fixB=breakdowns.includes(back)||back.wreck;
     if(os/(a.len+b.len)<ox/(a.w+b.w)){if(!fixB)back.s=front.s-(a.len+b.len)/2-0.05;
-      if(rel>7){if(!fixB&&traffic.includes(back))wreckVeh(back);if(!fixF&&traffic.includes(front))wreckVeh(front);}
+      if(rel>7&&!back.cd&&!front.cd){if(!fixB&&traffic.includes(back))wreckVeh(back);if(!fixF&&traffic.includes(front))wreckVeh(front);}
       else{const m=(back.v+front.v)/2;if(!fixB)back.v=m-0.5;if(!fixF)front.v=m+0.5;}}
     else{const sg=Math.sign(b.x-a.x)||1;if(!breakdowns.includes(a)&&!a.wreck)a.x-=sg*ox/2;if(!breakdowns.includes(b)&&!b.wreck)b.x+=sg*ox/2;}}}}
 // Seltene Notbremsung vor einem Fahrer (gut an den Bremslichtern zu erkennen)
@@ -1982,14 +1982,18 @@ function startPour(kind,bd){if(pourT>=0)return;pourKind=kind;pourBd=bd||null;pou
 function finishPour(){const k=pourKind;
   if(k==='cool'){hold=null;setCarry();cAct('fill');msg('💧 Kühlwasser aufgefüllt! Alles zumachen, einsteigen und weiter.',3);}
   else if(k==='fuel'){cAct('refuel');cAct('canF',0);fuelOk('⛽ Kanister eingefüllt – Tank voll!');msg('⛽ Vollgetankt! Der Kanister ist jetzt leer. Zurück in den Kofferraum, Verschluss zudrehen, Deckel zu.',3.5);}
-  else if(pourBd&&!pourBd.fixed){if(k==='bdfuel')cAct('canF',0);if(k==='bdcool'){hold=null;setCarry();}pourBd.fixed=true;pourBd.v=0;bonus(250,'🤝 Pannenhilfe geleistet! Der Fahrer bedankt sich');}}
+  else if(pourBd&&!pourBd.fixed){if(k==='bdfuel')cAct('canF',0);if(k==='bdcool'){hold=null;setCarry();}pourBd.fixed=true;pourBd.v=0;const bb=pourBd;bonus(90+Math.floor(Math.random()*411),'🤝 Pannenhilfe geleistet! Der Fahrer bedankt sich');
+    setTimeout(()=>{bdOpen(bb,false);if(AC)for(const d of[0,0.22]){tone(392,AC.currentTime+d,0.13,'square',0.07,sfx);tone(494,AC.currentTime+d,0.13,'square',0.07,sfx);}},900);}}
 function hitEngine(){if(!CS.hood)return;if(hold!=='ham'){msg(CS.rough>0?'Der Motor stottert… Vielleicht hilft ein Hammer aus dem Kofferraum.':'Der Motor sieht gut aus.');return;}
   if(hitT>=0)return;hitT=0;const r=CS.rough;if(AC){tone(900,AC.currentTime,0.08,'square',0.09,sfx);tone(1370,AC.currentTime,0.18,'triangle',0.06,sfx);}shake=Math.max(shake,0.15);
   cAct('hit');msg(r>1?'🔨 KLONK! Er stottert noch ein bisschen…':r===1?'🔨 KLONK! … Der Motor läuft wieder rund! 🎉':'🔨 KLONK. Läuft doch eigentlich.',2);}
 // Pannenfahrzeuge: anklicken und mit Wasser bzw. Kanister helfen
-function bdLabel(b){if(b.fixed)return 'Läuft wieder – danke!';const need=b.prob==='cool'?'bottle':'can';
+// Pannenauto: erst Motorhaube bzw. Tankdeckel öffnen, dann einfüllen
+function bdOpen(b,on){b.open=on;if(on&&!b.lid){const T=VT[b.type],g=new THREE.Group(),m=lam(0x2a2d33);if(b.prob==='cool'){g.position.set(0,b.type==='sprinter'?1.12:0.92,-T.len/2+1.35);bx(g,T.w*0.82,0.04,1.1,0,0,-0.55,m);g.rotation.x=0.95;}
+  else{g.position.set(T.w/2+0.01,0.78,T.len*0.3);bx(g,0.02,0.17,0.17,0.02,0,0.085,m);g.rotation.y=-1.3;}b.mesh.add(g);b.lid=g;}if(b.lid)b.lid.visible=on;if(AC)tone(on?180:240,AC.currentTime,0.12,'square',0.05,sfx);}
+function bdLabel(b){if(b.fixed)return 'Läuft wieder – danke!';const need=b.prob==='cool'?'bottle':'can';if(!b.open)return b.prob==='cool'?'🌡 Panne: Motor überhitzt – Motorhaube öffnen':'⛽ Panne: Sprit leer – Tankdeckel öffnen';
   return (b.prob==='cool'?'🌡 Panne: Kühlwasser leer':'⛽ Panne: Sprit leer')+(hold===need?' – jetzt helfen!':b.prob==='cool'?' (Wasserflasche mitbringen)':' (Benzinkanister mitbringen)');}
-function helpBd(b){if(b.fixed||!foot.on)return;const need=b.prob==='cool'?'bottle':'can';if(hold!==need){msg('Dafür brauchst du '+(need==='can'?'einen Benzinkanister':'eine Wasserflasche')+' aus deinem Kofferraum.');return;}if(need==='can'&&!CS.canF){msg('⛽ Der Kanister ist leer – er wird an der Tankstelle mit aufgefüllt.',3);return;}startPour(need==='can'?'bdfuel':'bdcool',b);}
+function helpBd(b){if(b.fixed||!foot.on)return;if(!b.open){bdOpen(b,true);msg(b.prob==='cool'?'🔧 Motorhaube offen – jetzt Kühlwasser (Wasserflasche) einfüllen.':'⛽ Tankdeckel offen – jetzt mit dem Benzinkanister einfüllen.',3);return;}const need=b.prob==='cool'?'bottle':'can';if(hold!==need){msg('Dafür brauchst du '+(need==='can'?'einen Benzinkanister':'eine Wasserflasche')+' aus deinem Kofferraum.');return;}if(need==='can'&&!CS.canF){msg('⛽ Der Kanister ist leer – er wird an der Tankstelle mit aufgefüllt.',3);return;}startPour(need==='can'?'bdfuel':'bdcool',b);}
 function placeTri(){const lx=foot.x-Math.sin(look.y)*1.8,lz=foot.z-Math.cos(look.y)*1.8;hold=null;setCarry();cAct('place',P.s-lz,clamp(P.x+lx,RAIL_L+0.3,RAIL_R-0.3));msg('⚠ Warndreieck aufgestellt.',1.5);}
 function pourWater(){if(CS.cool){msg('Der Kühlwasserbehälter ist voll.');return;}if(!CS.hood)return;if(hold!=='bottle'){msg('Du brauchst eine Wasserflasche aus dem Kofferraum.');return;}startPour('cool');}
 const openList=()=>[CS.door.some(x=>x)&&'Tür',CS.hood&&'Motorhaube',CS.trunk&&'Kofferraum',CS.cap&&'Tankdeckel'].filter(Boolean).join(', ');
