@@ -783,11 +783,13 @@ const P={s:0,x:0,v:100/3.6,yaw:0,steer:0,len:4.6,w:1.85,belt:false,alive:true,di
   win:[0,0,0,0],winDir:[0,0,0,0],childLock:false,heat:[0,0],myT:24,beltT:0,ejectT:0,inited:false,fates:new Set(),cab:22,acT:0,runT:0,startPts:0,over:false,overT:0,lastHit:null};
 let meOut=false;
 const rig=new THREE.Group();scene.add(rig);let exterior=null;
-const SEATS=[new V3(-0.38,1.29,0.25),new V3(0.38,1.29,0.25),new V3(-0.4,1.26,1.3),new V3(0.4,1.26,1.3)];
+const SEATS=[new V3(-0.38,1.29,0.25),new V3(0.38,1.29,0.25),new V3(-0.4,1.26,1.12),new V3(0.4,1.26,1.12)];
 const EYE=SEATS[0].clone();
 const interior=new THREE.Group();rig.add(interior);
 const clickables=[];
-const M={dash:lam(0x30343b),plast:lam(0x454b55),seat:lam(0x3d4452),trim:lam(0x5a606b),floor:lam(0x2a2d33)};
+// Innenraum-Materialien mit Struktur (Stoff, Teppich, Narbung) statt einfarbig grau
+function noiseTex(base,amp,n=64,f){const t=canvasTex(n,n),c=t.ctx;c.fillStyle=base;c.fillRect(0,0,n,n);const im=c.getImageData(0,0,n,n),d=im.data;for(let i=0;i<d.length;i+=4){const v=(Math.random()-0.5)*amp;d[i]+=v;d[i+1]+=v;d[i+2]+=v;}c.putImageData(im,0,0);if(f)f(c,n);t.tex.wrapS=t.tex.wrapT=THREE.RepeatWrapping;return t.tex;}
+const M={dash:new THREE.MeshLambertMaterial({map:noiseTex('#26282d',10)}),plast:lam(0x2c2e33),seat:new THREE.MeshLambertMaterial({map:noiseTex('#3b4150',26)}),trim:new THREE.MeshLambertMaterial({map:noiseTex('#7a6d60',14)}),floor:new THREE.MeshLambertMaterial({map:noiseTex('#2a2420',34)})};
 function canvasTex(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;return{cv,ctx:cv.getContext('2d'),tex};}
 function screenPlane(ct,w,h,x,y,z,tilt=-0.2){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex}));m.position.set(x,y,z);m.rotation.x=tilt;interior.add(m);return m;}
 const ICONS={};
@@ -808,23 +810,23 @@ bx(interior,0.34,0.42,0.1,0.06,0.86,-0.66,M.plast);
 bx(interior,0.3,0.2,0.02,0.06,0.85,-0.618,lam(0x15171b));
 bx(interior,0.24,0.22,0.75,0.02,0.45,-0.1,M.plast);
 bx(interior,1.76,0.05,3.0,0,0.3,0.4,M.floor);bx(interior,1.76,0.45,0.05,0,0.5,-1.1,M.floor);
-const rearWall=[bx(interior,1.76,0.6,0.05,0,0.6,2.0,M.trim),bx(interior,1.76,0.04,0.45,0,1.25,1.8,M.trim)];
+const rearWall=[bx(interior,1.76,0.6,0.05,0,0.6,1.49,M.trim),bx(interior,1.6,0.03,0.1,0,0.93,1.44,M.plast)];
 const doorTrim=[[],[],[],[]];// Türverkleidung innen: verschwindet, wenn die Tür offen ist
 for(const sd of[-1,1]){const f=sd<0?0:1,r=sd<0?2:3;doorTrim[f].push(bx(interior,0.08,0.68,1.05,sd*0.88,0.62,0.0,M.trim),bx(interior,0.12,0.05,0.55,sd*0.81,0.86,0.0,M.plast));
   doorTrim[r].push(bx(interior,0.08,0.68,0.85,sd*0.88,0.62,1.1,M.trim),bx(interior,0.12,0.05,0.45,sd*0.81,0.86,1.1,M.plast));
-  bx(interior,0.08,0.35,0.6,sd*0.88,0.47,-0.8,M.trim);bx(interior,0.08,1.35,0.5,sd*0.88,0.98,1.78,M.trim);
+  bx(interior,0.08,0.35,0.6,sd*0.88,0.47,-0.8,M.trim);bx(interior,0.08,1.0,0.12,sd*0.86,1.1,1.43,M.trim);
   // Lücken neben dem Armaturenbrett schließen (Seitenverkleidung + kleines Dreiecksfenster)
   bx(interior,0.08,0.5,0.66,sd*0.88,0.86,-0.8,M.trim);bx(interior,0.1,0.06,0.66,sd*0.86,1.1,-0.8,M.plast);
   const qg=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.5),new THREE.MeshLambertMaterial({color:0x88aacc,transparent:true,opacity:0.18,depthWrite:false,side:THREE.DoubleSide}));qg.rotation.y=Math.PI/2;qg.position.set(sd*0.875,1.36,-0.8);interior.add(qg);
   // Türgriffe, Lautsprecher, Ablagefächer
   bx(interior,0.03,0.04,0.12,sd*0.835,0.95,-0.25,lam(0x8a919c));bx(interior,0.02,0.16,0.16,sd*0.835,0.45,-0.2,lam(0x1a1c20));bx(interior,0.07,0.06,0.35,sd*0.82,0.38,0.05,M.plast);bx(interior,0.07,0.06,0.3,sd*0.82,0.4,1.15,M.plast);}
-bx(interior,1.76,0.05,2.0,0,1.62,0.45,lam(0x9a9690));bx(interior,1.76,0.08,0.1,0,1.58,-0.56,M.plast);
+bx(interior,1.76,0.05,1.95,0,1.62,0.5,new THREE.MeshLambertMaterial({map:noiseTex('#cfc6b4',12)}));// Dachhimmelbx(interior,1.76,0.08,0.1,0,1.58,-0.56,M.plast);
 for(const sd of[-1,1]){const a=bx(interior,0.07,0.8,0.07,sd*0.8,1.3,-0.7,M.plast);a.rotation.x=-0.62;a.rotation.z=sd*0.1;bx(interior,0.07,0.7,0.12,sd*0.86,1.27,0.55,M.plast);
   // Sonnenblenden, Haltegriffe
   const sv=bx(interior,0.36,0.015,0.17,sd*0.4,1.585,-0.43,lam(0x8d8a84));sv.rotation.x=0.1;bx(interior,0.03,0.03,0.18,sd*0.8,1.5,0.15,M.plast);}
 bx(interior,0.16,0.02,0.1,0,1.6,0.1,lam(0xe8e4d8)); // Innenlicht
 // Sitze mit Wangen, Mittelbahn, Kopfstützen-Stangen
-const seatMid=lam(0x2b303a),seatSeam=lam(0x6b7280);
+const seatMid=new THREE.MeshLambertMaterial({map:noiseTex('#2c3140',22,64,(c,n)=>{c.strokeStyle='#4a5266';c.lineWidth=1;for(let i=0;i<n;i+=6){c.beginPath();c.moveTo(0,i);c.lineTo(n,i);c.stroke();}c.fillStyle='#8a2b2b';c.fillRect(4,0,3,n);c.fillRect(n-7,0,3,n);})}),seatSeam=lam(0x8a7f70);
 for(const sx of[-0.38,0.38]){bx(interior,0.5,0.14,0.55,sx,0.5,0.25,M.seat);bx(interior,0.26,0.02,0.5,sx,0.575,0.25,seatMid);
   for(const s2 of[-1,1]){bx(interior,0.08,0.08,0.52,sx+s2*0.22,0.6,0.25,M.seat);}
   const back=new THREE.Group();back.position.set(sx,0.92,0.6);back.rotation.x=0.12;interior.add(back);
@@ -837,8 +839,8 @@ for(const sx of[-0.38,0.38]){bx(interior,0.5,0.14,0.55,sx,0.5,0.25,M.seat);bx(in
   back.children.forEach(c=>{c.userData={label:()=>'🫨 Am Sitz rütteln',fn:()=>prank('shake',fi),on:behind};clickables.push(c);});
   hr.userData={label:()=>'🙈 Von hinten die Augen zuhalten',fn:()=>prank('eyes',fi),on:behind};clickables.push(hr);
 }
-bx(interior,1.5,0.14,0.55,0,0.5,1.35,M.seat);bx(interior,1.5,0.7,0.13,0,0.9,1.7,M.seat);
-for(const x of[-0.42,0,0.42]){bx(interior,0.36,0.02,0.48,x,0.575,1.35,seatMid);bx(interior,0.34,0.6,0.02,x,0.92,1.63,seatMid);bx(interior,0.24,0.16,0.09,x,1.33,1.72,M.seat);}
+bx(interior,1.5,0.14,0.5,0,0.5,1.12,M.seat);{const rb=bx(interior,1.5,0.62,0.1,0,0.86,1.4,M.seat);rb.rotation.x=0.1;}
+for(const x of[-0.42,0,0.42]){bx(interior,0.36,0.02,0.44,x,0.575,1.12,seatMid);const sm=bx(interior,0.34,0.54,0.02,x,0.86,1.345,seatMid);sm.rotation.x=0.1;bx(interior,0.22,0.14,0.07,x,1.25,1.42,M.seat);}
 // Pedale
 for(const[x,w,k]of[[-0.5,0.06,''],[-0.38,0.09,'brk'],[-0.26,0.1,'gas']]){const p=bx(interior,w,0.1,0.02,x,0.42,-0.75,lam(0x222428));p.rotation.x=-0.5;
   if(k){p.userData={label:k==='gas'?'Gaspedal: Vollgas geben 😈':'Bremspedal: voll bremsen 😈',fn:()=>act('pedal',k)};clickables.push(p);}}
@@ -851,16 +853,18 @@ let gloveOpen=false;
 gLid.userData={label:()=>gloveOpen?'Handschuhfach schließen':'Handschuhfach öffnen',fn:()=>act('glove',0)};clickables.push(gLid);
 manualM.userData={label:'📖 Handbuch lesen',fn:()=>toggleManual()};clickables.push(manualM);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),lam(0x1b1d21));knob.position.set(0.05,0.79,-0.37);interior.add(knob);
+// Zierleisten: Holzoptik Beifahrerseite, Alu-Leiste quer
+{const wt=noiseTex('#6b4226',18,64,(c,n)=>{c.strokeStyle='#4a2c18';for(let i=0;i<n;i+=5){c.beginPath();c.moveTo(0,i+Math.random()*2);c.bezierCurveTo(n/3,i+3,2*n/3,i-3,n,i+Math.random()*2);c.stroke();}});bx(interior,0.55,0.07,0.01,0.5,0.9,-0.655,new THREE.MeshLambertMaterial({map:wt}));bx(interior,0.3,0.07,0.01,-0.7,0.9,-0.655,new THREE.MeshLambertMaterial({map:wt}));bx(interior,1.7,0.012,0.012,0,1.003,-0.665,lam(0xb8bec6));}
 // Lüftungsdüsen (Klimaanlage)
 for(const[x,y]of[[-0.76,0.97],[-0.17,0.96],[0.29,0.96],[0.76,0.97]]){bx(interior,0.11,0.06,0.02,x,y,-0.655,lam(0x15171b));
   for(let i=0;i<3;i++)bx(interior,0.1,0.006,0.025,x,y-0.018+i*0.018,-0.65,lam(0x6b7280));}
 // Becherhalter mit Becher
 // Becherhalter: vorne zwei in der Mittelkonsole, hinten zwei in der Armlehne
-const SLOTS=[new V3(0.02,0.56,-0.2),new V3(0.02,0.56,-0.115),new V3(-0.045,0.63,1.2),new V3(0.045,0.63,1.2)];
-bx(interior,0.16,0.06,0.42,0,0.6,1.3,M.seat);
+const SLOTS=[new V3(0.02,0.56,-0.2),new V3(0.02,0.56,-0.115),new V3(-0.045,0.63,1.0),new V3(0.045,0.63,1.0)];
+bx(interior,0.16,0.06,0.38,0,0.6,1.1,M.seat);
 for(const p of SLOTS){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.006,6,16),lam(0x8a919c));ring.rotation.x=Math.PI/2;ring.position.set(p.x,p.y+0.003,p.z);interior.add(ring);}
 // Gurtschlösser an jedem Platz: eigenes = an-/abschnallen, fremdes = den anderen abschnallen
-[[-0.11,0.6,0.5],[0.11,0.6,0.5],[-0.14,0.6,1.58],[0.14,0.6,1.58]].forEach(([x,y,z],i)=>button(0.045,0.06,0.045,x,y,z,0xb81c1c,
+[[-0.11,0.6,0.5],[0.11,0.6,0.5],[-0.14,0.6,1.33],[0.14,0.6,1.33]].forEach(([x,y,z],i)=>button(0.045,0.06,0.045,x,y,z,0xb81c1c,
   ()=>`Gurtschloss Platz ${i+1}: `+(i===mySeat()?(P.belt?'abschnallen':'anschnallen'):'jemanden abschnallen 😈'),()=>buckle(i),['⛓','#b81c1c','#ffffff'],'y'));
 // Aussteige-Knopf an jeder Tür
 [[-1,0.05],[1,0.05],[-1,1.15],[1,1.15]].forEach(([sd,z],i)=>button(0.03,0.05,0.08,sd*0.835,0.93,z-0.3,0x2f7d3a,()=>i===mySeat()?'🚪 Aussteigen':`Tür von Platz ${i+1}`,()=>{if(i===mySeat())exitCar();else msg('Das ist nicht deine Tür.');}));
@@ -2457,7 +2461,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
   if(!CS.rough&&P.v>15&&P.alive){P.roughT=(P.roughT??rnd(300,650))-dt;if(P.roughT<=0){CS.rough=2+Math.floor(Math.random()*4);P.roughT=rnd(300,650);P.coolMsgT=0;}}
   if(CS.rough>0){st.acc*=0.45;st.vmax=Math.min(st.vmax,90/3.6);}
   if(P.alive){
-    let thr=ctl&&(keys.KeyW||keys.ArrowUp);const isOpen=CS.door.some(x=>x)||CS.hood||CS.trunk||CS.cap;
+    let thr=ctl&&(keys.KeyW||keys.ArrowUp);const isOpen=CS.door.some(x=>x)||CS.hood||CS.trunk;// offene Tankklappe/Zapfhahn: Fahren erlaubt (reißt dann ab)
     if(thr&&CS.rough>0&&Math.random()<0.12)thr=false;// Motor stottert
     if(thr&&(isOpen||P.engOff||CS.fuel<=0)){thr=false;if(!P.noStartT||performance.now()-P.noStartT>2500){P.noStartT=performance.now();
       msg(P.engOff?'🌡 Motor überhitzt – erst Kühlwasser nachfüllen!':CS.fuel<=0?'⛽ Tank leer – Kanister aus dem Kofferraum holen!':'🚫 Auto fährt nicht los: '+openList()+' offen.',2.2);}}
@@ -2466,7 +2470,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
     let a=thr?st.acc*(1-Math.pow(P.v/st.vmax,2)):-(0.3+0.0003*P.v*P.v);if(br)a-=st.brake;if(hb)a-=11;
     // Rastplatz (abseits der Autobahn): frei fahren mit echtem Wendekreis, rückwärts erlaubt (S im Stand)
     const fz=freeZone();
-    if(P.v<=0.05&&br&&!thr&&!hb)P.v=Math.max(fz?-3.5:-2.8,P.v-2.5*dt);// rückwärts: überall langsam erlaubt (z. B. vor einer Sperrung), umdrehen nur auf dem Rastplatz
+    if(P.v<=0.05&&br&&!thr&&!hb&&!isOpen&&!P.engOff&&CS.fuel>0)P.v=Math.max(fz?-3.5:-2.8,P.v-2.5*dt);// rückwärts: überall langsam erlaubt (z. B. vor einer Sperrung), umdrehen nur auf dem Rastplatz
     else if(P.v<0)P.v=Math.min(0,P.v+(thr||hb?7:br?0.4:1.5)*dt);
     else P.v=clamp(P.v+a*dt,VMIN,st.vmax*1.02);
     if(foot.on)P.v=P.v>0?Math.max(0,P.v-7*dt):Math.min(0,P.v+7*dt);
