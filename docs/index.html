@@ -966,12 +966,12 @@ function updateLightKnob(dt){const a=LM_ANG[lightMode()];lightKnob.rot.rotation.
   egoBeam.intensity=on&&NIGHT>0.2&&!meOut?70*NIGHT:0;}
 const egoBeam=new THREE.SpotLight(0xfff0d0,0,80,0.42,0.6,1);egoBeam.position.set(0,0.7,-2.3);egoBeam.target.position.set(0,0,-30);rig.add(egoBeam,egoBeam.target);
 // Lenkstockhebel wie im echten Auto: rechts Scheibenwischer, links Blinker (hoch = rechts, runter = links, Mitte = aus; Spitze = Lichthupe)
-const wiperStalk=button(0.24,0.032,0.032,-0.2,0.965,-0.47,0x24262b,()=>`Scheibenwischer: ${WIPN[WEA.mode]} (klicken zum Umschalten)`,()=>act('wiper',0));
+const wiperStalk=button(0.26,0.034,0.034,-0.2,1.0,-0.44,0x5a5f68,()=>`Scheibenwischer: ${WIPN[WEA.mode]} (klicken zum Umschalten)`,()=>act('wiper',0));
 function stalkIcon(draw){const t=canvasTex(64,64),c=t.ctx;c.fillStyle='#24262b';c.fillRect(0,0,64,64);c.fillStyle='#fff';c.strokeStyle='#fff';c.lineWidth=4;c.lineCap='round';draw(c);return new THREE.MeshBasicMaterial({map:t.tex});}
 {const p=new THREE.Mesh(new THREE.PlaneGeometry(0.045,0.045),stalkIcon(c=>{c.beginPath();c.moveTo(8,20);c.quadraticCurveTo(26,8,40,20);c.stroke();c.beginPath();c.moveTo(14,30);c.quadraticCurveTo(28,20,40,30);c.stroke();c.fillRect(30,40,4,16);c.beginPath();c.arc(32,40,6,Math.PI,0);c.fill();}));
-  p.position.set(-0.11,0.965,-0.453);interior.add(p);p.userData=wiperStalk.userData;clickables.push(p);}// Wischer-Symbol auf dem Hebelende
-var blinkStalk=(()=>{const g=new THREE.Group();g.position.set(-0.45,0.965,-0.47);interior.add(g);const arm=new THREE.Group();g.add(arm);
-  const dark=lam(0x24262b),m=bx(arm,0.26,0.032,0.032,-0.13,0,0,dark);
+  p.position.set(-0.1,1.0,-0.421);interior.add(p);p.userData=wiperStalk.userData;clickables.push(p);}// Wischer-Symbol auf dem Hebelende
+var blinkStalk=(()=>{const g=new THREE.Group();g.position.set(-0.45,1.0,-0.44);interior.add(g);const arm=new THREE.Group();g.add(arm);
+  const dark=lam(0x5a5f68),m=bx(arm,0.26,0.032,0.032,-0.13,0,0,dark);
   const ic=new THREE.Mesh(new THREE.PlaneGeometry(0.05,0.05),stalkIcon(c=>{c.font='bold 26px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#3fdc5a';c.fillText('⇧',18,18);c.fillText('⇩',18,46);c.fillStyle='#fff';c.font='bold 18px sans-serif';c.fillText('R',46,18);c.fillText('L',46,46);}));
   ic.position.set(-0.2,0,0.017);arm.add(ic);
   const tip=bx(arm,0.03,0.04,0.04,-0.27,0,0,lam(0x3a3d44));
