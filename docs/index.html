@@ -1565,7 +1565,10 @@ function collide(){
     if(os/(o.len+P.len)<ox/(o.w+P.w)){
       if(ds>0){const rel=P.v-o.v;P.s=o.s-(o.len+P.len)/2-0.05;const nv=(P.v+o.v*m)/(1+m);P.v=Math.max(0,nv-Math.abs(rel)*0.15);o.v=nv+Math.abs(rel)*0.1/m;crash(Math.abs(rel)*3.6,false);}
       else{const rel=o.v-P.v;P.s=o.s+(o.len+P.len)/2+0.05;P.v+=Math.abs(rel)*0.6;o.v=P.v-1.5;crash(Math.abs(rel)*3.6,true);}
-    }else{const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*1.5+5;P.x=o.x-Math.sign(dx)*((o.w+P.w)/2+0.05);P.yaw=-P.yaw*0.4;if(!breakdowns.includes(o))o.x+=Math.sign(dx)*0.25;crash(imp,false);}}
+    }else{const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*1.5+5;P.x=o.x-Math.sign(dx)*((o.w+P.w)/2+0.05);P.yaw=-P.yaw*0.4;if(!breakdowns.includes(o))o.x+=Math.sign(dx)*0.25;crash(imp,false);}
+    // Sicherheitsnetz: liefert ein Zusammenstoß ungültige Werte, eigene Position zurücksetzen und das Fahrzeug entfernen (statt Endlos-Zittern)
+    if(![P.s,P.x,P.v,P.yaw,o.x,o.s,o.v].every(Number.isFinite)){diag('N',new Error('Kollision ungültig: '+o.type+' x='+o.x+' s='+o.s+' v='+o.v+' w='+o.w+' len='+o.len+' m='+m+' ds='+ds+' dx='+dx));
+      P.s=goodP.s;P.x=goodP.x;P.yaw=goodP.yaw;P.v=Number.isFinite(goodP.v)?goodP.v:0;if(!rem.has(o)){o.active=false;if(o.mesh)o.mesh.visible=false;}}}
   for(const b of breakdowns)if(!b.fixed)b.v=0;}
 function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if(wsG.visible)shatter();
   addNews(`Schwerer Unfall: ${mySeat()?'Mitfahrer':'Fahrer'} ${save.name||''} fliegt bei ${Math.round(kmh)} km/h durch die Frontscheibe${P.belt?' – trotz Gurt':' – nicht angeschnallt'}. Nicht überlebt.`,true);rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(EYE.x,1.25,EYE.z-1.25)));
@@ -2876,7 +2879,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns,NZ,pumpClick,nozClick,payCash,addCart,FOOD,TK,foot,take,openBag,eatHeld,getHold:()=>hold,exitCar,pickCenter,JOB,jobAccept,drawPhone};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns,NZ,pumpClick,nozClick,payCash,addCart,FOOD,TK,foot,take,openBag,eatHeld,getHold:()=>hold,exitCar,pickCenter,JOB,jobAccept,drawPhone,placeItem,pickCone,collide};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
