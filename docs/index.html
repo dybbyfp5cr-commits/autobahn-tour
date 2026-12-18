@@ -671,7 +671,8 @@ function ctrlBox(html,btns){let d=$('ctrlBox');if(!d){d=document.createElement('
   d.querySelectorAll('button').forEach(b=>b.onclick=e=>{e.stopPropagation();click();btns[+b.dataset.i][1]();});}
 function ctrlClose(){const d=$('ctrlBox');if(d)d.style.display='none';UIOPT=null;}
 function copSay(t,btns){ctrlBox('👮 <b>Polizist:</b> „'+t+'“',btns);send({t:'crash',hvsay:'👮 „'+t+'“',car:carId()});}
-const promille=()=>Math.round(Math.max(0,P.drunk||0)*0.3*100)/100;
+// Promille nach getrunkenen Flaschen (je Flasche ca. 0,3 ‰ × Stärke, Wasser baut etwas ab)
+const promille=()=>Math.round(Math.max(0,P.alcSum||0)*0.3*100)/100;
 function ctrlStart(S){CT.st='talk';CT.S=S;P.hbLock=true;
   CT.wantWin=true;copSay('Guten Tag, Polizei. Allgemeine Verkehrskontrolle. Machen Sie bitte mal das Fenster runter.',[]);setTimeout(()=>{if(CT.wantWin&&CT.st==='talk')msg('🪟 Fensterknopf an der Fahrertür drücken',3);},2500);}
 function ctrlAsk(){const nx=t=>()=>{copSay(t,[]);setTimeout(ctrlBlow,1800);};
@@ -684,14 +685,14 @@ function ctrlResult(){const pm=promille(),s=pm.toFixed(2).replace('.',',')+' ‰
   const show=(t,b)=>{ctrlBox('👮 <b>Polizist:</b> „'+t+'“'+lcd(s),b);send({t:'crash',hvsay:'👮 Ergebnis: '+s,car:carId()});};
   if(pm<0.01)show('Null Komma null. Alles in Ordnung – gute Fahrt!',[['🚗 Weiterfahren',ctrlEnd]]);
   else if(pm<0.5)show('Unter 0,5 Promille – diesmal geht’s noch. Aber passen Sie auf!',[['🚗 Weiterfahren',ctrlEnd]]);
-  else if(pm<1.1){const f=100+Math.round(pm*200);save.points=Math.max(0,save.points-f);persist();toast(`🚓 Bußgeld: −${f} Münzen`,'#b71c1c');
+  else if(pm<1.1){const f=100+Math.round(pm*200);save.points=Math.max(0,save.points-f);persist();P.alcQ=[];P.drunk=0;P.alcSum=0;P.alcFx={};// nach dem Bußgeld: Rausch wegtoast(`🚓 Bußgeld: −${f} Münzen`,'#b71c1c');
     show(`${s}. Das gibt ein Bußgeld von ${f} Münzen. Und ab jetzt nur noch Wasser!`,[['💸 Bezahlen und weiterfahren',ctrlEnd]]);}
   else show(`${s}?! Das ist eine Straftat. Ihr Führerschein ist weg – bitte aussteigen.`,[['😞 Okay …',()=>{ctrlEnd();P.overNote='🚓 Führerschein weg – mit '+s+' am Steuer erwischt. Zu viel getrunken!';addNews('Polizeikontrolle: Fahrer '+(save.name||'')+' mit '+s+' erwischt – Führerschein weg.',true);msg('🚓 Führerschein weg! Die Runde ist für dich vorbei.',4);endCar(3);}]]);}
 function ctrlEnd(){ctrlClose();CT.done.add(CT.S);CT.st='';CT.cop=0;P.hbLock=false;if(state==='play')lockMouse();}
 const COPS=[];
 // Polizisten auf dem Platz: schlendern etwas herum, bleiben stehen, schauen sich um, funken
 function updateCops(dt){const T=performance.now()/1000;
-  for(let i=WAVERS.length-1;i>=0;i--){const g=WAVERS[i];if(!g.parent){WAVERS.splice(i,1);continue;}const U=g.userData;U.arms[1].rotation.x=0;U.arms[1].rotation.z=1.25+Math.sin(T*4.5)*0.45;U.arms[0].rotation.z=-0.08;U.arms[0].rotation.x=0;}for(let i=COPS.length-1;i>=0;i--){const c=COPS[i];if(!c.g.parent){COPS.splice(i,1);continue;}if(Math.abs(c.s-P.s)>250)continue;const U=c.g.userData;
+  for(let i=WAVERS.length-1;i>=0;i--){const g=WAVERS[i];if(!g.parent){WAVERS.splice(i,1);continue;}const U=g.userData;U.arms[0].rotation.x=0;U.arms[0].rotation.z=-(1.25+Math.sin(T*4.5)*0.45);U.arms[1].rotation.z=0.08;U.arms[1].rotation.x=0;// linke Hand winkt}for(let i=COPS.length-1;i>=0;i--){const c=COPS[i];if(!c.g.parent){COPS.splice(i,1);continue;}if(Math.abs(c.s-P.s)>250)continue;const U=c.g.userData;
     c.w-=dt;if(c.w<=0){c.w=rnd(3,8);if(Math.random()<0.6){c.ts=c.hs+rnd(-4,4);c.tx=clamp(c.hx+rnd(-1.5,1.5),46.8,50.2);}else c.look=rnd(-1.5,1.5);c.radio=Math.random()<0.25?2.5:0;}
     const ds=c.ts-c.s,dx=c.tx-c.x,d=Math.hypot(ds,dx),walk=d>0.08;if(walk){const st=Math.min(d,1.1*dt);c.s+=ds/d*st;c.x+=dx/d*st;c.yaw=Math.atan2(-dx,ds);}else if(c.look!=null){c.yaw+=(c.look-c.yaw)*Math.min(1,dt*1.5);}
     const sw=walk?Math.sin(T*7+c.ph)*0.45:0;U.legs[0].rotation.x=sw;U.legs[1].rotation.x=-sw;U.arms[0].rotation.x=-sw*0.6;
@@ -1123,7 +1124,7 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
     g.userData.hand.visible=false;drinkTilt=Math.max(0,drinkTilt-dt*2);const z=s.i>=2?1:0,n=save.trash.length,{p}=trashPos(n,z),k=Math.min(1,(T-1.9)/0.6);
     g.position.lerpVectors(face,p,k);g.position.y+=Math.sin(k*Math.PI)*0.25;g.rotation.x=1+k*4;g.rotation.z=k*3;
     if(k>=1){const e=[s.id,z],d=DRINKS[s.id];save.trash.push(e);if(trash.length<60)addTrash(e);save.inv[s.id]=Math.max(0,(save.inv[s.id]||0)-1);
-      if(d.alc)addAlc(d);if(d.water){P.drunk=Math.max(0,(P.drunk||0)-1);(P.alcQ||[]).forEach(q=>q.dur=Math.max(q.t-q.on+5,q.dur-30));}persist();s.level=1;setLevel(s);g.position.copy(H);g.rotation.set(0,0,0);drink.t=-1;drinkTilt=0;
+      if(d.alc)addAlc(d);if(d.water){P.alcSum=Math.max(0,(P.alcSum||0)-0.5);P.drunk=Math.max(0,(P.drunk||0)-1);(P.alcQ||[]).forEach(q=>q.dur=Math.max(q.t-q.on+5,q.dur-30));}persist();s.level=1;setLevel(s);g.position.copy(H);g.rotation.set(0,0,0);drink.t=-1;drinkTilt=0;
       const left=save.inv[s.id]||0;msg((d.say?d.say+'\n':'')+(d.alc?'🍺 Noch merkst du nichts… (Wasser hilft) ':d.water&&P.drunk>0?'💧 Schon etwas klarer im Kopf. ':'')+(left?`Noch ${left}× ${d.n} im Vorrat.`:'Vorrat leer – im Shop nachkaufen.'),3.5);}
     return;}
   const up=T<0.5?T/0.5:T<1.9?1:Math.max(0,1-(T-1.9)/0.5),e=sm(up);
@@ -1483,7 +1484,7 @@ function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
 function newRound(){resetCar();P.hbLock=false;
   // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
-  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();hvOff();PH.npc=null;BAGH=[];NZ.on=false;eatT=-1;if(CT.st==='talk')ctrlClose();CT.st='';CT.cop=0;CT.done.clear();P.overNote='';noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
+  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcSum=0;P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();hvOff();PH.npc=null;BAGH=[];NZ.on=false;eatT=-1;if(CT.st==='talk')ctrlClose();CT.st='';CT.cop=0;CT.done.clear();P.overNote='';noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
@@ -2547,7 +2548,7 @@ function update(dt){
 // Alkohol: jedes Getränk wirkt erst nach einer Weile, hält unterschiedlich lange und hat einen eigenen Effekt
 // (Werte schwanken jedes Mal ±30 %). sway = Schwanken, tired = Augen fallen zu, hicks = Schluckauf, spin = Farben + Drehwurm
 const ALC_START={sway:'🍺 Das Bier steigt dir langsam zu Kopf…',tired:'🌾 Das Weizen macht schwer und müde…',hicks:'🥂 *hicks* – der Prosecco kribbelt im Kopf!',spin:'🦌 Uff… alles dreht sich und wird bunt!'};
-function addAlc(d){const v=()=>0.7+Math.random()*0.6;(P.alcQ=P.alcQ||[]).push({t:0,on:d.on*v(),dur:d.dur*v(),amp:d.alc*v(),fx:d.fx,st:0});}
+function addAlc(d){P.alcSum=(P.alcSum||0)+(d.alc||1);const v=()=>0.7+Math.random()*0.6;(P.alcQ=P.alcQ||[]).push({t:0,on:d.on*v(),dur:d.dur*v(),amp:d.alc*v(),fx:d.fx,st:0});}
 function updateAlc(dt){const Q=P.alcQ||[],fx={sway:0,tired:0,hicks:0,spin:0};let sum=0;
   for(const q of Q){q.t+=dt;const u=q.t-q.on;if(u<0)continue;if(!q.st){q.st=1;toast(ALC_START[q.fx]||'🥴 Alles wird schwummrig…',3);}
     const lvl=q.amp*Math.min(1,u/12)*Math.max(0,Math.min(1,(q.dur-u)/25));sum+=lvl;fx[q.fx]+=lvl;}
