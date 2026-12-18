@@ -234,7 +234,12 @@ const HORNS={h_std:['Standard',0,[400,500]],h_doppel:['Doppelton',250,[330,440]]
 const ENGINE_P=[400,900,1800],BRAKE_P=[300,700,1400];
 const TRI_P=60,CONE_P=40,CIG_P=30,FLASH_P=55;var CONE_MAX=4;
 // Spielmodus: 'normal' oder 'job' (Job 1: Pannenhilfe / Abschleppdienst)
-const JOB_COL=0xf2b705,isJob=()=>save.mode==='job';// Kofferraum-Zubehör und Zigaretten (Preise)
+const JOB_COL=0xf2b705,isJob=()=>save.mode==='job';
+/* Job-Fahrzeuge sind eigene Autos (eigener Müll, Duftbaum …), getrennt von den normalen Autos */
+const JCARS={jkombi:{name:'Einsatz-Kombi',price:0,vmax:180,acc:3.4,base:'kombi',d:'Gelber Kombi mit Rundumleuchte und Arbeitsscheinwerfer'},jvan:{name:'Transporter',price:3500,vmax:155,acc:2.6,base:'van',d:'Hecktüren, Schiebetür rechts, begehbare Ladefläche mit Licht'}};
+const VAN_READY=false;/* Transporter: Etappe 2 */
+const UNIS={gelb:['Gelbe Uniform',0,0xf2b705],orange:['Orange Uniform',250,0xf06a10]};
+const uniCol=()=>(UNIS[save.uni]||UNIS.gelb)[2],jcar=()=>JCARS[save.jcar]&&(JCARS[save.jcar].base!=='van'||VAN_READY)?save.jcar:'jkombi',carKey=()=>isJob()?'j_'+jcar():save.car;// Kofferraum-Zubehör und Zigaretten (Preise)
 const DEF={points:0,car:'kombi',horn:'h_std',name:'',room:'',owned:{kombi:1,c_silber:1,c_weiss:1,r_stahl:1,h_std:1},
   cfg:{kombi:{color:'c_silber',rim:'r_stahl',engine:0,brake:0},sport:{color:'c_weiss',rim:'r_stahl',engine:0,brake:0}}};
 function loadSave(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}const d=structuredClone(DEF);
@@ -1158,6 +1163,13 @@ save.trash=save.trash.filter(e=>Array.isArray(e)).map(e=>e.length===2?[newUid(),
 function trashAdd(e){if(NET.mode==='ride')csSend('trash',e);else{save.trash.push(e);if(save.trash.length>60)save.trash.shift();persist();}}
 function trashDel(uid){if(NET.mode==='ride')csSend('untrash',uid);else{const k=save.trash.findIndex(x=>x[0]===uid);if(k>=0){save.trash.splice(k,1);persist();}}}
 let trashKey='';
+/* Müll und Duftbaum gehören zum jeweiligen Auto (normales Auto oder Job-Fahrzeug) */
+if(!save.trashBy){save.trashBy={};save.trashBy[save.car]=save.trash;}
+save.freshBy=save.freshBy||{};let boundKey=null;
+function bindCar(){const k=carKey();if(k===boundKey)return;if(boundKey)save.freshBy[boundKey]=save.freshOn||null;
+  save.freshOn=boundKey===null&&!(k in save.freshBy)?save.freshOn:(save.freshBy[k]||null);
+  save.trash=save.trashBy[k]=(save.trashBy[k]||[]).filter(e=>Array.isArray(e)&&e.length===3);boundKey=k;trashKey='~';}
+bindCar();
 function syncTrash(){const L=NET.mode==='ride'?(CS.tr||[]):save.trash;if(NET.mode!=='ride')CS.tr=save.trash;
   const key=L.length+':'+(L.length?L[L.length-1][0]:0)+':'+(L.length?L[0][0]:0);if(key===trashKey&&trash.length===Math.min(60,L.length))return;trashKey=key;
   const want=new Set(L.map(e=>e[0]));
@@ -1215,7 +1227,7 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
 
 function buildCarMesh(car){if(exterior)rig.remove(exterior);const job=car[3]==='job',col=job?JOB_COL:(COLORS[car[1]]||COLORS.c_silber)[2],rim=(RIMS[car[2]]||RIMS.r_stahl)[2];
   exterior=makeVehicleMesh('car',col,rim,car[0],undefined,true);if(job)jobDeco(exterior,true);setLayer(exterior,2);rig.add(exterior);hood.material=lam(col);buildParts(car[0],col);syncJobBtns();}
-const myCar=()=>{const c=save.cfg[save.car];return[save.car,c.color,c.rim,isJob()?'job':0];};
+const myCar=()=>{const c=save.cfg[save.car];return isJob()?[JCARS[jcar()].base,'c_gelb','r_stahl','job',uniCol()]:[save.car,c.color,c.rim,0];};
 // ---- Einsatzfahrzeug Pannenhilfe: rot-weiße Warnmarkierung hinten, gelbe Rundumleuchte, Arbeitsscheinwerfer ----
 let stripeTex=null;
 function jobDeco(g,own){if(!stripeTex){const c=document.createElement('canvas');c.width=128;c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,32);x.fillStyle='#d01818';
@@ -1241,7 +1253,7 @@ function updateJobFx(dt){const t=performance.now()/1000;
   for(const[b,k]of[[jobBtn.bc,'bc'],[jobBtn.wl,'wl']])if(b)b.material.emissive.setHex(CS[k]?(k==='bc'?0xff8a00:0xffffff):0);}
 // Schalter Rundumleuchte / Arbeitslicht unter Warnblinker und Klima (nur im Einsatzfahrzeug)
 function syncJobBtns(){const on=(NET.mode==='ride'?(NET.remotes.get(NET.ride)?.car||[])[3]==='job':isJob());for(const b of Object.values(jobBtn))b.visible=on;}
-function stats(){const c=CARS[save.car],u=save.cfg[save.car];return{vmax:c.vmax*(1+0.08*u.engine)/3.6,acc:c.acc*(1+0.15*u.engine),brake:6+2*u.brake};}
+function stats(){const j=isJob(),c=j?JCARS[jcar()]:CARS[save.car],u=j?{engine:0,brake:0}:save.cfg[save.car];return{vmax:c.vmax*(1+0.08*u.engine)/3.6,acc:c.acc*(1+0.15*u.engine),brake:6+2*u.brake};}
 
 // Auswurf-Figur
 const body=new THREE.Group();bx(body,0.42,0.6,0.25,0,0.3,0,lam(0x2e6bd1));bx(body,0.36,0.6,0.22,0,-0.3,0,lam(0x333a4a));const head=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),lam(0xe0b090));head.position.y=0.75;body.add(head);body.visible=false;scene.add(body);
@@ -2406,7 +2418,8 @@ function makeWalker(col){const g=new THREE.Group(),cm=lam(col),skin=lam(0xe0b090
   const tag=nameTag('');tag.position.y=2.05;g.add(tag);g.userData={legs,arms,vest,tag};g.visible=false;scene.add(g);return g;}
 function onWalk(m){let w=walkers.get(m.from);if(!m.walk){if(w){w.g.visible=false;w.on=false;}return;}
   if(!w){const wj=(m.car===NET.id?isJob():(NET.remotes.get(m.car)?.car||[])[3]==='job');// Pannenhelfer: gelbe Uniform + gelbes Namensschild
-    w={g:makeWalker(wj?JOB_COL:PCOL[(m.seat||0)%4]),x:m.walk[0],z:m.walk[1],ph:0};walkers.set(m.from,w);if(wj)for(const a of w.g.userData.arms)a.children[0].material=lam(JOB_COL);w.g.remove(w.g.userData.tag);const t=nameTag(pname(m.from),wj);t.position.y=2.05;w.g.add(t);}
+    const uc=m.car===NET.id?uniCol():((NET.remotes.get(m.car)?.car||[])[4]||JOB_COL);
+    w={g:makeWalker(wj?uc:PCOL[(m.seat||0)%4]),x:m.walk[0],z:m.walk[1],ph:0};walkers.set(m.from,w);if(wj)for(const a of w.g.userData.arms)a.children[0].material=lam(uc);w.g.remove(w.g.userData.tag);const t=nameTag(pname(m.from),wj);t.position.y=2.05;w.g.add(t);}
   Object.assign(w,{on:true,car:m.car,seat:m.seat,tx:m.walk[0],tz:m.walk[1],yaw:m.walk[2],vest:!!m.walk[3],last:performance.now()});if(!(w.eatT>0))w.hf=m.walk[4]??-1;}
 // ================= PANNENHELFER (Nummer 123): gelber Transporter, genervter Mann mit Bierbauch =================
 // Der Fahrer des Autos simuliert den Einsatz und schickt die Position an alle (10×/s); alle anderen zeigen nur an.
@@ -2886,7 +2899,7 @@ function helpHTML(){const ds='margin:0 0 8px;background:#ffffff10;border-radius:
   box('🎮 Steuerung',li(['<b>W</b> Gas · <b>S</b> Bremse/rückwärts · <b>A/D</b> lenken · <b>Leertaste</b> Handbremse','<b>Q/E</b> Blinker · <b>F</b> Hupe · <b>R</b> Lichthupe · <b>G</b> Gurt (mit Gurt Risiko-Bonus weg, aber du überlebst mehr)','<b>X</b> Kamera wechseln · <b>V</b> Blick gerade · Maus umsehen · Mausrad Zoom','<b>Klick</b> auf Knöpfe, Türen, Kofferraum, Gegenstände · Mitte des Bildes = Zielpunkt','<b>I</b> Inventar 🎒 · <b>P</b> Handy (als Mitfahrer) · <b>Enter</b> Chat im Anruf · <b>Esc</b> Pause','<b>J</b> Mittelfinger 😉','<b>Im Auto per Klick:</b> Blinkerhebel links am Lenkrad (oben = rechts, unten = links, Mitte = aus, Spitze = Lichthupe), Wischerhebel rechts, Hupe in der Lenkradmitte, Handbremse, Pedale, Gurtschloss, Lichtschalter, Warnblinker, Klima.']))+
   box('🦺 Job: Pannenhilfe / Abschleppdienst',li(['Im Menü <b>▶ Spielen → 🦺 Pannenhilfe</b> wählen: gelbes Einsatzauto, gelbe Uniform und gelbes Namensschild.','<b>Rundumleuchte</b> 🟠 und <b>Arbeitslicht</b> 💡: Knöpfe unter dem Warnblinker.','<b>Notrufe</b> kommen aufs Handy (App 🦺 Pannenhilfe): Annehmen → die Karte zeigt die Strecke, über dem Kunden schwebt eine gelbe Markierung.','Hinfahren, absichern (Dreiecke, Pylonen, Blitzleuchten), Tank oder Kühlwasser auffüllen, alles schließen – der Kunde zahlt den Einsatzlohn.','Wer vorbeifährt oder zu lange wartet, verpasst den Einsatz.','<b>Level:</b> alle 5 Einsätze ein Level höher, jedes Level +15 % Lohn.','Kofferraum: Profi-Kühlmittel (wird nie leer), Werkzeugkiste mit Hammer, bis 6 Pylonen, 2 Warndreiecke, bis 3 Blitzleuchten.']))+
   box('🧳 Kofferraum & Absichern',li(['Kofferraum anklicken zum Öffnen, Gegenstand anklicken zum Nehmen, nochmal in den Kofferraum klicken zum Zurücklegen.','<b>Warndreieck</b> und <b>Pylonen</b>: in die Hand nehmen, auf die Straße klicken = aufstellen; anklicken = wieder aufheben.','Bis zu 4 (im Job 6) Pylonen kannst du gestapelt tragen – ein Klick in den Kofferraum legt alle zurück.','Liegen gelassen und weitergefahren = weg. Nachkaufen im Shop (Zubehör → 🧰 Kofferraum).']))+
-  box('🛒 Shop, Tankstelle & Rastplatz',li(['Im Menü-Shop: Autos, Lack, Felgen, Tuning, Hupen, Kofferraum, Getränke, Duftbäume, Fun-Artikel.','Unter Zubehör: <b>🧰 Kofferraum</b> für dein normales Auto, <b>🦺 Kofferraum Pannenhilfe</b> für das Einsatzfahrzeug.','An der Tankstelle: Zapfhahn nehmen, in den Tankstutzen stecken, im Shop einkaufen und an der Kasse bezahlen.','Bezahltes Essen landet im Inventar (<b>I</b>).']))+
+  box('🛒 Shop, Tankstelle & Rastplatz',li(['Im Menü-Shop: Autos, Lack, Felgen, Tuning, Hupen, Kofferraum, Getränke, Duftbäume, Fun-Artikel.','Unter Zubehör: <b>🧰 Kofferraum</b> für dein normales Auto.','Unter <b>🦺 Jobs</b>: oben den Job wählen (z. B. Pannendienst), darunter Fahrzeuge, Kofferraum-Ausrüstung und Uniform. Job-Fahrzeuge sind eigene Autos mit eigenem Müll und Duftbaum.','An der Tankstelle: Zapfhahn nehmen, in den Tankstutzen stecken, im Shop einkaufen und an der Kasse bezahlen.','Bezahltes Essen landet im Inventar (<b>I</b>).']))+
   box('📱 Handy',li(['Apps: FlipFlop (Videos), Blitzer.ai (Blitzerwarner), Tic-Tac-Toe, Telefon (andere Spieler anrufen), Kurios24 (News) – im Job zusätzlich 🦺 Pannenhilfe.','Akku leer? Ladekabel aus dem Handschuhfach an die Steckdose unter dem Radio.','Unten am Rand tippen = zurück zum Startbildschirm.']))+
   box('🥤 Essen, Trinken & Rauchen',li(['Du hast <b>2 Hände</b>: Mehr als 2 Sachen gleichzeitig gehen nicht. Ein Getränk passt zusätzlich in die Hand mit der Zigarette.','Getränke stehen in den Becherhaltern (2 pro Sitz). Leere Flaschen und Schachteln landen im Fußraum.','Zigarette anzünden braucht beide Hände frei. Fenster auf, sonst qualmt das Auto. (Nur im Spiel!)']))+
   box('👥 Mehrspieler',li(['Über <b>👥 Invite</b> Freunde in deinen Raum einladen.','Andere können bei dir mitfahren, ihr seht Türen, Kofferraum, Pylonen usw. gleich.','Bricht die Verbindung ab, fährst du offline weiter.']));}
@@ -2938,7 +2951,7 @@ function resume(){state='play';show(null);AC&&AC.resume();lockMouse();}
 $('bPlay').onclick=()=>{click();state='modes';show('modes');};$('bModeBack').onclick=toMenu;
 document.querySelectorAll('#modes [data-mode]').forEach(b=>b.onclick=()=>{click();setMode(b.dataset.mode);onPlay();});
 // Modus wechseln: eigener Kofferraum je Modus, Einsatzfahrzeug neu aufbauen
-function setMode(m){const was=save.mode;save.mode=m==='job'?'job':'normal';CONE_MAX=isJob()?6:4;save.trunk=isJob()?save.trunkJ:save.trunkN;persist();
+function setMode(m){const was=save.mode;save.mode=m==='job'?'job':'normal';CONE_MAX=isJob()?6:4;save.trunk=isJob()?save.trunkJ:save.trunkN;bindCar();persist();
   if(was!==save.mode&&P.inited&&NET.mode==='drive'){respawn();newRound();buildCarMesh(myCar());}
   if(isJob())setTimeout(()=>msg('🦺 Job Pannenhilfe – Notrufe kommen aufs Handy',3.5),1500);}$('bResume').onclick=resume;$('bMenu').onclick=toMenu;
 $('bOffline').onclick=()=>{if(conAbort)conAbort();state='menu';NET.mode='drive';enterDrive(false);};
@@ -2951,7 +2964,8 @@ setInterval(()=>{if(state==='play')persist();},5000);
 // ---- Shop ----
 // ---- Shop: Kategorien links, einheitliche Karten mit Vorschau ----
 let shopCat='cars';
-const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['inv','🎒 Inventar'],['trunk','🧰 Kofferraum'],['trunkJ','🦺 Kofferraum Pannenhilfe'],['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
+const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['inv','🎒 Inventar'],['trunk','🧰 Kofferraum'],['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Jobs',[['jobs','🦺 Jobs']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
+var shopJob='pann';const SHOP_JOBS=[['pann','🦺 Pannendienst']];
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
@@ -2963,13 +2977,17 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   else if(shopCat==='horn')g=Object.entries(HORNS).map(([id,[n,p]])=>card('emo:📯',n,p?fmt(p)+' P':'gratis',useB('▶','test:'+id)+(own(id)?(save.horn===id?sel:useB('Einbauen','horn:'+id)):buyB(p,'buy:'+id+':'+p)),save.horn===id)).join('');
   else if(shopCat==='tune'){const f=save.car==='sport'?1.5:1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
     g=card('emo:⚙️','Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('emo:🛑','Bremsen',`Stufe ${c.brake}/3 · stärker bremsen`,c.brake<3?buyB(bp,'brk:'+bp):sel);}
-  if(shopCat==='trunk'||shopCat==='trunkJ'){shopTk=shopCat==='trunkJ'?'job':'normal';}
-  if(shopCat==='trunk'||shopCat==='trunkJ')withTk(()=>{const T=save.trunk;
-    h+='<div class="hint">'+(shopCat==='trunkJ'?'🦺 Einsatzfahrzeug im Job Pannenhilfe. ':'🚗 Dein Auto im Normal-Modus. ')+'Gilt für deinen Kofferraum, wenn du selbst fährst. Wer sein Warndreieck oder seine Pylonen auf der Autobahn liegen lässt und weiterfährt, hat danach nur noch die leere Verpackung – hier kannst du nachkaufen.</div><div class="sgrid">'
-      +card('emo:⚠️','Warndreieck',T.tri?'liegt im Kofferraum':'❌ fehlt – nur noch die leere Verpackung',T.tri?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri:x','Nachkaufen'),!!T.tri)
+  const trunkCards=()=>{const T=save.trunk;return card('emo:⚠️','Warndreieck',T.tri?'liegt im Kofferraum':'❌ fehlt – nur noch die leere Verpackung',T.tri?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri:x','Nachkaufen'),!!T.tri)
       +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)
       +(isJob()?card('emo:⚠️','2. Warndreieck','🦺 Job: zweites Dreieck für die Absicherung',T.tri2?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri2:x'),!!T.tri2)
-        +card('emo:🔶','Blitzleuchte',`🦺 Job: blinkt neben den Pylonen · im Kofferraum: ${T.flash|0}/3`,(T.flash|0)<3?buyB(FLASH_P,'flash:x'):'<span class="sel">✔ Kofferraum voll</span>',(T.flash|0)>0):'')+'</div>';});
+        +card('emo:🔶','Blitzleuchte',`🦺 Job: blinkt neben den Pylonen · im Kofferraum: ${T.flash|0}/3`,(T.flash|0)<3?buyB(FLASH_P,'flash:x'):'<span class="sel">✔ Kofferraum voll</span>',(T.flash|0)>0):'');};
+  const lost='Wer Warndreieck, Pylonen oder Blitzleuchten auf der Autobahn liegen lässt und weiterfährt, hat sie nicht mehr – hier kannst du nachkaufen.';
+  if(shopCat==='trunk'){shopTk='normal';withTk(()=>{h+='<div class="hint">🚗 Kofferraum deines normalen Autos. '+lost+'</div><div class="sgrid">'+trunkCards()+'</div>';});}
+  else if(shopCat==='jobs'){h+='<div class="jobPick" style="display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px">'+SHOP_JOBS.map(([id,t])=>`<button class="btn ${shopJob===id?'':'gray'}" data-a="job:${id}">${t}</button>`).join('')+'</div>';
+    if(shopJob==='pann'){shopTk='job';const jo=id=>!JCARS[id].price||save.jown?.[id],cj=jcar();
+      h+='<h3>🚐 Fahrzeuge</h3><div class="hint">Job-Fahrzeuge sind eigene Autos – mit eigenem Müll und Duftbaum, getrennt von deinem normalen Auto.</div><div class="sgrid">'+Object.entries(JCARS).map(([id,o])=>card('emo:'+(o.base==='van'?'🚐':'🚙'),o.name,`${o.d}<br>${o.vmax} km/h`,o.base==='van'&&!VAN_READY?'<small>🔧 kommt in Kürze</small>':jo(id)?(cj===id?sel:useB('Fahren','juse:'+id)):buyB(o.price,'jbuy:'+id),cj===id)).join('')+'</div>';
+      withTk(()=>{h+='<h3>🧰 Kofferraum</h3><div class="hint">'+lost+'</div><div class="sgrid">'+trunkCards()+'</div>';});
+      h+='<h3>👷 Uniform</h3><div class="sgrid">'+Object.entries(UNIS).map(([id,[n,p]])=>card('uni:'+id,n,p?fmt(p)+' P':'gratis',(save.unis?.[id]||!p)?((save.uni||'gelb')===id?sel:useB('Anziehen','uuse:'+id)):buyB(p,'ubuy:'+id),(save.uni||'gelb')===id)).join('')+'</div>';}}
   else if(shopCat==='smoke'){h+='<div class="hint">Die Schachtel liegt im Auto neben deinem Platz: als Fahrer und Beifahrer am Armaturenbrett, hinten an der Tür. Anklicken = eine anzünden. Fenster auf, sonst qualmt das ganze Auto. (Nur im Spiel – in echt ist Rauchen ungesund.)</div><div class="sgrid">'
       +card('emo:🚬','Zigaretten',`Schachtel mit 20 Stück · Vorrat: ${save.cigs||0}`,buyB(CIG_P,'cig:x','Schachtel'),(save.cigs||0)>0)+'</div>';}
   else if(shopCat==='inv'){const T=save.trunk||{},it=[];const cnt={};for(const fi of save.pack||[])cnt[fi]=(cnt[fi]||0)+1;
@@ -2989,7 +3007,8 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   drawPreviews();}
 function drawPreviews(){for(const cv of document.querySelectorAll('#shopBody canvas[data-pv]')){const[k,id]=cv.dataset.pv.split(':'),x=cv.getContext('2d');x.clearRect(0,0,168,96);
   if(k==='col')drawCarSide(x,COLORS[id][2],(RIMS[save.cfg[save.car].rim]||RIMS.r_stahl)[2]);else if(k==='rim')drawRim(x,84,48,40,RIMS[id][2]);
-  else if(k==='drk')drawDrink(x,DRINKS[id]);else if(k==='emo'){x.font='54px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(id,84,52);}}
+  else if(k==='drk')drawDrink(x,DRINKS[id]);else if(k==='uni'){x.fillStyle=hex(UNIS[id][2]);x.beginPath();x.moveTo(60,12);x.lineTo(108,12);x.lineTo(132,30);x.lineTo(120,44);x.lineTo(112,38);x.lineTo(112,90);x.lineTo(56,90);x.lineTo(56,38);x.lineTo(48,44);x.lineTo(36,30);x.closePath();x.fill();x.fillStyle='#d8d8d8';x.fillRect(56,56,56,6);x.fillRect(56,72,56,6);}
+  else if(k==='emo'){x.font='54px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(id,84,52);}}
   if(!pvRun&&document.querySelector('#shopBody canvas[data-pv^="car:"]')){pvRun=true;carPreviewLoop();}}
 function drawRim(x,cx,cy,r,col){x.fillStyle='#151515';x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.fillStyle='#2a2a2a';x.beginPath();x.arc(cx,cy,r*0.92,0,7);x.fill();
   x.fillStyle=hex(col);x.beginPath();x.arc(cx,cy,r*0.62,0,7);x.fill();x.fillStyle='#00000055';for(let i=0;i<5;i++){const a=i*1.2566;x.beginPath();x.ellipse(cx+Math.cos(a)*r*0.36,cy+Math.sin(a)*r*0.36,r*0.13,r*0.2,a,0,7);x.fill();}
@@ -3033,7 +3052,12 @@ $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]')
   else if(k==='drk')save.drink=id;else if(k==='car')save.car=id;else if(k==='col')c.color=id;else if(k==='rim')c.rim=id;else if(k==='horn')save.horn=id;
   else if(k==='eng'){if(save.points<+id)return;save.points-=+id;c.engine++;}else if(k==='brk'){if(save.points<+id)return;save.points-=+id;c.brake++;}
   else if(k==='test'){honk(HORNS[id][2],0.5,0.16,sfx);return;}
-  persist();click();renderShop();if(NET.mode!=='ride')buildCarMesh(myCar());});
+  else if(k==='jbuy'){const o=JCARS[id];if(!o||save.points<o.price)return;save.points-=o.price;(save.jown??={})[id]=1;save.jcar=id;}
+  else if(k==='juse'){if(save.jown?.[id]||!JCARS[id].price)save.jcar=id;}
+  else if(k==='ubuy'){const u=UNIS[id];if(!u||save.points<u[1])return;save.points-=u[1];(save.unis??={})[id]=1;save.uni=id;}
+  else if(k==='uuse')save.uni=id;
+  else if(k==='job'){shopJob=id;}
+  bindCar();persist();click();renderShop();if(NET.mode!=='ride')buildCarMesh(myCar());});
 
 // ---- Invite ----
 function renderInvite(){const link=location.href.split(/[?#]/)[0]+'?room='+ROOM;
