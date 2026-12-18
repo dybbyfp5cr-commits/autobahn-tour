@@ -1748,6 +1748,47 @@ function camMeshes(grp,k){const cs=camS(k),cam=new THREE.Group();
 const PH={pw:'on',pwT:0,bat:0.55+Math.random()*0.4,app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',pad:false,num:'',npc:null,call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
 const APPS=[['flip','FlipFlop','#111','🎵'],['blitz','Blitzer.ai','#f5c400','📸'],['ttt','Tic-Tac-Toe','#2d6cdf','⭕'],['tel','Telefon','#27ae60','📞'],['news','Kurios24','#d6001c','📰']];
 const appXY=i=>[14+(i%3)*54,135+Math.floor(i/3)*82];
+const appList=()=>isJob()&&NET.mode==='drive'?[...APPS,['job','Pannenhilfe','#f2b705','🦺']]:APPS;
+// ================= JOB PANNENHILFE: Einsätze per App =================
+// Pannenautos am Standstreifen rufen an; annehmen → Karten-Vorschau + gelbe Markierung → helfen → Einsatzlohn. Alle 5 Einsätze ein Level (+15 % Lohn).
+const JOB={offer:null,cur:null,nextT:15,offerT:0,mk:null,dT:0};
+function jobLvl(){const n=save.jobDone||0;return{l:1+Math.floor(n/5),n,need:5-(n%5)};}
+function jobPay(){return Math.round((140+Math.random()*160)*(1+0.15*(jobLvl().l-1)));}
+const jobDesc=b=>b.prob==='cool'?'🌡 Motor überhitzt – Kühlwasser leer':'⛽ Liegen geblieben – Tank leer';
+function jobCand(){return breakdowns.find(b=>b.bp&&!b.fixed&&b.thx==null&&b.s>P.s+300&&b.s<P.s+2600);}
+function ringJob(){phNote('📞 Neuer Notruf! Pannenhilfe-App öffnen');msg('📞 Neuer Pannen-Notruf – schau auf dein Handy (🦺 Pannenhilfe)!',3.5);
+  if(AC){const t=AC.currentTime;for(let i=0;i<3;i++){tone(880,t+i*0.4,0.15,'sine',0.08,sfx);tone(1175,t+i*0.4+0.17,0.15,'sine',0.08,sfx);}}try{drawPhone();}catch(e){}}
+function jobAccept(){const b=JOB.offer;if(!b)return;JOB.cur=b;JOB.offer=null;const d=Math.max(0,b.s-P.s);
+  msg(`🦺 Einsatz angenommen: ${jobDesc(b)} – ${(d/1000).toFixed(1)} km voraus, Standstreifen rechts. Der gelben Markierung folgen!`,4);}
+function updateJob(dt){const on=isJob()&&NET.mode==='drive'&&state==='play';
+  if(!JOB.mk){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xf2b705});const c=new THREE.Mesh(new THREE.ConeGeometry(0.45,0.9,4),m);c.rotation.x=Math.PI;g.add(c);
+    const r=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.07,6,20),m);r.position.y=0.75;r.rotation.x=Math.PI/2;g.add(r);g.visible=false;scene.add(g);JOB.mk=g;}
+  if(!on){JOB.mk.visible=false;return;}
+  const c=JOB.cur;if(c&&!c.fixed&&c.thx==null&&(!breakdowns.includes(c)||P.s>c.s+500)){JOB.cur=null;JOB.nextT=rnd(20,40);phNote('❌ Einsatz verpasst.');msg('❌ Einsatz verpasst – der Kunde hat jemand anderen gerufen.',3);}
+  if(!JOB.cur&&!JOB.offer){JOB.nextT-=dt;if(JOB.nextT<=0){const b=jobCand();JOB.nextT=b?rnd(45,90):6;if(b){JOB.offer=b;JOB.offerT=45;ringJob();}}}
+  if(JOB.offer){JOB.offerT-=dt;if(JOB.offerT<=0||!breakdowns.includes(JOB.offer)||P.s>JOB.offer.s-120){JOB.offer=null;JOB.nextT=rnd(20,40);phNote('📵 Notruf verpasst.');}}
+  const t=JOB.cur;JOB.mk.visible=!!t&&!t.fixed&&t.thx==null;if(JOB.mk.visible){t.mesh.getWorldPosition(JOB.mk.position);JOB.mk.position.y+=3.6+Math.sin(performance.now()/300)*0.25;JOB.mk.rotation.y+=dt*2;}
+  if(PH.app==='job'&&performance.now()-JOB.dT>300){JOB.dT=performance.now();drawPhone();}}
+function drawJobMap(c,x0,y0,w,h,b){rrect(c,x0,y0,w,h,8,'#24342a');const s0=P.s-80,s1=Math.max(b.s+150,P.s+400),N=48,pts=[];let mn=1e9,mx=-1e9;
+  for(let i=0;i<=N;i++){const s=s0+(s1-s0)*i/N,xx=cx(s);pts.push([s,xx]);mn=Math.min(mn,xx);mx=Math.max(mx,xx);}
+  const k=(w-30)/Math.max(60,mx-mn),mid=(mn+mx)/2,px=xx=>x0+w/2+(xx-mid)*k,py=s=>y0+h-10-(s-s0)/(s1-s0)*(h-20);
+  c.lineCap='round';c.strokeStyle='#5d636b';c.lineWidth=10;c.beginPath();pts.forEach(([s,xx],i)=>i?c.lineTo(px(xx),py(s)):c.moveTo(px(xx),py(s)));c.stroke();
+  c.strokeStyle='#f2b705';c.lineWidth=4;c.beginPath();let f=true;for(const[s,xx]of pts){if(s<P.s||s>b.s)continue;if(f)c.moveTo(px(xx),py(s));else c.lineTo(px(xx),py(s));f=false;}c.stroke();
+  circle(c,px(cx(P.s)),py(P.s),6,'#3d8bff');c.fillStyle='#fff';c.font='bold 8px sans-serif';c.textAlign='center';c.fillText('DU',px(cx(P.s)),py(P.s)+17);
+  const bx_=px(cx(b.s))+5,by=py(b.s);circle(c,bx_,by,8,'#e74c3c');c.fillStyle='#fff';c.font='10px sans-serif';c.fillText('!',bx_,by+4);}
+function drawJobApp(c,W,H,t){c.fillStyle='#1d1f24';c.fillRect(0,0,W,H);c.fillStyle='#f2b705';c.fillRect(0,0,W,54);c.fillStyle='#111';c.textAlign='left';c.font='bold 15px sans-serif';c.fillText('🦺 Pannenhilfe',10,42);
+  const L=jobLvl();c.textAlign='right';c.font='bold 10px sans-serif';c.fillText('Level '+L.l,W-8,32);c.font='8px sans-serif';c.fillText(L.n+' Einsätze · nächstes Level in '+L.need,W-8,44);
+  const b=JOB.offer||JOB.cur;c.textAlign='left';
+  if(!b){c.fillStyle='#bbb';c.font='12px sans-serif';wrapText(c,'Gerade keine Notrufe. Fahr weiter – sobald jemand liegen bleibt, ruft er hier an.',12,90,W-24,15);return;}
+  const d=b.s-P.s;c.fillStyle=JOB.offer?(Math.sin(t*6)>0?'#ff6b6b':'#ffffff'):'#8fd19e';c.font='bold 13px sans-serif';c.fillText(JOB.offer?'📞 NEUER NOTRUF':'🚗 Einsatz läuft',12,76);
+  c.fillStyle='#fff';c.font='11px sans-serif';wrapText(c,jobDesc(b),12,94,W-24,13);c.fillStyle='#ccc';c.font='10px sans-serif';
+  c.fillText((d>0?(d/1000).toFixed(1)+' km voraus':'hinter dir')+' · Standstreifen rechts',12,122);if(JOB.offer){c.fillText('Lohn ca. '+Math.round(140*(1+0.15*(L.l-1)))+'–'+Math.round(300*(1+0.15*(L.l-1)))+' Münzen · noch '+Math.ceil(JOB.offerT)+' s',12,136);}
+  drawJobMap(c,10,144,W-20,H-240,b);
+  if(JOB.offer){rrect(c,10,H-88,(W-30)/2,40,10,'#27ae60');rrect(c,20+(W-30)/2,H-88,(W-30)/2,40,10,'#e74c3c');c.fillStyle='#fff';c.textAlign='center';c.font='bold 12px sans-serif';c.fillText('✔ Annehmen',10+(W-30)/4,H-63);c.fillText('✖ Ablehnen',20+(W-30)*0.75,H-63);}
+  else{rrect(c,10,H-88,W-20,40,10,'#555');c.fillStyle='#fff';c.textAlign='center';c.font='bold 12px sans-serif';c.fillText('Einsatz abbrechen',W/2,H-63);}}
+function jobTap(x,y){if(y<PHH-88||y>PHH-48)return;
+  if(JOB.offer){if(x<PHW/2)jobAccept();else{JOB.offer=null;JOB.nextT=rnd(25,45);phNote('Notruf abgelehnt.');}}
+  else if(JOB.cur){JOB.cur=null;JOB.nextT=rnd(30,60);msg('Einsatz abgebrochen.',2);}}
 const VIDS=[['#ff3d7f','#7a2cff','🐱','Katze vs. Gurke 😂','@miau.tv','128K'],['#00c6ff','#0072ff','🚗','POV: Linke Spur blockiert 😤','@autobahn_alex','54K'],
   ['#f7971e','#ffd200','🍕','Pizza in 30 Sekunden 🔥','@chefkoch99','302K'],['#11998e','#38ef7d','🐶','Hund lernt Skateboard fahren','@dogpark','88K'],
   ['#fc466b','#3f5efb','💃','Neuer Dance-Trend #flipflop','@lena.moves','1,2M'],['#232526','#5a5d63','🎮','Speedrun-Weltrekord?!','@pxlgamer','41K'],
@@ -1789,7 +1830,7 @@ function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.text
     c.font='10px sans-serif';c.fillText('Annehmen',45,H-38);c.fillText('Ablehnen',W-45,H-38);}
   else if(PH.app==='home'){const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#1e3c72');g.addColorStop(1,'#6a3093');c.fillStyle=g;c.fillRect(0,0,W,H);
     c.fillStyle='#fff';c.textAlign='center';c.font='bold 40px sans-serif';c.fillText(hhmm(),W/2,85);c.font='11px sans-serif';c.fillText(new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),W/2,104);
-    APPS.forEach(([id,n,col,ic],i)=>{const[x,y]=appXY(i);rrect(c,x,y,44,44,12,col);c.font='24px sans-serif';c.fillText(ic,x+22,y+31);c.fillStyle='#fff';c.font='9px sans-serif';c.fillText(n,x+22,y+58);});
+    appList().forEach(([id,n,col,ic],i)=>{const[x,y]=appXY(i);rrect(c,x,y,44,44,12,col);c.font='24px sans-serif';c.fillText(ic,x+22,y+31);c.fillStyle='#fff';c.font='9px sans-serif';c.fillText(n,x+22,y+58);});
     if(PH.call){rrect(c,30,H-52,W-60,22,11,'#27ae60');c.fillStyle='#fff';c.font='bold 10px sans-serif';c.fillText('📞 Anruf läuft – tippen',W/2,H-37);}}
   else if(PH.app==='flip'){const s=PH.slide;drawVid(c,PH.feed,s*H,t);if(s>0)drawVid(c,PH.feed-1,(s-1)*H,t);
     c.fillStyle='#fff';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText('Für dich',W/2,36);c.fillStyle='#ffffffaa';c.fillRect(0,H-15,W*(PH.feedT/5),2);}
@@ -1823,6 +1864,7 @@ function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.text
         const y2=wrapText(c,it.t,40,y+12,W-50,13);c.fillStyle='#999';c.font='8px sans-serif';c.fillText('vor '+it.ago+' Min',40,y2);y=y2+12;c.fillStyle='#ddd';c.fillRect(10,y-6,W-20,1);}}
     PH.nmax=y+(PH.nsc||0);c.restore();c.fillStyle='#d6001c';c.fillRect(0,0,W,54);c.fillStyle='#fff';c.font='bold 17px sans-serif';c.textAlign='left';c.fillText('Kurios24',10,44);
     c.font='8px sans-serif';c.textAlign='right';c.fillText('oben/unten tippen = scrollen',W-8,44);}
+  else if(PH.app==='job')drawJobApp(c,W,H,t);
   // Statusleiste, Benachrichtigung, Home-Balken
   const dark=PH.app==='tel'&&!(PH.call&&!PH.list)&&!PH.ring&&!PH.npc;c.fillStyle=dark?'#111':'#fff';c.font='bold 10px sans-serif';c.textAlign='left';c.fillText(hhmm(),12,14);c.textAlign='right';c.fillText('5G ▮▮▮',W-10,14);
   if(PH.notT>0&&PH.note){rrect(c,6,20,W-12,36,10,'#f2f2f2f0');c.fillStyle='#111';c.font='bold 10px sans-serif';c.textAlign='left';wrapText(c,PH.note,14,34,W-28,11);}
@@ -1839,8 +1881,8 @@ function telTap(x,y){if(PH.npc){npcTap(x,y);return;}if(PH.pad){padTap(x,y);retur
 function phoneTap(x,y){click();if(PH.pw==='dead'){msg(cab===3?'🔋 Lädt noch …':'🪫 Akku leer. Ladekabel aus dem Handschuhfach in die Steckdose unter dem Radio und ans Handy.',3);return;}if(PH.pw==='off'){phonePower('up');return;}if(PH.pw!=='on')return;
   if(PH.ring){if(y>PHH-110){if(x<PHW/2)acceptCall();else declineCall();}drawPhone();return;}
   if(y>PHH-24&&PH.app!=='home'){PH.app='home';PH.list=false;drawPhone();return;}
-  if(PH.app==='home'){APPS.forEach(([id],i)=>{const[ax,ay]=appXY(i);if(x>ax&&x<ax+44&&y>ay&&y<ay+44){PH.app=id;if(id==='news'){PH.nf=null;PH.nsc=0;}}});if(PH.call&&y>PHH-52&&y<PHH-30)PH.app='tel';}
-  else if(PH.app==='flip'){PH.feed++;PH.feedT=0;PH.slide=1;}else if(PH.app==='ttt')tttTap(x,y);else if(PH.app==='tel')telTap(x,y);
+  if(PH.app==='home'){appList().forEach(([id],i)=>{const[ax,ay]=appXY(i);if(x>ax&&x<ax+44&&y>ay&&y<ay+44){PH.app=id;if(id==='news'){PH.nf=null;PH.nsc=0;}}});if(PH.call&&y>PHH-52&&y<PHH-30)PH.app='tel';}
+  else if(PH.app==='flip'){PH.feed++;PH.feedT=0;PH.slide=1;}else if(PH.app==='ttt')tttTap(x,y);else if(PH.app==='tel')telTap(x,y);else if(PH.app==='job')jobTap(x,y);
   else if(PH.app==='news')PH.nsc=clamp((PH.nsc||0)+(y<PHH/2?-110:110),0,Math.max(0,(PH.nmax||0)-PHH+80));
   drawPhone();}
 function phNote(t){PH.note=t;PH.notT=4;}
@@ -2256,7 +2298,10 @@ function updateBdParts(dt){const t=performance.now()/1000;for(const b of breakdo
   if(b.thx==null){o.rotation.y=Math.PI/2+Math.sin(t*0.6+b.k)*0.35;o.position.z+=Math.sin(t*0.9+b.k)*0.0015;A[0].rotation.x=Math.sin(t*1.3+b.k)*0.08;A[1].rotation.x=-Math.sin(t*1.1+b.k)*0.08;continue;}
   b.thx+=dt;camera.getWorldPosition(_bdv);b.mesh.worldToLocal(_bdv);const yaw=Math.atan2(-(_bdv.x-o.position.x),-(_bdv.z-o.position.z));o.rotation.y+=(yaw-o.rotation.y)*k;
   const up=b.thx>0.5&&b.thx<2.6;A[1].rotation.x+=((up?1.35:0)-A[1].rotation.x)*k;p.money.visible=b.thx>0.8&&b.thx<2.3;
-  if(b.thx>=2.3&&!b.paid){b.paid=1;const n=Math.round((90+Math.floor(Math.random()*411))*mult);save.points+=n;persist();toast(`🤝 „Danke!“ +${n} Münzen`);msg(`🤝 Pannenhilfe geleistet – der Fahrer gibt dir ${n} Münzen.`,3);
+  if(b.thx>=2.3&&!b.paid){b.paid=1;const job=isJob()&&b===JOB.cur,n=job?jobPay():Math.round((90+Math.floor(Math.random()*411))*mult);save.points+=n;
+    if(job){const l0=jobLvl().l;save.jobDone=(save.jobDone||0)+1;JOB.cur=null;JOB.nextT=rnd(30,60);const l1=jobLvl().l;toast(`🦺 Einsatz erledigt! +${n} Münzen`);msg(`🦺 Einsatz abgeschlossen – der Kunde zahlt ${n} Münzen.`,3);
+      if(l1>l0)setTimeout(()=>{toast(`⭐ Level ${l1}! Einsätze zahlen jetzt mehr.`,'#b38600');},2600);}
+    else{toast(`🤝 „Danke!“ +${n} Münzen`);msg(`🤝 Pannenhilfe geleistet – der Fahrer gibt dir ${n} Münzen.`,3);}persist();
     if(AC)for(const d of[0,0.12])tone(1300+d*2000,AC.currentTime+d,0.08,'square',0.05,sfx);}
   if(b.thx>=3.6){o.visible=false;b.fixed=true;b.v=0;if(AC)for(const d of[0,0.22]){tone(392,AC.currentTime+d,0.13,'square',0.07,sfx);tone(494,AC.currentTime+d,0.13,'square',0.07,sfx);}}}}
 function bdLabel(b){if(b.fixed||b.thx!=null)return 'Läuft wieder – danke!';if(b.bp)return b.prob==='cool'?'🌡 Panne: Kühlwasser leer – vorne die Motorhaube öffnen':'⛽ Panne: Tank leer – hinten rechts den Tankdeckel öffnen';const need=b.prob==='cool'?'bottle':'can';if(!b.open)return b.prob==='cool'?'🌡 Panne: Motor überhitzt – Motorhaube öffnen':'⛽ Panne: Sprit leer – Tankdeckel öffnen';
@@ -2476,7 +2521,7 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
       :'⚙ Der Motor stottert! Anhalten, Hammer aus dem Kofferraum, Motorhaube auf – und draufhauen.',4.5);}}
   if(CS.fuel<0.12&&state==='play'&&AC&&!meOut){P.fuelBeep=(P.fuelBeep||0)-dt;if(P.fuelBeep<=0){P.fuelBeep=3;tone(1760,AC.currentTime,0.1,'square',0.05,sfx);tone(1760,AC.currentTime+0.2,0.1,'square',0.05,sfx);}}
   // reparierte Pannenfahrzeuge fahren wieder los
-  {let OL=null;for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked){if(!OL)OL=bdObstList();bdDrive(b,dt,OL);}}updateBdParts(dt);updateJobFx(dt);}
+  {let OL=null;for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked){if(!OL)OL=bdObstList();bdDrive(b,dt,OL);}}updateBdParts(dt);updateJobFx(dt);updateJob(dt);}
 // Repariertes Pannenauto fährt nicht blind los: schaut nach Spielern, Warndreieck/Pylonen, Autos; wartet oder fährt links vorbei, wenn frei
 function bdObstList(){const L=[],add=(s,x,w,len,v,me)=>L.push({s,x,w,len,v:v||0,me});
   for(const d of drivers)add(d.s,d.x,1.85,4.6,d.v,d);
@@ -2805,7 +2850,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns,NZ,pumpClick,nozClick,payCash,addCart,FOOD,TK,foot,take,openBag,eatHeld,getHold:()=>hold,exitCar,pickCenter};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns,NZ,pumpClick,nozClick,payCash,addCart,FOOD,TK,foot,take,openBag,eatHeld,getHold:()=>hold,exitCar,pickCenter,JOB,jobAccept,drawPhone};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
@@ -2819,7 +2864,7 @@ document.querySelectorAll('#modes [data-mode]').forEach(b=>b.onclick=()=>{click(
 // Modus wechseln: eigener Kofferraum je Modus, Einsatzfahrzeug neu aufbauen
 function setMode(m){const was=save.mode;save.mode=m==='job'?'job':'normal';CONE_MAX=isJob()?6:4;save.trunk=isJob()?save.trunkJ:save.trunkN;persist();
   if(was!==save.mode&&P.inited&&NET.mode==='drive'){respawn();newRound();buildCarMesh(myCar());}
-  if(isJob())setTimeout(()=>msg('🦺 Job Pannenhilfe: Rundumleuchte und Arbeitslicht schaltest du unter dem Warnblinker. Im Kofferraum: Kühlmittel, Werkzeugkiste, Pylonen.',5),1500);}$('bResume').onclick=resume;$('bMenu').onclick=toMenu;
+  if(isJob())setTimeout(()=>msg('🦺 Job Pannenhilfe – Notrufe kommen aufs Handy',3.5),1500);}$('bResume').onclick=resume;$('bMenu').onclick=toMenu;
 $('bOffline').onclick=()=>{if(conAbort)conAbort();state='menu';NET.mode='drive';enterDrive(false);};
 $('bShop').onclick=()=>{state='shop';show('shop');renderShop();};
 $('bInvite').onclick=()=>{state='invite';show('invite');renderInvite();};
