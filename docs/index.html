@@ -232,7 +232,7 @@ const COLORS={c_silber:['Silber',0,0xb8bcc2],c_weiss:['Weiß',0,0xf2f2f2],c_schw
 const RIMS={r_stahl:['Stahl',0,0x555555],r_silber:['Alu Silber',150,0xd8d8d8],r_schwarz:['Schwarz matt',150,0x111111],r_gold:['Gold',400,0xc9a227]};
 const HORNS={h_std:['Standard',0,[400,500]],h_doppel:['Doppelton',250,[330,440]],h_fanfare:['Fanfare',400,[523,659]],h_lkw:['LKW-Horn',500,[150,190]]};
 const ENGINE_P=[400,900,1800],BRAKE_P=[300,700,1400];
-const TRI_P=60,CONE_P=40,CIG_P=30;var CONE_MAX=4;
+const TRI_P=60,CONE_P=40,CIG_P=30,FLASH_P=55;var CONE_MAX=4;
 // Spielmodus: 'normal' oder 'job' (Job 1: Pannenhilfe / Abschleppdienst)
 const JOB_COL=0xf2b705,isJob=()=>save.mode==='job';// Kofferraum-Zubehör und Zigaretten (Preise)
 const DEF={points:0,car:'kombi',horn:'h_std',name:'',room:'',owned:{kombi:1,c_silber:1,c_weiss:1,r_stahl:1,h_std:1},
@@ -1284,7 +1284,7 @@ function applyCarAct(a,arg,seat){const fr=seat<2;
   else if(a==='hb'){if(!fr)return;P.hbLock=!P.hbLock;hbSnd(!P.hbLock);msg((seat?'Beifahrer: ':'')+(P.hbLock?'Handbremse angezogen (P)':'Handbremse gelöst'));}
   else if(a==='pedal'){if(!fr)return;P.force=arg;P.forceT=1.4;if(seat)msg(arg==='gas'?'😱 Der Beifahrer tritt aufs Gas!':'😱 Der Beifahrer tritt auf die Bremse!',1.5);}
   else if(a==='horn'){if(!fr)return;if(AC){honk(HORNS[save.horn][2],0.35,0.16,sfx);send({t:'honk',on:1,f:HORNS[save.horn][2]});setTimeout(()=>send({t:'honk',on:0}),350);}}
-  else if(a==='cs')applyCS(arg[0],arg[1],arg[2]);
+  else if(a==='cs')applyCS(arg[0],arg[1],arg[2],arg[3]);
   else if(a==='haz'){P.blink=P.blink===2?0:2;P.blinkOff=0;}
   else if(a==='ac'){P.acT=clamp((P.acT||0)+arg,-3,3);msg(`❄🔥 Klimaanlage: ${acTemp()} °C`,1.5);}
   else if(a==='wiper'){WEA.mode=(WEA.mode+1)%4;msg('Scheibenwischer: '+WIPN[WEA.mode],1.5);}
@@ -1554,7 +1554,7 @@ function collide(){
   else if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
   const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns],rem=new Set(NET.remotes.values());
   const ghost=performance.now()<(P.ghostT||0);
-  for(const o of obs){if(!o.active||!o.mesh)continue;if(ghost&&!rem.has(o))continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
+  for(const o of obs){if(!o.active||!o.mesh)continue;if(!Number.isFinite(o.x)||!Number.isFinite(o.s)){diag('N',new Error('Hindernis ungültig x='+o.x+' s='+o.s+' type='+o.type+(breakdowns.includes(o)?' (Panne'+(o.fixed?', repariert':'')+')':'')));o.x=LANE_X[2];if(!Number.isFinite(o.s))o.active=false;continue;}if(ghost&&!rem.has(o))continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
     // Multiplayer: Verkehr (vom Host) und andere Spieler kommen leicht verzögert an. Solche Überlappungen nur sanft auflösen,
     // sonst wird das eigene Auto jedes Bild seitlich weggeschoben und wackelt von Leitplanke zu Leitplanke.
     const lag=rem.has(o)||(!SIMT()&&traffic.includes(o));
@@ -1668,7 +1668,7 @@ const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDef
 const locked=()=>TOUCH?state==='play':document.pointerLockElement===cvs;
 function lockMouse(){if(TOUCH)return;try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
 cvs.addEventListener('mousedown',e=>{if(TOUCH||state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0)useClick();});
-function useClick(){{if($('sticky')&&$('sticky').style.display==='block'){toggleSticky();return;}if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();else if(view==='foot'&&hold==='cone')placeCone();else if(view==='foot'&&hold==='food')eatHeld();else if(view==='foot'&&hold==='nozB')throwNoz();else if(view==='foot'&&hold==='crate')throwCrate();else if(view==='foot'&&hold==='noz')msg('⛽ Zapfhahn in den Tankstutzen stecken oder an die Säule zurückhängen.',2);else if(view==='foot'&&hold==='bag')msg('🛍 Tüte in den Kofferraum stellen (Kofferraum auf, reinklicken).',2);}}
+function useClick(){{if($('sticky')&&$('sticky').style.display==='block'){toggleSticky();return;}if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();else if(view==='foot'&&hold==='cone')placeCone();else if(view==='foot'&&(hold==='flash'||hold==='tri2'))placeItem();else if(view==='foot'&&hold==='food')eatHeld();else if(view==='foot'&&hold==='nozB')throwNoz();else if(view==='foot'&&hold==='crate')throwCrate();else if(view==='foot'&&hold==='noz')msg('⛽ Zapfhahn in den Tankstutzen stecken oder an die Säule zurückhängen.',2);else if(view==='foot'&&hold==='bag')msg('🛍 Tüte in den Kofferraum stellen (Kofferraum auf, reinklicken).',2);}}
 // ---- Touch: wischen = umsehen, zwei Finger = Zoom, tippen = an der Stelle drücken ----
 const tch=new Map();let pinchD=0;
 cvs.addEventListener('touchstart',e=>{e.preventDefault();initAudio();for(const t of e.changedTouches)tch.set(t.identifier,{x:t.clientX,y:t.clientY,x0:t.clientX,y0:t.clientY,t0:performance.now(),mv:0});
@@ -2067,7 +2067,7 @@ function updateCabin(dt){beltSendT-=dt;if(beltSendT<=0||myHand()!==lastHand)send
 // ================= AUSSTEIGEN, ZU FUSS, AUTO-TEILE =================
 var extClick,partsG=null,PT={},CS={door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:0,triS:0,triX:0,cones:0,cp:[],bottles:6,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:0.7,rough:0,scr:0,canF:1};
 var foot={on:false,x:0,z:0,seat:0,bob:0,vest:false},hold=null,pourT=-1,pourKind='',pourBd=null,hitT=-1,engPh=0;
-const HOLDN={cone:'Pylone',tri:'Warndreieck',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer',bag:'Einkaufstüte',food:'Essen',noz:'Zapfhahn',nozB:'Zapfhahn',crate:'Leerer Wasserkasten'};
+const HOLDN={cone:'Pylone',tri:'Warndreieck',tri2:'2. Warndreieck',flash:'Blitzleuchte',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer',bag:'Einkaufstüte',food:'Essen',noz:'Zapfhahn',nozB:'Zapfhahn',crate:'Leerer Wasserkasten'};
 function makeTri(){const g=new THREE.Group(),t=new THREE.Group();t.position.y=0.4;g.add(t);t.add(new THREE.Mesh(triGeo,triRed));const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;t.add(w);
   bx(g,0.5,0.03,0.25,0,0.015,0.1,lam(0x333333));return g;}
 const triW=makeTri();triW.visible=false;scene.add(triW);
@@ -2076,11 +2076,22 @@ triW.traverse(o=>{if(o.isMesh)o.userData={label:'Warndreieck wieder aufheben',fn
 const coneGeo=new THREE.CylinderGeometry(0.025,0.17,0.5,14),coneBand=new THREE.CylinderGeometry(0.075,0.11,0.09,14),coneMat=lam(0xff6a00),coneWh=lam(0xf4f4f4),coneBase=lam(0x222222);
 function makeCone(){const g=new THREE.Group(),c=new THREE.Mesh(coneGeo,coneMat);c.position.y=0.28;g.add(c);const b=new THREE.Mesh(coneBand,coneWh);b.position.y=0.33;g.add(b);bx(g,0.38,0.03,0.38,0,0.015,0,coneBase);return g;}
 const coneW=[];// eigene (bzw. die des Autos, in dem man sitzt) Pylonen auf der Straße
-function syncCones(pool,list,own){while(pool.length<list.length){const m=makeCone(),i=pool.length;scene.add(m);
-    if(own)m.traverse(o=>{if(o.isMesh)o.userData={label:'Pylone wieder aufheben',fn:()=>pickCone(i)};});pool.push(m);}
-  pool.forEach((m,i)=>{const c=list[i];m.visible=!!c;if(!c)return;placeOnRoad(m,c[0],c[1]);m.rotation.z=c[2]?1.4:0;m.position.y=c[2]?0.17:0;});}
+// Blitzleuchte (Job): gelb-schwarzer Fuß, oranges Blinklicht oben
+const flashLens=new THREE.MeshBasicMaterial({color:0x553300});
+function makeFlash(){const g=new THREE.Group();bx(g,0.26,0.03,0.2,0,0.015,0,lam(0x222222));bx(g,0.16,0.24,0.07,0,0.15,0,lam(0xf2b705));bx(g,0.162,0.05,0.072,0,0.1,0,lam(0x111111));bx(g,0.162,0.05,0.072,0,0.2,0,lam(0x111111));
+  const l=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.06,14),flashLens);l.rotation.x=Math.PI/2;l.position.set(0,0.33,0);g.add(l);bx(g,0.03,0.06,0.03,0,0.28,0,lam(0x222222));return g;}
+// Straßen-Gegenstand: Pylone (Standard), 'f' Blitzleuchte, 't' 2. Warndreieck
+function makeRoadItem(){const g=new THREE.Group(),c=makeCone(),f=makeFlash(),t=makeTri();g.add(c,f,t);g.userData.kids={'':c,f,t};return g;}
+const RI_LBL={'':'Pylone wieder aufheben',f:'Blitzleuchte wieder aufheben',t:'Warndreieck wieder aufheben'};
+function syncCones(pool,list,own){while(pool.length<list.length){const m=makeRoadItem(),i=pool.length;scene.add(m);
+    if(own)m.traverse(o=>{if(o.isMesh)o.userData={label:RI_LBL[''],fn:()=>pickCone(i)};});pool.push(m);}
+  pool.forEach((m,i)=>{const c=list[i];m.visible=!!c;if(!c)return;const k=c[3]==='f'||c[3]==='t'?c[3]:'';
+    if(m.userData.k!==k){m.userData.k=k;for(const q in m.userData.kids)m.userData.kids[q].visible=q===k;if(own)m.traverse(o=>{if(o.isMesh)o.userData.label=RI_LBL[k];});}
+    placeOnRoad(m,c[0],c[1]);m.rotation.z=c[2]?1.4:0;m.position.y=c[2]?0.17:0;});}
+function pickItem(i,k){if(hold||handsFull()){msg('Hände voll!');return;}hold=k==='f'?'flash':'tri2';setCarry();cAct('cpick',i);}
+function placeItem(){const k=hold==='flash'?'f':'t',lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(look.y)*1.6;hold=null;setCarry();cAct('cplace',P.s-lz,clamp(P.x+lx,RAIL_L+0.3,RAIL_R-0.3),k);msg(k==='f'?'🔶 Blitzleuchte aufgestellt – sie blinkt.':'⚠ 2. Warndreieck aufgestellt.',1.5);}
 var coneN=0;// so viele Pylonen trägst du gerade gestapelt (max. 4)
-function pickCone(i){if(!CS.cp[i])return;if(hold==='cone'){if(coneN>=CONE_MAX){msg('Mehr als '+CONE_MAX+' Pylonen kannst du nicht tragen.',2);return;}coneN++;}else if(hold){msg('Hände voll!');return;}else{if(handsFull())return;hold='cone';coneN=1;}
+function pickCone(i){if(!CS.cp[i])return;const ki=CS.cp[i][3];if(ki==='f'||ki==='t'){pickItem(i,ki);return;}if(hold==='cone'){if(coneN>=CONE_MAX){msg('Mehr als '+CONE_MAX+' Pylonen kannst du nicht tragen.',2);return;}coneN++;}else if(hold){msg('Hände voll!');return;}else{if(handsFull())return;hold='cone';coneN=1;}
   setCarry();cAct('cpick',i);if(coneN>1)msg('🚧 '+coneN+' Pylonen gestapelt in der Hand.',1.5);}
 function placeCone(){const lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(look.y)*1.6;coneN=Math.max(0,(coneN||1)-1);if(!coneN)hold=null;setCarry();cAct('cplace',P.s-lz,clamp(P.x+lx,RAIL_L+0.3,RAIL_R-0.3));msg('🚧 Pylone aufgestellt.'+(coneN?' (noch '+coneN+' in der Hand)':''),1.5);}
 // alle Hindernisse auf der Straße (Warndreiecke + Pylonen aller Autos) für die Verkehrs-KI
@@ -2088,16 +2099,16 @@ let OBST=[];
 function roadObst(){const L=[],add=c=>{if(!c)return;if(c.tri===2)L.push({s:c.triS,x:c.triX,v:0,w:0.6,len:0.5});for(const k of c.cp||[])L.push({s:k[0],x:k[1],v:0,w:0.5,len:0.5});};
   if(NET.mode==='drive')add(CS);for(const r of NET.remotes.values())add(r.cs);for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked&&b.x<6.3)L.push({s:b.s,x:b.x,v:b.v,w:b.w,len:b.len,me:b});return ctrlObst(L.concat(hvObst()));}
 function cAct(a,x,y,z){act('cs',[a,x,y,z]);}
-function applyCS(a,x,y){const C=CS;
+function applyCS(a,x,y,z){const C=CS;
   // Getränkehalter / Müll: kommen von Mitfahrern, gelten fürs ganze Auto
   if(a==='cup'){if(!C.cups)C.cups=[0,0,0,0,0,0,0,0];if(x>=0&&x<8)C.cups[x]=Array.isArray(y)&&DRINKS[y[0]]?[y[0],clamp(+y[1]||0,0,1)]:0;return;}
   if(a==='trash'){if(Array.isArray(x)&&DRINKS[x[1]]&&NET.mode!=='ride'){if(!save.trash.some(e=>e[0]===x[0])){save.trash.push([x[0],x[1],x[2]?1:0]);if(save.trash.length>60)save.trash.shift();persist();}}return;}
   if(a==='untrash'){if(NET.mode!=='ride'){const k=save.trash.findIndex(e=>e[0]===x);if(k>=0){save.trash.splice(k,1);persist();}}return;}
   if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;else if(a==='cap')C.cap=x;else if(a==='bc')C.bc=x?1:0;else if(a==='wl')C.wl=x?1:0;else if(a==='scr')C.scr=x;else if(a==='canF')C.canF=x;
-  else if(a==='cplace'){C.cp=C.cp||[];C.cp.push([+x.toFixed(1),+y.toFixed(2),0]);}else if(a==='cpick'){if(C.cp&&C.cp[x])C.cp.splice(x,1);}
+  else if(a==='cplace'){C.cp=C.cp||[];if(Number.isFinite(+x)&&Number.isFinite(+y))C.cp.push(z==='f'||z==='t'?[+(+x).toFixed(1),+(+y).toFixed(2),0,z]:[+(+x).toFixed(1),+(+y).toFixed(2),0]);}else if(a==='cpick'){if(C.cp&&C.cp[x])C.cp.splice(x,1);}
   else if(a==='crate'){C.crate=x;}
-  else if(a==='take'){if(x==='tri'&&C.tri===0)C.tri=1;if(x==='cone')C.cones=Math.max(0,C.cones-1);if(x==='bottle'){C.bottles=Math.max(0,C.bottles-1);trunkSave();}if(x==='lamp')C.lamp=0;if(x==='can')C.can=0;if(x==='ham')C.ham=0;if(x==='vest')C.vests=Math.max(0,C.vests-1);}
-  else if(a==='back'){if(x==='tri')C.tri=0;if(x==='cone')C.cones++;if(x==='bottle'){C.bottles=Math.min(6,C.bottles+1);trunkSave();}if(x==='lamp')C.lamp=1;if(x==='can')C.can=1;if(x==='ham')C.ham=1;if(x==='vest')C.vests=Math.min(2,C.vests+1);}
+  else if(a==='take'){if(x==='tri'&&C.tri===0)C.tri=1;if(x==='cone')C.cones=Math.max(0,C.cones-1);if(x==='bottle'){C.bottles=Math.max(0,C.bottles-1);trunkSave();}if(x==='lamp')C.lamp=0;if(x==='can')C.can=0;if(x==='ham')C.ham=0;if(x==='vest')C.vests=Math.max(0,C.vests-1);if(x==='tri2')C.tri2=0;if(x==='flash')C.flash=Math.max(0,(C.flash|0)-1);}
+  else if(a==='back'){if(x==='tri')C.tri=0;if(x==='cone')C.cones++;if(x==='bottle'){C.bottles=Math.min(6,C.bottles+1);trunkSave();}if(x==='lamp')C.lamp=1;if(x==='can')C.can=1;if(x==='ham')C.ham=1;if(x==='vest')C.vests=Math.min(2,C.vests+1);if(x==='tri2')C.tri2=1;if(x==='flash')C.flash=Math.min(3,(C.flash|0)+1);}
   else if(a==='refuel')C.fuel=1;else if(a==='fuelAdd')C.fuel=Math.min(1,C.fuel+x);else if(a==='noz')C.noz=x;
   else if(a==='bagIn'){C.bag=(C.bag||[]).concat(String(x).split(',').map(Number)).slice(0,12);}else if(a==='bagTake'){C.bag=C.bag||[];const i=C.bag[x]===y?x:C.bag.indexOf(y);if(i>=0)C.bag.splice(i,1);}else if(a==='hit')C.rough=Math.max(0,C.rough-1);
   else if(a==='place'){C.tri=2;C.triS=+x.toFixed(1);C.triX=+y.toFixed(2);}else if(a==='pick')C.tri=1;
@@ -2210,6 +2221,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   const nozC=new THREE.Group();nozC.position.set(W/2+0.06,cy,1.3);G.add(nozC);bx(nozC,0.1,0.1,0.22,0.06,0.02,0,lam(0x2a2d33));bx(nozC,0.05,0.14,0.05,0.1,-0.07,0.04,lam(0x111111));const nozStub=bx(nozC,0.04,0.04,0.45,0.14,0,0.3,lam(0x111214));nozC.visible=false;ck(nozC,()=>nozLbl()||'Zapfhahn',()=>nozClick());
   ck(eng,()=>CS.rough>0?(hold==='ham'?'🔨 Auf den Motor hauen':'Motor stottert – vielleicht hilft ein Hammer?'):(hold==='ham'?'🔨 Auf den Motor hauen':'Motor'),()=>hitEngine());
   // Einsatzfahrzeug: statt Wasserkasten ein Kanister Profi-Kühlmittel, statt losem Hammer eine Werkzeugkiste
+  const flashT=[];let tri2T=null;
   const jobT=(NET.mode==='ride'?(NET.remotes.get(NET.ride)?.car||[])[3]==='job':isJob());
   if(jobT){crate.position.y=-50;crate.visible=false;ham.position.y=-50;
     const jug=new THREE.Group();jug.position.set(0.32,FL,1.75);G.add(jug);bx(jug,0.22,0.32,0.16,0,0.16,0,lam(0x1f9e5a));bx(jug,0.05,0.05,0.05,0.06,0.345,0,lam(0xf2b705));bx(jug,0.04,0.08,0.1,-0.06,0.3,0,lam(0x167a45));
@@ -2217,8 +2229,14 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
     const lb=new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.1),new THREE.MeshLambertMaterial({map:lt.tex}));lb.position.set(0,0.17,0.081);jug.add(lb);
     tck(jug,()=>hold==='bottle'?'Kühlmittel zurückstellen':'🧪 Profi-Kühlmittel nehmen',()=>{take('bottle');CS.bottles=6;});
     const tb=new THREE.Group();tb.position.set(0.3,FL,2.1);G.add(tb);bx(tb,0.42,0.16,0.2,0,0.08,0,lam(0xc81e1e));bx(tb,0.43,0.02,0.21,0,0.165,0,lam(0x8a1010));bx(tb,0.16,0.03,0.03,0,0.2,0,lam(0x222222));
-    tck(tb,()=>hold==='ham'?'Hammer zurück in die Werkzeugkiste':'🧰 Werkzeugkiste – Hammer nehmen',()=>take('ham'));}
-  setLayer(G,2);rig.add(G);PT={crate,hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
+    tck(tb,()=>hold==='ham'?'Hammer zurück in die Werkzeugkiste':'🧰 Werkzeugkiste – Hammer nehmen',()=>take('ham'));
+    // Blitzleuchten (bis 3) liegend vorn links, 2. Warndreieck in eigener Hülle neben dem ersten
+    for(let i=0;i<3;i++){const f=makeFlash();f.scale.setScalar(0.7);f.rotation.x=-Math.PI/2;f.position.set(-0.62+i*0.14,FL+0.05,1.62);G.add(f);flashT.push(f);
+      tck(f,()=>hold==='flash'?'Blitzleuchte zurücklegen':CS.flash>0?`🔶 Blitzleuchte nehmen (${CS.flash} da)`:'Keine Blitzleuchte mehr',()=>take('flash'));}
+    const p2=bx(G,0.46,0.36,0.05,-0.5,FL+0.18,1.74,lam(0xc81e1e));tri2T=new THREE.Group();tri2T.position.set(-0.5,FL+0.19,1.775);tri2T.scale.setScalar(0.44);G.add(tri2T);
+    tri2T.add(new THREE.Mesh(triGeo,triRed));{const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;tri2T.add(w);}
+    const l2=()=>hold==='tri2'?'2. Warndreieck zurücklegen':CS.tri2?'2. Warndreieck herausnehmen':'Leere Hülle – das 2. Warndreieck ist draußen';tck(p2,l2,()=>take('tri2'));tck(tri2T,l2,()=>take('tri2'));}
+  setLayer(G,2);rig.add(G);PT={flashT,tri2T,crate,hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
 // Gegenstand in der Hand (nur zu Fuß sichtbar)
 const carryG=new THREE.Group();carryG.position.set(0.28,-0.28,-0.55);camera.add(carryG);
 const carryM={bottle:(()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.26,10),new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.8})));bx(g,0.03,0.025,0.03,0,0.14,0,lam(0x1d4fa8));return g;})(),
@@ -2229,6 +2247,8 @@ const carryM={bottle:(()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new TH
   cone:(()=>{const g=makeCone();g.scale.setScalar(0.55);g.position.y=-0.2;return g;})()};
 carryM.bag=(()=>{const g=new THREE.Group();bx(g,0.26,0.24,0.14,0,-0.1,0,new THREE.MeshLambertMaterial({color:0xf4f4ee,transparent:true,opacity:0.92}));bx(g,0.03,0.12,0.02,-0.06,0.07,0,lam(0xe8e8e0));bx(g,0.03,0.12,0.02,0.06,0.07,0,lam(0xe8e8e0));return g;})();
 carryM.food=new THREE.Group();
+carryM.tri2=(()=>{const g=makeTri();g.scale.setScalar(0.45);g.position.y=-0.15;return g;})();
+carryM.flash=(()=>{const g=makeFlash();g.scale.setScalar(0.7);g.position.y=-0.2;return g;})();
 carryM.noz=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d33));bx(g,0.04,0.12,0.05,0,-0.09,0.06,lam(0x111111));bx(g,0.025,0.025,0.16,0,0.02,-0.18,lam(0x888c90));return g;})();
 carryM.crate=(()=>{const g=new THREE.Group(),cb=lam(0x2a6fb0);g.position.set(-0.15,-0.1,0.05);bx(g,0.42,0.03,0.3,0,-0.1,0,cb);for(const sx of[-1,1]){bx(g,0.02,0.2,0.3,sx*0.2,0,0,cb);bx(g,0.42,0.2,0.02,0,0,sx*0.14,cb);}return g;})();
 carryM.nozB=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d33));bx(g,0.04,0.04,0.35,0,0,0.25,lam(0x111214));return g;})();
@@ -2240,9 +2260,10 @@ function setCarry(){for(const k in carryM)carryM[k].visible=hold===k;
 function take(it){if(!CS.trunk)return;if(!hold&&handsFull())return;if(hold==='bag'){bagIn();return;}if(hold==='food'){cAct('bagIn',String(HOLDF));hold=null;setCarry();msg('↩ Zurück in die Tüte.',1.5);return;}if(hold==='noz'||hold==='nozB'){msg('Der Zapfhahn gehört nicht in den Kofferraum.');return;}if(hold===it){const n=it==='cone'?Math.max(1,coneN):1;for(let i=0;i<n;i++)cAct('back',it);coneN=0;hold=null;setCarry();if(n>1)msg('🧳 '+n+' Pylonen zurück im Kofferraum.',1.8);return;}
   if(hold){const h=hold;hold=null;setCarry();cAct('back',h);msg('↩ '+HOLDN[h]+' zurückgelegt.',1.5);return;}// anderes Teil angeklickt: Gehaltenes an seinen Platz
   if(it==='tri'&&CS.tri!==0){msg(CS.tri===3?'Leere Verpackung – dein Warndreieck liegt irgendwo auf der Autobahn. Im Shop (Zubehör → Kofferraum) gibt es ein neues.':'Nur noch die leere Verpackung – das Warndreieck ist schon draußen.',3);return;}
+  if(it==='tri2'&&!CS.tri2){msg('Das 2. Warndreieck ist schon draußen.',2);return;}if(it==='flash'&&!(CS.flash>0)){msg('Keine Blitzleuchte mehr im Kofferraum.',2);return;}
   if(it==='cone'&&CS.cones<=0){msg('Keine Pylonen im Kofferraum – im Shop unter Zubehör → Kofferraum kaufen.',3);return;}
   if(it==='bottle'&&CS.bottles<=0){msg('Der Wasserkasten ist leer.');return;}if(it==='lamp'&&!CS.lamp)return;if(it==='can'&&!CS.can)return;if(it==='ham'&&!CS.ham)return;
-  hold=it;if(it==='cone')coneN=1;setCarry();cAct('take',it);if(it==='cone')msg('Pylone in der Hand – Klick auf die Straße stellt sie auf.',2.5);if(it==='tri')msg('Warndreieck in der Hand – Klick auf die Straße stellt es auf (zeigt automatisch zum Verkehr).',3);
+  hold=it;if(it==='cone')coneN=1;setCarry();cAct('take',it);if(it==='cone')msg('Pylone in der Hand – Klick auf die Straße stellt sie auf.',2.5);if(it==='tri'||it==='tri2')msg('Warndreieck in der Hand – Klick auf die Straße stellt es auf (zeigt automatisch zum Verkehr).',3);if(it==='flash')msg('🔶 Blitzleuchte in der Hand – Klick auf die Straße stellt sie auf.',2.5);
   if(it==='can')msg('Kanister in der Hand – Tankdeckel hinten rechts öffnen und anklicken.',3);if(it==='ham')msg('Hammer in der Hand – Motorhaube auf und auf den Motor hauen.',3);}
 function takeVest(){if(!CS.trunk)return;if(foot.vest){foot.vest=false;cAct('back','vest');msg('Warnweste zurückgelegt.');return;}
   if(CS.vests<=0){msg('Keine Warnweste mehr im Kofferraum.');return;}foot.vest=true;cAct('take','vest');msg('🦺 Warnweste angezogen – jetzt sieht man dich besser.',2.5);}
@@ -2322,7 +2343,7 @@ function enterCar(){const dx=Math.max(0,Math.abs(foot.x)-0.925),dz=Math.max(0,Ma
 function runOver(o){foot.on=false;meOut=true;P.ejectT=0;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(foot.x,1,foot.z)));
   bodyVel.set(rnd(-1.5,1.5),3+o.v*0.15,-o.v*0.8);bodySpin.set(rnd(-8,8),rnd(-4,4),rnd(-8,8));body.visible=true;setView('eject');crashSnd(Math.min(1,o.v*3.6/100));
   msg('🚑 Du wurdest auf der Autobahn angefahren! Runde vorbei.',4);P.fates.add(myId());send({t:'crash',fate:1,car:carId()});endCar(4);}
-function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assign(CS,{door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:save.trunk.tri?0:3,cones:Math.min(CONE_MAX,save.trunk.cones|0),cp:[],bottles:save.trunk.bottles??6,crate:save.trunk.crate??1,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:rnd(0.35,0.9),rough:0,scr:0,canF:1,bag:[],noz:0});foot.vest=false;hitT=-1;P.engOff=false;P.coolT=rnd(200,450);P.roughT=rnd(300,650);setCarry();}
+function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assign(CS,{door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:save.trunk.tri?0:3,cones:Math.min(CONE_MAX,save.trunk.cones|0),tri2:save.trunk.tri2?1:0,flash:Math.min(3,save.trunk.flash|0),cp:[],bottles:save.trunk.bottles??6,crate:save.trunk.crate??1,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:rnd(0.35,0.9),rough:0,scr:0,canF:1,bag:[],noz:0});foot.vest=false;hitT=-1;P.engOff=false;P.coolT=rnd(200,450);P.roughT=rnd(300,650);setCarry();}
 // Wände/Regale/Theke des Rasthof-Shops (lokal: lx quer, lz längs; Tür vorne bei lz −0.9…0.9)
 const SHOP_SOLID=[[4.3,4.5,-8,8],[-4.5,4.5,-8,-7.8],[-4.5,4.5,7.8,8],[-4.6,-4.4,-8,-1.3],[-4.6,-4.4,1.3,8],[1.9,2.9,2.2,6.2],[-1.5,1.7,-2.55,-2.05],[-1.5,1.7,-5.45,-4.95],[3.6,4.3,-5,-2],[-3.4,-1.4,4.38,4.82],[-3.7,0.1,7.3,7.8]];
 function shopBlocked(ws,wx){const S=restNear(ws);if(S==null)return false;const lz=-(ws-(S+SHOP_U)),lx=wx-SHOP_X;if(Math.abs(lx)>5.2||Math.abs(lz)>8.7)return false;
@@ -2507,10 +2528,14 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   T.bottles.forEach((b,i)=>b.visible=i<CS.bottles);if(T.crate)T.crate.visible=CS.crate!==0;T.triIn.visible=CS.tri===0;T.lamp.visible=!!CS.lamp;
   triW.visible=CS.tri===2;if(triW.visible)placeOnRoad(triW,CS.triS,CS.triX);
   T.cones.forEach((c,i)=>c.visible=i<CS.cones);CS.cp=CS.cp||[];syncCones(coneW,CS.cp,true);
+  if(T.flashT)T.flashT.forEach((f,i)=>f.visible=i<(CS.flash|0));if(T.tri2T)T.tri2T.visible=!!CS.tri2;
+  {const on=Math.floor(performance.now()/180)%5===0;flashLens.color.setHex(on?0xffb020:0x553300);}
   if(NET.mode==='drive'&&state==='play'&&!P.over){
     // weitergefahren und liegen gelassen → weg (nur leere Verpackung bleibt), im Shop nachkaufen
     if(CS.tri===2&&P.s-CS.triS>300){CS.tri=3;save.trunk.tri=0;persist();msg('⚠ Dein Warndreieck liegt jetzt irgendwo hinter dir auf der Autobahn – weg! Im Shop gibt es ein neues.',4);}
-    const n0=CS.cp.length;CS.cp=CS.cp.filter(c=>P.s-c[0]<=300);if(CS.cp.length<n0){save.trunk.cones=Math.max(0,save.trunk.cones-(n0-CS.cp.length));persist();msg('🚧 Pylonen liegen gelassen – die sind weg. Im Shop kannst du neue kaufen.',3.5);}
+    const lost=CS.cp.filter(c=>P.s-c[0]>300);if(lost.length){CS.cp=CS.cp.filter(c=>P.s-c[0]<=300);const nk=q=>lost.filter(c=>(c[3]||'')===q).length;
+      save.trunk.cones=Math.max(0,(save.trunk.cones|0)-nk(''));if(nk('f'))save.trunk.flash=Math.max(0,(save.trunk.flash|0)-nk('f'));if(nk('t'))save.trunk.tri2=0;persist();
+      msg('🚧 '+(nk('')?'Pylonen ':'')+(nk('f')?'Blitzleuchten ':'')+(nk('t')?'Warndreieck ':'')+'liegen gelassen – die sind weg. Im Shop kannst du neue kaufen.',3.5);}
     // eigene Pylonen umfahren: kippen um und rutschen weg
     if(!foot.on&&P.v>1.5)for(const c of CS.cp)if(!c[2]&&Math.abs(c[0]-P.s)<2.5&&Math.abs(c[1]-P.x)<1.1){c[2]=1;c[1]=+(c[1]+(c[1]>=P.x?0.8:-0.8)).toFixed(2);c[0]=+(c[0]+Math.min(6,P.v*0.25)).toFixed(1);AC&&tone(260,AC.currentTime,0.07,'square',0.06,sfx);}}
   lampLight.intensity=hold==='lamp'&&foot.on?40:0;
@@ -2523,7 +2548,7 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   // reparierte Pannenfahrzeuge fahren wieder los
   {let OL=null;for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked){if(!OL)OL=bdObstList();bdDrive(b,dt,OL);}}updateBdParts(dt);updateJobFx(dt);updateJob(dt);}
 // Repariertes Pannenauto fährt nicht blind los: schaut nach Spielern, Warndreieck/Pylonen, Autos; wartet oder fährt links vorbei, wenn frei
-function bdObstList(){const L=[],add=(s,x,w,len,v,me)=>L.push({s,x,w,len,v:v||0,me});
+function bdObstList(){const L=[],add=(s,x,w,len,v,me)=>{if(Number.isFinite(s)&&Number.isFinite(x))L.push({s,x,w:w||0.6,len:len||0.6,v:v||0,me});};
   for(const d of drivers)add(d.s,d.x,1.85,4.6,d.v,d);
   if(foot.on)add(P.s-foot.z,P.x+foot.x,0.6,0.6,0);
   for(const w of walkers.values()){const g=w.g||w;if(g&&g.visible&&g.position){const s=-g.position.z;add(s,g.position.x-cx(s),0.6,0.6,0);}}
@@ -2551,6 +2576,7 @@ function bdDrive(b,dt,L){if(b.wT==null){b.wT=1.5+Math.random();b.px=null;}// kur
   if(b.px!=null&&Math.abs(b.x-b.px)>0.4)tv=Math.min(tv,b.v<0.5?0.8:2.2);// erst rauslenken
   if(tv>b.v)b.v=Math.min(tv,b.v+2.5*dt);else b.v=Math.max(tv,b.v-7*dt);b.s+=b.v*dt;
   const want=b.px!=null?b.px:(!back&&b.v>6?LANE_X[2]:null);if(b.px!=null)b.x+=clamp(b.px-b.x,-1.1*dt,1.1*dt);else if(want!=null&&b.v>0.3)b.x+=(want-b.x)*Math.min(1,dt*0.4);
+  if(!Number.isFinite(b.x)){b.x=LANE_X[2];b.px=null;b.pass=null;}if(!Number.isFinite(b.v))b.v=0;
   placeOnRoad(b.mesh,b.s,b.x);setLights(b.mesh,false,b.v<12?bl||-1:0);}
 
 // ================= STREICHE, FUN-ARTIKEL, MITTELFINGER, NEWS =================
@@ -2889,7 +2915,9 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
     g=card('emo:⚙️','Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('emo:🛑','Bremsen',`Stufe ${c.brake}/3 · stärker bremsen`,c.brake<3?buyB(bp,'brk:'+bp):sel);}
   if(shopCat==='trunk'){const T=save.trunk;h+='<div class="hint">Gilt für deinen Kofferraum, wenn du selbst fährst. Wer sein Warndreieck oder seine Pylonen auf der Autobahn liegen lässt und weiterfährt, hat danach nur noch die leere Verpackung – hier kannst du nachkaufen.</div><div class="sgrid">'
       +card('emo:⚠️','Warndreieck',T.tri?'liegt im Kofferraum':'❌ fehlt – nur noch die leere Verpackung',T.tri?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri:x','Nachkaufen'),!!T.tri)
-      +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)+'</div>';}
+      +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)
+      +(isJob()?card('emo:⚠️','2. Warndreieck','🦺 Job: zweites Dreieck für die Absicherung',T.tri2?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri2:x'),!!T.tri2)
+        +card('emo:🔶','Blitzleuchte',`🦺 Job: blinkt neben den Pylonen · im Kofferraum: ${T.flash|0}/3`,(T.flash|0)<3?buyB(FLASH_P,'flash:x'):'<span class="sel">✔ Kofferraum voll</span>',(T.flash|0)>0):'')+'</div>';}
   else if(shopCat==='smoke'){h+='<div class="hint">Die Schachtel liegt im Auto neben deinem Platz: als Fahrer und Beifahrer am Armaturenbrett, hinten an der Tür. Anklicken = eine anzünden. Fenster auf, sonst qualmt das ganze Auto. (Nur im Spiel – in echt ist Rauchen ungesund.)</div><div class="sgrid">'
       +card('emo:🚬','Zigaretten',`Schachtel mit 20 Stück · Vorrat: ${save.cigs||0}`,buyB(CIG_P,'cig:x','Schachtel'),(save.cigs||0)>0)+'</div>';}
   else if(shopCat==='inv'){const T=save.trunk||{},it=[];const cnt={};for(const fi of save.pack||[])cnt[fi]=(cnt[fi]||0)+1;
@@ -2944,6 +2972,8 @@ $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]')
   else if(k==='tri'){if(save.trunk.tri||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri=1;}
   else if(k==='cig'){if(save.points<CIG_P)return;save.points-=CIG_P;save.cigs=(save.cigs||0)+20;}
   else if(k==='cone'){if(save.trunk.cones>=CONE_MAX||save.points<CONE_P)return;save.points-=CONE_P;save.trunk.cones++;}
+  else if(k==='tri2'){if(!isJob()||save.trunk.tri2||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri2=1;if(typeof CS!=='undefined'&&CS.cp&&!CS.cp.some(c=>c[3]==='t')&&hold!=='tri2')CS.tri2=1;}
+  else if(k==='flash'){if(!isJob()||(save.trunk.flash|0)>=3||save.points<FLASH_P)return;save.points-=FLASH_P;save.trunk.flash=(save.trunk.flash|0)+1;if(typeof CS!=='undefined')CS.flash=Math.min(3,(CS.flash|0)+1);}
   else if(k==='drk')save.drink=id;else if(k==='car')save.car=id;else if(k==='col')c.color=id;else if(k==='rim')c.rim=id;else if(k==='horn')save.horn=id;
   else if(k==='eng'){if(save.points<+id)return;save.points-=+id;c.engine++;}else if(k==='brk'){if(save.points<+id)return;save.points-=+id;c.brake++;}
   else if(k==='test'){honk(HORNS[id][2],0.5,0.16,sfx);return;}
