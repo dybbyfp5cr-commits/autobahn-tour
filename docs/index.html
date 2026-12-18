@@ -410,7 +410,7 @@ function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.gras
     const bcol=[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d][Math.floor(r()*5)],m=makeVehicleMesh(type,bcol,0x888888,['limo','kombi','limo'][Math.floor(r()*3)]);m.userData.col=bcol;placeOnRoad(m,s,x,0.04);grp.add(m);
     const tri=new THREE.Group(),o=new THREE.Mesh(triGeo,triRed),i2=new THREE.Mesh(triGeo,triWhite);i2.scale.setScalar(0.55);i2.position.z=0.005;tri.add(o,i2);
     const tp=P3(s-28,7.6,0);tri.position.set(tp[0],0.38,tp[2]);tri.rotation.y=-Math.atan(dcx(s-28));grp.add(tri);
-    const bd={k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m,prob:['cool','fuel','rough'][Math.min(2,Math.floor(r()*3))]};// je 1/3: Kühlwasser, Sprit, Motorbreakdowns.push(bd);
+    const bd={k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m,prob:['cool','fuel','rough'][Math.min(2,Math.floor(r()*3))]};/* je 1/3: Kühlwasser, Sprit, Motor */breakdowns.push(bd);
     m.traverse(o=>{if(o.isMesh)o.userData={label:()=>bdLabel(bd),fn:()=>helpBd(bd)};});bdSetup(bd);
     // bei ca. 15 % steht ein Streifenwagen zwischen Warndreieck und Pannenauto und sichert mit Blaulicht ab
     if(r()<0.15){const pm=makePolice();placeOnRoad(pm,s-13,7.3,0.03);grp.add(pm);
