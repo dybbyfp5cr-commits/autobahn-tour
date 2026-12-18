@@ -626,7 +626,7 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
 // Autobahn hinter der Ausfahrt komplett gesperrt, alle Fahrzeuge fahren über den Rastplatz. Nur Spieler werden angehalten.
 const BAKE_TEX=(()=>{const ct=canvasTex(64,224),c=ct.ctx;c.fillStyle='#fff';c.fillRect(0,0,64,224);c.fillStyle='#d01818';for(let i=-2;i<8;i++){c.beginPath();c.moveTo(0,i*40+30);c.lineTo(64,i*40);c.lineTo(64,i*40+20);c.lineTo(0,i*40+50);c.fill();}c.fillStyle='#ffd400';c.beginPath();c.arc(32,14,8,0,7);c.fill();return ct.tex;})();
 const CTRLQ=new URLSearchParams(location.search).get('ctrl'),CTRL_OFF=new Map(),CT={st:'',S:null,done:new Set(),t:0};
-function ctrlAt(S){return S!=null&&(CTRLQ!=null?CTRLQ==='1':save.set.ctrl!==false&&hash01(S*0.517+3.3)<(save.set.ctrlP??10)/100);}
+function ctrlAt(S){let c=null;try{c=NET.online&&NET.cfg;}catch(e){}if(c){return S!=null&&(c.q!=null?c.q==='1':c.c!==false&&hash01(S*0.517+3.3)<(c.p??10)/100);}return S!=null&&(CTRLQ!=null?CTRLQ==='1':save.set.ctrl!==false&&hash01(S*0.517+3.3)<(save.set.ctrlP??10)/100);}
 // Umleitung über den Platz: Ausfahrt → links am Tankdach vorbei → Mitte (Kontrollstelle) → Auffahrt
 function detourX(u){if(u<280)return rampOut(u);if(u<540)return 35+2.5*smo((u-280)/22)-2.5*smo((u-518)/22);return rampIn(u);}
 // Verkehr: vor der Sperrung auf die rechte Spur, dann über den Platz (Spur x≈36,5), langsam an der Kontrolle vorbei
@@ -1213,13 +1213,15 @@ function connect(room){return new Promise(res=>{const u=wsUrl();if(!u){res(false
   const to=setTimeout(()=>{try{ws.close()}catch(e){}fin(false);},75000);
   conAbort=()=>{try{ws.close()}catch(e){}fin(false);};
   const open=()=>{ws=new WebSocket(u);
-    ws.onopen=()=>ws.send(JSON.stringify({t:'join',room,name:save.name||'Fahrer'}));
-    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return;}if(m.t==='welcome'){NET.ws=ws;NET.id=m.id;NET.online=true;setHost(m.host===m.id);fin(true);}else onNet(m);};
+    ws.onopen=()=>ws.send(JSON.stringify({t:'join',room,name:save.name||'Fahrer',cfg:{c:save.set.ctrl!==false,p:save.set.ctrlP??10,q:CTRLQ}}));
+    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return;}if(!m||typeof m!=='object')return;if(m.t==='welcome'){NET.ws=ws;NET.id=m.id;NET.srvT=!!m.srvT;NET.cfg=m.cfg||null;NET.online=true;setHost(m.host===m.id);fin(true);}else onNet(m);};
     ws.onerror=()=>{};
     ws.onclose=()=>{if(!done){setTimeout(()=>{if(!done)open();},2500);return;}if(NET.ws!==ws)return;netLost();};};
   open();});}
 function netLost(){NET.online=false;NET.ws=null;for(const r of NET.remotes.values())if(r.mesh)scene.remove(r.mesh);NET.remotes.clear();NET.players=[];setHost(true);
   if(NET.mode==='ride')enterDrive(true);NET.mode='drive';updateRoster();msg('Verbindung zum Server verloren – du fährst offline weiter.',4);}
+// Verkehr selbst simulieren? Offline ja; online nur, wenn der Server (noch) keinen Verkehr liefert (alter Server) und man Host ist
+const SIMT=()=>NET.host&&!(NET.online&&NET.srvT);
 function setHost(h){const was=NET.host;NET.host=h;if(h&&!was){let mx=0;for(const v of traffic)if(v.id>mx)mx=v.id;idc=mx;while(traffic.length<42)traffic.push({active:false});}
   if(!h&&was){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);traffic.length=0;}}
 function onNet(m){
@@ -1232,7 +1234,7 @@ function onNet(m){
         else if(me.mode==='drive'&&NET.mode!=='drive')enterDrive(NET.mode==='ride');}
       renderSeatPanel();updateRoster();break;}
     case 'st':handleState(m);break;
-    case 'traffic':if(!NET.host)applyTraffic(m.l);break;
+    case 'traffic':if(!SIMT()&&Array.isArray(m.l))applyTraffic(m.l.slice(0,80));break;
     case 'crash':
       if(m.walk!==undefined){onWalk(m);break;}
       if(m.fart){if(m.car===carId()&&NET.mode!=='choose'){fartSnd();msg(pk([`💨 Igitt! ${m.n} hat Blähungen – Fenster auf!`,`💨 ${m.n}?! Das riecht man bis hinten.`]),2.5);}break;}
@@ -1243,8 +1245,8 @@ function onNet(m){
       if(m.bseat!=null){if(m.car===carId()){seatBelts[m.bseat]=m.bon;seatHands[m.bseat]=m.hand||'';}const rr=NET.remotes.get(m.car);if(rr){rr.belts=rr.belts||{};rr.belts[m.bseat]=m.bon;rr.hands=rr.hands||{};rr.hands[m.bseat]=m.hand||'';}break;}
       if(m.unbelt!=null){if(m.unbelt===NET.id&&P.belt&&!meOut){P.belt=false;P.beltT=0;sendBelt();AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
       if(m.gl!=null){if(m.car===carId()){glassesBy=m.gl?m.from:null;glassesM.visible=!glassesOn&&!glassesBy;}break;}
-      if(m.nudge!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.nudge);if(o)nudge(o,false);}break;}
-      if(m.wreck!=null){if(NET.host){const o=traffic.find(v=>v.active&&v.id===m.wreck);if(o)wreckVeh(o);}break;}
+      if(m.nudge!=null){if(SIMT()){const o=traffic.find(v=>v.active&&v.id===m.nudge);if(o)nudge(o,false);}break;}
+      if(m.wreck!=null){if(SIMT()){const o=traffic.find(v=>v.active&&v.id===m.wreck);if(o)wreckVeh(o);}break;}
       if(m.fate){if(m.car===carId()&&NET.mode!=='choose'){P.fates.add(m.from);const p=NET.players.find(q=>q.id===m.from);
         if(!P.over)msg(`🚑 ${p?p.name:'Jemand'} ist durch die Scheibe geflogen!`,3);if(wsG.visible)shatter();endCar(3.5);}
         else addNews(`${pname(m.from)} ist bei einem Unfall durch die Frontscheibe geflogen – nicht überlebt.`,true);break;}
@@ -1276,7 +1278,7 @@ function updateRemotes(dt){const now=performance.now();
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
     win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,pb:+PH.bat.toFixed(3),cb:cab,bt:P.belt?1:0,sm:smokeT>0?1:0});}
-function sendTraffic(dt){if(!NET.online||!NET.host||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
+function sendTraffic(dt){if(!NET.online||!SIMT()||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 function applyTraffic(l){const map=new Map(traffic.map(v=>[v.id,v])),seen=new Set();
   for(const e of l){const[id,ti,lane,s,x,vel,col,vi,col2,bl,br]=e;seen.add(id);let v=map.get(id);
@@ -1373,9 +1375,9 @@ function trafficCollide(){const L=[...traffic.filter(v=>v.active),...localVeh,..
 let panicCd=rnd(70,140);
 function wreckVeh(o){o.v=0;o.vt=0;o.wreck=true;o.bl=2;o.tail=false;o.pend=null;if(TG.v===o)TG.v=null;}
 function updateTraffic(dt){
-  if(NET.host&&drivers.length){panicCd-=dt;if(panicCd<=0){panicCd=rnd(80,160);const d=drivers[Math.floor(Math.random()*drivers.length)];
+  if(SIMT()&&drivers.length){panicCd-=dt;if(panicCd<=0){panicCd=rnd(80,160);const d=drivers[Math.floor(Math.random()*drivers.length)];
     const c=traffic.filter(v=>v.active&&!v.tail&&!v.wreck&&v.s-d.s>60&&v.s-d.s<150);if(c.length){const v=c[Math.floor(Math.random()*c.length)];v.panicT=rnd(1.8,3);v.panicMin=v.v*rnd(0.35,0.55);}}}
-  if(NET.host){OBST=roadObst();for(const v of traffic){if(!v.active){spawn(v);continue;}vehAI(v,dt);
+  if(SIMT()){OBST=roadObst();for(const v of traffic){if(!v.active){spawn(v);continue;}vehAI(v,dt);
       let near=1e9;for(const d of drivers)near=Math.min(near,Math.abs(v.s-d.s)+(v.s<d.s&&v.v<d.v?700:0));if(drivers.length&&near>1150)spawn(v);}
     trafficCollide();}
   else for(const v of traffic){const c=(v.es||0)*Math.min(1,dt*4);v.s+=v.v*dt+c;v.es-=c;const ctx=ctrlTX(v);v.x+=((ctx!=null?ctx:LANE_X[v.lane])-v.x)*Math.min(1,dt*(ctx!=null?3:1.2));}
@@ -1417,7 +1419,7 @@ function updateLocalVeh(dt){
 function playerFlash(){P.flashT=0.6;nudgeAhead();}
 function nudgeAhead(){if(NET.mode!=='drive'||!P.alive)return;const pl=playerLane();let best=null,bd=90;
   for(const v of traffic)if(v.active&&!v.wreck&&v.lane===pl&&v.s>P.s&&v.s-P.s<bd&&Math.abs(v.x-P.x)<2.5){bd=v.s-P.s;best=v;}
-  if(!best)return;if(NET.host)nudge(best,true);else send({t:'crash',nudge:best.id});}
+  if(!best)return;if(SIMT())nudge(best,true);else send({t:'crash',nudge:best.id});}
 function nudge(v,mine){const now=performance.now();if(now-(v.lastNudge||0)<350)return;v.lastNudge=now;v.annoy=(v.annoy||0)+1;
   if(v.stur){if(mine&&v.annoy===3)msg('😤 Der bleibt stur auf seiner Spur!');return;}
   if(v.annoy>=v.need&&v.lane<2&&v.pend==null&&laneFree(v.lane+1,v.s,v.len)){v.pend=v.lane+1;v.bT=0.8;v.bdir=1;v.annoy=0;if(mine)msg('Der Wagen vor dir macht Platz.');}}
@@ -1464,7 +1466,7 @@ function collide(){
   for(const o of obs){if(!o.active||!o.mesh)continue;const ds=o.s-P.s,dx=o.x-P.x,os=(o.len+P.len)/2-Math.abs(ds),ox=(o.w+P.w)/2-Math.abs(dx);if(os<=0||ox<=0)continue;
     // Multiplayer: Verkehr (vom Host) und andere Spieler kommen leicht verzögert an. Solche Überlappungen nur sanft auflösen,
     // sonst wird das eigene Auto jedes Bild seitlich weggeschoben und wackelt von Leitplanke zu Leitplanke.
-    const lag=rem.has(o)||(!NET.host&&traffic.includes(o));
+    const lag=rem.has(o)||(!SIMT()&&traffic.includes(o));
     if(lag&&(ds<0||foot.on||os/(o.len+P.len)>=ox/(o.w+P.w))){if(!foot.on&&ds>=0)P.x-=Math.sign(dx||1)*Math.min(ox,0.04);continue;}
     // Rastplatz, Rangiertempo: nur anstoßen und stehen bleiben (auch rückwärts)
     if((fz||P.v<0)&&Math.abs(P.v)<8&&!rem.has(o)){if(os/(o.len+P.len)<ox/(o.w+P.w))P.s-=Math.sign(ds||1)*(os+0.03);else P.x-=Math.sign(dx||1)*(ox+0.03);if(Math.abs(P.v)>0.8){if(AC)tone(90,AC.currentTime,0.15,'square',0.09,sfx);shake=Math.max(shake,0.12);}P.v=0;continue;}
@@ -1487,7 +1489,7 @@ function newRound(){resetCar();P.hbLock=false;
   P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcSum=0;P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();hvOff();PH.npc=null;BAGH=[];NZ.on=false;eatT=-1;if(CT.st==='talk')ctrlClose();CT.st='';CT.cop=0;CT.done.clear();P.overNote='';noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
-    if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
+    if(o&&traffic.includes(o)&&!o.wreck){if(SIMT())wreckVeh(o);else send({t:'crash',wreck:o.id});}}
   if(!P.over){P.over=true;P.overT=t;}}
 function showOver(){state='over';show('over');closePhone(true);persist();AC&&AC.suspend();hornRelease();if(document.pointerLockElement)document.exitPointerLock();
   const m=Math.floor(P.runT/60),s=Math.floor(P.runT%60),cid=carId();
@@ -1498,7 +1500,7 @@ function showOver(){state='over';show('over');closePhone(true);persist();AC&&AC.
 $('bAgain').onclick=()=>{respawn();newRound();P.dist=0;startPlay();};
 $('bOverMenu').onclick=()=>{respawn();newRound();toMenu();};
 function respawn(){meOut=false;body.visible=false;
-  if(NET.mode==='drive'){P.alive=true;P.x=LANE_X[1];P.yaw=0;P.steer=0;P.v=90/3.6;if(NET.host)for(const v of traffic)if(v.active&&Math.abs(v.s-P.s)<90)spawn(v);
+  if(NET.mode==='drive'){P.alive=true;P.x=LANE_X[1];P.yaw=0;P.steer=0;P.v=90/3.6;if(SIMT()){for(const v of traffic)if(v.active&&Math.abs(v.s-P.s)<90)spawn(v);}else if(NET.online&&NET.srvT)send({t:'tclr',s:P.s});
     for(const v of localVeh)if(Math.abs(v.s-P.s)<90)v.s-=150;msg('Weiter geht’s!');}
   else msg('Zurück auf deinem Platz. Gurt nicht vergessen (G)!');setView(camPref);}
 
@@ -2627,7 +2629,7 @@ function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
   const r=NET.remotes.get(id);if(r&&r.car)buildCarMesh(r.car);hornRelease();
   const d=NET.players.find(p=>p.id===id);msg(`Du fährst mit bei ${d?d.name:'?'} (Platz ${seat+1}). Anschnallen mit G!`,3.5);startPlay();}
-function startPlay(){if(NET.host&&!traffic.length)initTraffic();setView(meOut?'eject':camPref);drawRadio();drawDisplay();syncLeds();state='play';show(null);AC&&AC.resume();last=performance.now();updateRoster();lockMouse();}
+function startPlay(){if(SIMT()&&!traffic.length)initTraffic();setView(meOut?'eject':camPref);drawRadio();drawDisplay();syncLeds();state='play';show(null);AC&&AC.resume();last=performance.now();updateRoster();lockMouse();}
 function pause(){state='pause';show('pause');persist();AC&&AC.suspend();for(const k in keys)keys[k]=false;hornRelease();if(locked())document.exitPointerLock();}
 function resume(){state='play';show(null);AC&&AC.resume();lockMouse();}
 $('bPlay').onclick=onPlay;$('bResume').onclick=resume;$('bMenu').onclick=toMenu;
