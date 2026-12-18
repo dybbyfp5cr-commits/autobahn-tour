@@ -636,6 +636,10 @@ function ctrlObst(L){const seen=new Set();for(const d of drivers){const S=restNe
   for(const[l,u0]of[[0,-240],[1,-120]])for(let u=u0;u<=105;u+=20)L.push({s:S+u,x:LANE_X[l],v:0,w:0.6,len:0.6});}return L;}
 function makeCop(){const g=makeWalker(0x2d4a8a);g.remove(g.userData.tag);bx(g,0.3,0.07,0.3,0,1.78,0,lam(0x1b2f5c));bx(g,0.32,0.02,0.18,0,1.75,-0.18,lam(0x111111));
   bx(g,0.46,0.12,0.27,0,1.32,0,lam(0xdfe3e6));g.visible=true;return g;}
+// Warnweste mit silberweißer Aufschrift POLIZEI (vorne und hinten)
+let POLVEST_TEX=null;function polVest(g){const v=g.userData.vest;v.visible=true;v.scale.set(1.04,1,1.06);if(!POLVEST_TEX){const t=canvasTex(128,40),c=t.ctx;c.fillStyle='#e6ecf0';c.font='bold 30px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('POLIZEI',64,21);POLVEST_TEX=t.tex;}
+  for(const sd of[-1,1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(0.4,0.12),new THREE.MeshBasicMaterial({map:POLVEST_TEX,transparent:true}));m.position.set(0,1.18,sd*0.152);if(sd<0)m.rotation.y=Math.PI;v.add(m);}return g;}
+const WAVERS=[];
 function yellowSign(w,h,lines){const ct=canvasTex(Math.round(w*160),Math.round(h*160)),c=ct.ctx,W=ct.cv.width,H=ct.cv.height;c.fillStyle='#ffd400';c.fillRect(0,0,W,H);c.strokeStyle='#111';c.lineWidth=8;c.strokeRect(8,8,W-16,H-16);
   c.fillStyle='#111';c.textAlign='center';c.textBaseline='middle';lines.forEach((t,i)=>{c.font=`bold ${H*(i?0.13:0.19)}px sans-serif`;c.fillText(t,W/2,H*(0.24+i*0.24));});
   return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex,side:THREE.DoubleSide}));}
@@ -655,7 +659,9 @@ function ctrlChunk(grp,S,at,k){const cone=(u,x)=>{if(!at(u))return;const c=makeC
     placeOnRoad(m,S+470,51.4,0);grp.add(m);breakdowns.push({k,s:S+470,x:51.4,v:0,type:'sprinter',len:6,w:2,active:true,mesh:m,police:true,fixed:false});}
   [[396,48.6,1.6],[405,49.2,2.2],[413,48.8,-1.4],[430,49.4,1.2],[438,48.9,2.6],[455,49.3,-1.8],[478,49.6,1.0],[384,48.5,0.4],[452,40.2,-1.2]].forEach(([u,x,y])=>{if(!at(u))return;const g=makeCop();placeOnRoad(g,S+u,x,y);grp.add(g);COPS.push({g,hs:S+u,hx:x,s:S+u,x,yaw:y,ts:S+u,tx:x,w:rnd(0,4),ph:Math.random()*9});});
   for(let u=362;u<=482;u+=10)cone(u,40.4);
-  if(at(420)){const g=makeCop();grp.add(g);const kel=new THREE.Group();kel.position.set(0,-0.62,-0.05);g.userData.arms[1].add(kel);bx(kel,0.03,0.3,0.03,0,-0.12,0,lam(0x222222));{const d=new THREE.Mesh(new THREE.CircleGeometry(0.13,20),new THREE.MeshBasicMaterial({color:0xd01818,side:THREE.DoubleSide})),w=new THREE.Mesh(new THREE.CircleGeometry(0.09,20),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));d.position.set(0,-0.36,0);w.position.set(0,-0.36,0.004);d.rotation.y=w.rotation.y=Math.PI/2;kel.add(d,w);}
+  // Einweiser hinter der ersten Pylone: schaut dem Verkehr entgegen, winkt ihn links vorbei
+  if(at(366)){const g=polVest(makeCop());placeOnRoad(g,S+366,41.4,Math.PI);grp.add(g);WAVERS.push(g);}
+  if(at(420)){const g=polVest(makeCop());grp.add(g);const kel=new THREE.Group();kel.position.set(0,-0.62,-0.05);g.userData.arms[1].add(kel);bx(kel,0.03,0.3,0.03,0,-0.12,0,lam(0x222222));{const d=new THREE.Mesh(new THREE.CircleGeometry(0.13,20),new THREE.MeshBasicMaterial({color:0xd01818,side:THREE.DoubleSide})),w=new THREE.Mesh(new THREE.CircleGeometry(0.09,20),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));d.position.set(0,-0.36,0);w.position.set(0,-0.36,0.004);d.rotation.y=w.rotation.y=Math.PI/2;kel.add(d,w);}
     CTRL_OFF.set(S,{g,s:S+420,x:42.6,kel});placeOnRoad(g,S+420,42.6,-Math.PI/2);
     const sg=new THREE.Group(),red=new THREE.Mesh(new THREE.CircleGeometry(0.4,24),new THREE.MeshBasicMaterial({color:0xd01818,side:THREE.DoubleSide})),wt=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.16),new THREE.MeshBasicMaterial({map:signTex('HALT POLIZEI','#fff','#d01818'),side:THREE.DoubleSide}));
     red.position.y=2.1;wt.position.set(0,2.1,0.01);sg.add(red,wt);bx(sg,0.06,2,0.06,0,1,-0.02,lam(0x8a8f96));placeOnRoad(sg,S+412,41.0,0);grp.add(sg);}}
@@ -684,7 +690,8 @@ function ctrlResult(){const pm=promille(),s=pm.toFixed(2).replace('.',',')+' ‰
 function ctrlEnd(){ctrlClose();CT.done.add(CT.S);CT.st='';CT.cop=0;P.hbLock=false;if(state==='play')lockMouse();}
 const COPS=[];
 // Polizisten auf dem Platz: schlendern etwas herum, bleiben stehen, schauen sich um, funken
-function updateCops(dt){const T=performance.now()/1000;for(let i=COPS.length-1;i>=0;i--){const c=COPS[i];if(!c.g.parent){COPS.splice(i,1);continue;}if(Math.abs(c.s-P.s)>250)continue;const U=c.g.userData;
+function updateCops(dt){const T=performance.now()/1000;
+  for(let i=WAVERS.length-1;i>=0;i--){const g=WAVERS[i];if(!g.parent){WAVERS.splice(i,1);continue;}const U=g.userData;U.arms[1].rotation.x=0;U.arms[1].rotation.z=1.25+Math.sin(T*4.5)*0.45;U.arms[0].rotation.z=-0.08;U.arms[0].rotation.x=0;}for(let i=COPS.length-1;i>=0;i--){const c=COPS[i];if(!c.g.parent){COPS.splice(i,1);continue;}if(Math.abs(c.s-P.s)>250)continue;const U=c.g.userData;
     c.w-=dt;if(c.w<=0){c.w=rnd(3,8);if(Math.random()<0.6){c.ts=c.hs+rnd(-4,4);c.tx=clamp(c.hx+rnd(-1.5,1.5),46.8,50.2);}else c.look=rnd(-1.5,1.5);c.radio=Math.random()<0.25?2.5:0;}
     const ds=c.ts-c.s,dx=c.tx-c.x,d=Math.hypot(ds,dx),walk=d>0.08;if(walk){const st=Math.min(d,1.1*dt);c.s+=ds/d*st;c.x+=dx/d*st;c.yaw=Math.atan2(-dx,ds);}else if(c.look!=null){c.yaw+=(c.look-c.yaw)*Math.min(1,dt*1.5);}
     const sw=walk?Math.sin(T*7+c.ph)*0.45:0;U.legs[0].rotation.x=sw;U.legs[1].rotation.x=-sw;U.arms[0].rotation.x=-sw*0.6;
@@ -704,7 +711,7 @@ function updateCtrl(dt){if(CT.wantWin&&CT.st==='talk'&&(P.win[0]||0)>0.6){CT.wan
     placeOnRoad(o.g,o.cs,o.cx,yaw);U.arms[0].rotation.x=a0x;U.arms[0].rotation.z=a0z;U.arms[1].rotation.x=a1x;U.arms[1].rotation.z=a1z;if(o.kel)o.kel.visible=!CT.cop||S!==CT.S;}
   if(NET.mode!=='drive'||!P.alive||P.over||foot.on)return;const S=restNear(P.s);if(!ctrlAt(S)||CT.done.has(S)){if(CT.st==='wave')CT.st='';return;}const u=P.s-S;
   if(CT.st===''&&u>300&&u<400&&P.x>30){CT.st='wave';CT.S=S;toast('🚓 POLIZEIKONTROLLE – rechts in die Kontrollspur und beim Polizisten anhalten!','#1b4fb8');}
-  if(CT.st==='wave'){if(P.v<0.8&&u>400&&u<446&&P.x>40&&P.x<50)ctrlStart(S);else if(u>470||P.x<20){CT.done.add(S);CT.st='';const f=250;save.points=Math.max(0,save.points-f);persist();toast(`🚓 Kontrolle ignoriert! Strafe: −${f} Münzen`,'#b71c1c');}}
+  if(CT.st==='wave'){if(P.v<0.8&&u>400&&u<446&&P.x>40&&P.x<50)ctrlStart(S);else if(u>470||P.x<20){CT.done.add(S);CT.st='';const f=400;save.points=Math.max(0,save.points-f);persist();toast(`🚓 Kontrolle ignoriert! Strafe: −${f} Münzen`,'#b71c1c');}}
   if(CT.st==='talk')P.v=0;}
 // Rastplatz-Look, Öffnungszeiten (nachts zu 25 % geschlossen, wechselt jede Nacht) und Tag/Nacht-Umschaltung
 const BRANDS=[{name:'TANKE',c1:0xd2231e},{name:'BLITZ',c1:0x1957a6},{name:'ÖLKÖNIG',c1:0x1f6b3a},{name:'SPRITZO',c1:0xe07800},{name:'RASTI',c1:0x7a1fa2}];
@@ -763,7 +770,7 @@ function setFlash(mesh,on,scale=4){if(!mesh)return;for(const s of mesh.userData.
 const blinkOn=()=>Math.floor(performance.now()/350)%2===0;
 // bl: -1 links, 1 rechts, 2 Warnblinker
 var rainLvl=0;// bei Niesel/Regen: Licht an (5 % der Autos vergessen es)
-function setLights(m,brk,bl){if(!m||!m.userData.tail)return;const u=m.userData,on=blinkOn(),lit=(rainLvl>0.15||NIGHT>0.35)&&!u.dark;u.tail.emissiveIntensity=brk?2.4:lit?1.3:0.3;if(u.head)u.head.emissiveIntensity=lit?2.2:0.25;
+function setLights(m,brk,bl){if(!m||!m.userData.tail)return;const u=m.userData,on=blinkOn(),lit=m===exterior?lightLit():(rainLvl>0.15||NIGHT>0.35)&&!u.dark;u.tail.emissiveIntensity=brk?2.4:lit?1.3:0.3;if(u.head)u.head.emissiveIntensity=lit?2.2:0.25;
   u.blink[0].emissiveIntensity=(bl===-1||bl===2)&&on?2.2:0;u.blink[1].emissiveIntensity=(bl===1||bl===2)&&on?2.2:0;}
 const setLayer=(o,n)=>o.traverse(c=>c.layers.set(n));
 function placeOnRoad(o,s,x,yaw=0){o.position.set(cx(s)+x,0,-s);o.rotation.y=-Math.atan(dcx(s))-yaw;}
@@ -861,6 +868,25 @@ for(const p of SLOTS){const ring=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.
 const hazBtn=button(0.07,0.04,0.025,0.06,0.712,-0.6,0x5a1010,()=>P.blink===2?'Warnblinker aus':'Warnblinker an',()=>act('haz',0),['▲','#5a1010','#ff5a2a']);
 button(0.05,0.04,0.025,-0.02,0.712,-0.6,0x1d3a5c,()=>`Klima kälter (eingestellt ${acTemp()} °C)`,()=>act('ac',-1),['❄','#1d3a5c','#9fd0ff']);
 button(0.05,0.04,0.025,0.14,0.712,-0.6,0x5c2a1d,()=>`Klima wärmer (eingestellt ${acTemp()} °C)`,()=>act('ac',1),['🔥','#5c2a1d','#ffb38a']);
+// Lichtschalter: Drehregler links unten am Armaturenbrett. 12 Uhr = aus, 1 Uhr = automatisch, 3 Uhr = an
+const LM_ANG=[0,-Math.PI/6,-Math.PI/2],LM_N=['aus','automatisch','an'];
+const lightMode=()=>save.set.lightMode??1;
+function lightLit(){const m=lightMode();return m===2||(m===1&&(NIGHT>0.35||rainLvl>0.15));}
+const lightKnob=(()=>{const g=new THREE.Group();g.position.set(-0.72,0.8,-0.655);interior.add(g);
+  const pt=canvasTex(128,128),c=pt.ctx;c.fillStyle='#1a1c20';c.beginPath();c.arc(64,64,62,0,7);c.fill();c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=4;c.lineCap='round';
+  const at=(a,r)=>[64+Math.sin(a)*r,64-Math.cos(a)*r];
+  {const[x,y]=at(0,47);c.beginPath();c.arc(x,y,8,0,7);c.stroke();c.beginPath();c.moveTo(x,y-11);c.lineTo(x,y-3);c.stroke();}// aus
+  {const[x,y]=at(Math.PI/6,47);c.font='bold 20px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('A',x,y);}// automatisch
+  {const[x,y]=at(Math.PI/2,46);c.beginPath();c.moveTo(x-4,y-9);c.quadraticCurveTo(x-14,y,x-4,y+9);c.closePath();c.fill();for(const d of[-6,0,6]){c.beginPath();c.moveTo(x+1,y+d);c.lineTo(x+11,y+d);c.stroke();}}// Scheinwerfer
+  const plate=new THREE.Mesh(new THREE.CircleGeometry(0.06,28),new THREE.MeshBasicMaterial({map:pt.tex}));g.add(plate);
+  const km=new THREE.MeshLambertMaterial({color:0x2a2d33,emissive:0x00ff55,emissiveIntensity:0});
+  const rot=new THREE.Group();rot.position.z=0.012;g.add(rot);const k=new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.028,0.022,20),km);k.rotation.x=Math.PI/2;rot.add(k);
+  bx(rot,0.008,0.022,0.006,0,0.012,0.013,new THREE.MeshBasicMaterial({color:0xffffff}));// Zeiger
+  const lbl=()=>`💡 Licht: ${LM_N[lightMode()]} – klicken zum Drehen`,fn=()=>{save.set.lightMode=(lightMode()+1)%3;persist();click();msg('💡 Licht: '+LM_N[lightMode()],1.5);};
+  for(const m of[plate,k]){m.userData={label:lbl,fn};clickables.push(m);}return{rot,km};})();
+function updateLightKnob(dt){const a=LM_ANG[lightMode()];lightKnob.rot.rotation.z+=(a-lightKnob.rot.rotation.z)*Math.min(1,dt*12);const on=lightLit();lightKnob.km.emissiveIntensity=on?0.9:0;lightKnob.km.color.setHex(on?0x1f8f3a:0x2a2d33);
+  egoBeam.intensity=on&&NIGHT>0.2&&!meOut?70*NIGHT:0;}
+const egoBeam=new THREE.SpotLight(0xfff0d0,0,80,0.42,0.6,1);egoBeam.position.set(0,0.7,-2.3);egoBeam.target.position.set(0,0,-30);rig.add(egoBeam,egoBeam.target);
 // Scheibenwischer-Hebel links am Lenkrad
 const wiperStalk=button(0.13,0.025,0.025,-0.62,0.93,-0.5,0x24262b,()=>`Scheibenwischer: ${WIPN[WEA.mode]} (klicken zum Umschalten)`,()=>act('wiper',0));
 // Zeitung vorne rechts, Lesebrille in der Mitte des Armaturenbretts
@@ -2484,7 +2510,7 @@ function update(dt){
   if(P.myT>41&&!P.sweatMsg){P.sweatMsg=true;msg('🥵 Dir wird heiß – Sitzheizung runterdrehen!',3);}if(P.myT<38)P.sweatMsg=false;
   for(let i=0;i<4;i++)winMeshes[i].position.y=1.27-P.win[i]*0.6;
   updateRemotes(dt);updateWalkers(dt);updateTraffic(dt);updateLocalVeh(dt);updateChunks(P.s);
-  P.flashT=Math.max(0,P.flashT-dt);if(exterior){const e=0.6-P.flashT;const fo=P.flashT>0&&(e<0.15||(e>0.3&&e<0.45));setFlash(exterior,fo,5);egoFlash.visible=fo&&NET.mode==='drive';setLights(exterior,P.brk,P.blink||0);}
+  P.flashT=Math.max(0,P.flashT-dt);if(exterior){const e=0.6-P.flashT;const fo=P.flashT>0&&(e<0.15||(e>0.3&&e<0.45));setFlash(exterior,fo,5);egoFlash.visible=fo&&NET.mode==='drive';setLights(exterior,P.brk,P.blink||0);}updateLightKnob(dt);
   const bo=!!P.blink&&blinkOn();if(bo!==P.lastBo){P.lastBo=bo;if(P.blink&&AC&&state==='play')tone(bo?1400:1000,AC.currentTime,0.025,'square',0.05,carG);}
   sendState(dt);sendTraffic(dt);
   if(AC&&state==='play'){const t=AC.currentTime,f=rpm/60*2,open=P.win.reduce((a,b)=>a+b,0),vv=Math.pow(P.v/50,2),thr=P.thr,ego=view==='ego';
