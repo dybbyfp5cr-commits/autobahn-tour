@@ -751,12 +751,17 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
   else if(type==='sprinter'){bx(g,W,1.9,L*0.78,0,1.45,L*0.11,cm);bx(g,W,0.85,L*0.24,0,0.9,-L*0.38,cm);bx(g,W-0.1,0.75,0.05,0,1.8,L*0.11-L*0.39-0.01,glass);bx(g,W+0.01,0.5,1.0,0,1.8,-L*0.2,glass);wz=[-L/2+0.9,L/2-0.9];}
   else{const sp=variant==='sport',kb=variant==='kombi',bh=sp?0.5:0.62,ch=sp?0.42:0.52,cl=kb?L*0.6:sp?L*0.38:L*0.45,cz=kb?L*0.1:sp?L*0.06:L*0.04;
     if(own){// eigenes Auto: offener Motorraum vorne, Kofferraum hinten (Deckel kommen aus buildParts)
-      const yb=0.3+bh/2;bx(g,W,bh,2.5,0,yb,0.25,cm);bx(g,W,0.25,1.3,0,0.425,-1.65,dark);bx(g,W,0.2,0.8,0,0.4,1.9,dark);
+      // Kabine unten hohl (Boden, Spritzwand, Seitenteile vor/hinter den Türen) – die Türen selbst kommen aus buildParts, offen sieht man rein
+      const yb=0.3+bh/2;bx(g,W-0.08,0.05,2.5,0,0.325,0.25,dark);bx(g,W,bh,0.06,0,yb,-0.98,cm);
+      for(const sd of[-1,1]){bx(g,0.06,bh,0.14,sd*(W/2-0.03),yb,-0.93,cm);bx(g,0.06,bh,0.26,sd*(W/2-0.03),yb,1.37,cm);bx(g,0.09,0.07,2.1,sd*(W/2-0.05),0.335,0.2,dark);}
+      bx(g,W,0.25,1.3,0,0.425,-1.65,dark);bx(g,W,0.2,0.8,0,0.4,1.9,dark);
       for(const sd of[-1,1]){bx(g,0.06,bh,1.3,sd*(W/2-0.03),yb,-1.65,cm);bx(g,0.06,bh,0.8,sd*(W/2-0.03),yb,1.9,cm);}
       bx(g,W,bh,0.08,0,yb,-L/2+0.04,cm);bx(g,W,0.2,0.1,0,0.4,L/2-0.04,cm);// hinten nur Stoßstange, der Rest ist Heckklappe
       // durchsichtige Scheiben, Kabine so hoch wie der Innenraum, damit man von außen hineinsieht
       const c2=1.62-0.3-bh,gl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});bx(g,W*0.86,c2,2.45,0,0.3+bh+c2/2,0.275,gl);
-      bx(g,W*0.84,0.05,2.3,0,1.645,0.3,cm);for(const z of[-0.95,0.25,1.48])for(const sd of[-1,1])bx(g,0.06,c2,0.08,sd*W*0.43,0.3+bh+c2/2,z,cm);}
+      bx(g,W*0.84,0.05,2.3,0,1.645,0.3,cm);for(const z of[0.25,1.48])for(const sd of[-1,1])bx(g,0.06,c2,0.08,sd*W*0.43,0.3+bh+c2/2,z,cm);
+      // A-Säulen außen schräg wie die Frontscheibe
+      for(const sd of[-1,1]){const a=bx(g,0.07,Math.hypot(c2,0.36)+0.04,0.08,sd*W*0.43,0.3+bh+c2/2,-0.8,cm);a.rotation.x=Math.atan2(0.36,c2);}}
     else bx(g,W,bh,L,0,0.3+bh/2,0,cm);
     if(!own)bx(g,W*0.86,ch,cl,0,0.3+bh+ch/2,cz,glass);if(!own)bx(g,W*0.84,0.05,cl*0.92,0,0.3+bh+ch+0.02,cz,cm);wz=[-L/2+0.85,L/2-0.85];hy=sp?0.6:0.68;}
   const rm=lam(rim);
@@ -822,8 +827,15 @@ for(const sd of[-1,1]){const f=sd<0?0:1,r=sd<0?2:3;doorTrim[f].push(bx(interior,
   const qg=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.5),new THREE.MeshLambertMaterial({color:0x88aacc,transparent:true,opacity:0.18,depthWrite:false,side:THREE.DoubleSide}));qg.rotation.y=Math.PI/2;qg.position.set(sd*0.875,1.36,-0.8);interior.add(qg);
   // Türgriffe, Lautsprecher, Ablagefächer
   bx(interior,0.03,0.04,0.12,sd*0.835,0.95,-0.25,lam(0x8a919c));bx(interior,0.02,0.16,0.16,sd*0.835,0.45,-0.2,lam(0x1a1c20));bx(interior,0.07,0.06,0.35,sd*0.82,0.38,0.05,M.plast);bx(interior,0.07,0.06,0.3,sd*0.82,0.4,1.15,M.plast);}
-bx(interior,1.76,0.05,1.95,0,1.62,0.5,new THREE.MeshLambertMaterial({map:noiseTex('#cfc6b4',12)}));// Dachhimmelbx(interior,1.76,0.08,0.1,0,1.58,-0.56,M.plast);
-for(const sd of[-1,1]){const a=bx(interior,0.07,0.8,0.07,sd*0.8,1.3,-0.7,M.plast);a.rotation.x=-0.62;a.rotation.z=sd*0.1;bx(interior,0.07,0.7,0.12,sd*0.86,1.27,0.55,M.plast);
+bx(interior,1.76,0.05,1.95,0,1.62,0.5,new THREE.MeshLambertMaterial({map:noiseTex('#cfc6b4',12)}));// Dachhimmel
+bx(interior,1.76,0.08,0.1,0,1.58,-0.56,M.plast);
+// A-Säulen: ovale, leicht konische Holme genau entlang der schrägen Frontscheibe (gleiche Neigung 0,588 rad), unten breiter
+{const ag=new THREE.CylinderGeometry(0.042,0.058,0.8,12);
+for(const sd of[-1,1]){const a=new THREE.Mesh(ag,M.plast);a.scale.set(1.25,1,0.75);a.rotation.x=0.588;
+  a.position.set(sd*0.835,1.32,-0.77);interior.add(a);
+  // Übergang Holm → Armaturenbrett und Holm → Dach
+  bx(interior,0.12,0.06,0.16,sd*0.82,0.99,-0.93,M.plast);bx(interior,0.11,0.05,0.14,sd*0.81,1.6,-0.6,M.plast);}}
+for(const sd of[-1,1]){bx(interior,0.07,0.7,0.12,sd*0.86,1.27,0.55,M.plast);
   // Sonnenblenden, Haltegriffe
   const sv=bx(interior,0.36,0.015,0.17,sd*0.4,1.585,-0.43,lam(0x8d8a84));sv.rotation.x=0.1;bx(interior,0.03,0.03,0.18,sd*0.8,1.5,0.15,M.plast);}
 bx(interior,0.16,0.02,0.1,0,1.6,0.1,lam(0xe8e4d8)); // Innenlicht
