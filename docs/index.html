@@ -843,7 +843,14 @@ const mirrorCam=new THREE.PerspectiveCamera(26,512/140,0.5,700);mirrorCam.positi
 bx(interior,0.03,0.12,0.03,0.02,1.54,-0.58,M.plast);
 // Spiegel drehbar: Mitfahrer verdrehen ihn (Streich), nur der Fahrer stellt ihn zurück
 const mirG=new THREE.Group();mirG.position.set(0.02,1.45,-0.575);interior.add(mirG);bx(mirG,0.32,0.095,0.02,0,0,0,M.plast);
-const mirror=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));mirror.position.set(0,0,0.013);mirG.add(mirror);
+// gelber Klebezettel am Rückspiegel (anklicken = groß ansehen, wie die Zeitung)
+const stk=canvasTex(128,128);{const c=stk.ctx;c.fillStyle='#ffe95c';c.fillRect(0,0,128,128);c.fillStyle='#e6cf3c';c.fillRect(0,0,128,14);c.fillStyle='#1a2a6c';c.font='17px "Segoe Print","Comic Sans MS",cursive';
+  c.save();c.translate(8,42);c.rotate(-0.06);c.fillText('Panne = 123',0,0);c.fillText('Hilfe = 321',0,32);c.fillText('676900',26,56);c.restore();}
+const stickM=new THREE.Mesh(new THREE.PlaneGeometry(0.075,0.075),new THREE.MeshBasicMaterial({map:stk.tex}));stickM.position.set(-0.125,-0.075,0.013);stickM.rotation.z=0.12;mirG.add(stickM);
+stickM.userData={label:'📝 Klebezettel ansehen',fn:()=>toggleSticky()};clickables.push(stickM);setLayer(stickM,1);
+function toggleSticky(){let d=$('sticky');if(!d){d=document.createElement('div');d.id='sticky';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-3deg);width:min(340px,80vw);height:min(340px,80vw);background:#ffe95c;box-shadow:0 10px 30px #0008;z-index:6;display:none;pointer-events:none;padding:40px 30px;box-sizing:border-box;color:#1a2a6c;font:30px "Segoe Print","Comic Sans MS",cursive;line-height:1.6';
+  d.innerHTML='<div style="position:absolute;left:0;top:0;right:0;height:26px;background:#e6cf3c"></div><div>Panne = 123</div><div>Hilfe = 321 676900</div><div style="font:13px sans-serif;opacity:.6;margin-top:22px">(Klick = zurückkleben)</div>';document.body.appendChild(d);}
+  d.style.display=d.style.display==='block'?'none':'block';click();}const mirror=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));mirror.position.set(0,0,0.013);mirG.add(mirror);
 let mirTw=0;// 0 = richtig eingestellt, sonst Drehwinkel (zur Seite)
 mirG.traverse(o=>{if(o.isMesh)o.userData={label:()=>mySeat()===0?(mirTw?'🪞 Spiegel wieder richtig einstellen':'🪞 Innenspiegel'):'🪞 Spiegel verdrehen 😈',fn:()=>act('mirror',0)};});
 clickables.push(...mirG.children);
@@ -1022,6 +1029,7 @@ function applyCarAct(a,arg,seat){const fr=seat<2;
   if(a==='win'){if(!fr&&(arg!==seat||(P.childLock&&arg>=2)))return;P.winDir[arg]=P.win[arg]>0.5?-1:1;}
   else if(a==='heat'){if(!fr&&seat!==arg)return;P.heat[arg]=(P.heat[arg]+1)%4;}
   else if(a==='phoneOff'){if(seat>0)phonePower('down');}
+  else if(a==='help')startHelper();
   else if(a==='cable'){const mine=seat===mySeat();
     if(arg===1&&cab===0&&gloveOpen){cab=1;if(mine)msg('🔌 Ladekabel in der Hand – jetzt die Steckdose unter dem Radio anklicken.',3);}
     else if(arg===2&&cab===1){cab=2;if(mine)msg('🔌 Steckt in der Steckdose – jetzt das Handy in der Halterung anklicken.',3);}
@@ -1076,6 +1084,8 @@ function onNet(m){
     case 'crash':
       if(m.walk!==undefined){onWalk(m);break;}
       if(m.fart){if(m.car===carId()&&NET.mode!=='choose'){fartSnd();msg(pk([`💨 Igitt! ${m.n} hat Blähungen – Fenster auf!`,`💨 ${m.n}?! Das riecht man bis hinten.`]),2.5);}break;}
+      if(m.hv!==undefined){onHV(m);break;}
+      if(m.hvsay){if(m.car===carId()&&NET.mode!=='choose'){toast(m.hvsay,'#8a6d00');msg(m.hvsay,3);}break;}
       if(m.pen!=null){if(m.car===carId()&&NET.mode!=='choose'){if(m.pen===-1)penAt=-1;else flyPen(m.from_s,m.to_s,m.land);}break;}
       if(m.bseat!=null){if(m.car===carId()){seatBelts[m.bseat]=m.bon;seatHands[m.bseat]=m.hand||'';}const rr=NET.remotes.get(m.car);if(rr){rr.belts=rr.belts||{};rr.belts[m.bseat]=m.bon;rr.hands=rr.hands||{};rr.hands[m.bseat]=m.hand||'';}break;}
       if(m.unbelt!=null){if(m.unbelt===NET.id&&P.belt&&!meOut){P.belt=false;P.beltT=0;sendBelt();AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
@@ -1314,7 +1324,7 @@ function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
 function newRound(){resetCar();P.hbLock=false;
   // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
-  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
+  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();hvOff();PH.npc=null;noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
@@ -1390,7 +1400,7 @@ const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDef
 const locked=()=>TOUCH?state==='play':document.pointerLockElement===cvs;
 function lockMouse(){if(TOUCH)return;try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
 cvs.addEventListener('mousedown',e=>{if(TOUCH||state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0)useClick();});
-function useClick(){{if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();else if(view==='foot'&&hold==='cone')placeCone();}}
+function useClick(){{if($('sticky')&&$('sticky').style.display==='block'){toggleSticky();return;}if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();else if(view==='foot'&&hold==='cone')placeCone();}}
 // ---- Touch: wischen = umsehen, zwei Finger = Zoom, tippen = an der Stelle drücken ----
 const tch=new Map();let pinchD=0;
 cvs.addEventListener('touchstart',e=>{e.preventDefault();initAudio();for(const t of e.changedTouches)tch.set(t.identifier,{x:t.clientX,y:t.clientY,x0:t.clientX,y0:t.clientY,t0:performance.now(),mv:0});
@@ -1467,7 +1477,7 @@ function camMeshes(grp,k){const cs=camS(k),cam=new THREE.Group();
   placeOnRoad(sg,cs-160,RAIL_R+1.1,0);grp.add(sg);}
 
 // ================= HANDY =================
-const PH={pw:'on',pwT:0,bat:0.55+Math.random()*0.4,app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
+const PH={pw:'on',pwT:0,bat:0.55+Math.random()*0.4,app:'home',open:false,feed:0,feedT:0,slide:0,ttt:Array(9).fill(0),tttEnd:'',pad:false,num:'',npc:null,call:null,ring:null,dialing:null,dialT:0,log:[],note:'',notT:0,drawT:0,list:false,warned:null};
 const APPS=[['flip','FlipFlop','#111','🎵'],['blitz','Blitzer.ai','#f5c400','📸'],['ttt','Tic-Tac-Toe','#2d6cdf','⭕'],['tel','Telefon','#27ae60','📞'],['news','Kurios24','#d6001c','📰']];
 const appXY=i=>[14+(i%3)*54,135+Math.floor(i/3)*82];
 const VIDS=[['#ff3d7f','#7a2cff','🐱','Katze vs. Gurke 😂','@miau.tv','128K'],['#00c6ff','#0072ff','🚗','POV: Linke Spur blockiert 😤','@autobahn_alex','54K'],
@@ -1527,12 +1537,12 @@ function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.text
     for(let i=0;i<9;i++){const x=15+(i%3)*50,y=90+Math.floor(i/3)*50;rrect(c,x+2,y+2,46,46,6,'#1d3461');const v=PH.ttt[i];if(v){c.fillStyle=v===1?'#ff6b6b':'#6bc5ff';c.font='bold 30px sans-serif';c.fillText(v===1?'✖':'◯',x+25,y+36);}}
     c.fillStyle='#fff';c.font='bold 13px sans-serif';c.fillText(PH.tttEnd||'Du bist dran',W/2,275);if(PH.tttEnd){c.font='10px sans-serif';c.fillText('Tippen für neues Spiel',W/2,295);}}
   else if(PH.app==='tel'){c.fillStyle='#f4f5f7';c.fillRect(0,0,W,H);c.textAlign='left';
-    if(PH.call&&!PH.list){c.fillStyle='#1b5e20';c.fillRect(0,0,W,80);c.fillStyle='#fff';c.font='bold 13px sans-serif';const n=PH.call.mem.size,sec=Math.floor((performance.now()-PH.call.t0)/1000);
+    if(PH.npc)drawNpc(c,W,H);else if(PH.pad)drawPad(c,W,H);else if(PH.call&&!PH.list){c.fillStyle='#1b5e20';c.fillRect(0,0,W,80);c.fillStyle='#fff';c.font='bold 13px sans-serif';const n=PH.call.mem.size,sec=Math.floor((performance.now()-PH.call.t0)/1000);
       c.fillText(n<2?'Verbinde …':(n>2?'Gruppenanruf':'Anruf')+' · '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),10,36);c.font='10px sans-serif';
       wrapText(c,[...PH.call.mem].map(pname).join(', ')+(PH.dialing?' · klingelt bei '+pname(PH.dialing)+' …':''),10,52,W-20,11);
       let y=98;c.font='10px sans-serif';for(const l of PH.log.slice(-6)){c.fillStyle=l.n?'#1b5e20':'#888';y=wrapText(c,(l.n?l.n+': ':'')+l.txt,10,y,W-20,12)+3;}
       [['➕','Hinzuf.','#3d7bd9'],['✍','Tippen','#555'],['✆','Auflegen','#e74c3c']].forEach(([ic,nm,col],j)=>{const x=10+j*55;rrect(c,x,H-76,50,40,10,col);c.fillStyle='#fff';c.textAlign='center';c.font='14px sans-serif';c.fillText(ic,x+25,H-58);c.font='9px sans-serif';c.fillText(nm,x+25,H-43);});}
-    else{c.fillStyle='#111';c.font='bold 16px sans-serif';c.fillText(PH.list?'Hinzufügen':'Kontakte',10,44);if(PH.list){c.font='11px sans-serif';c.fillStyle='#3d7bd9';c.textAlign='right';c.fillText('Zurück',W-10,44);c.textAlign='left';}
+    else{c.fillStyle='#111';c.font='bold 16px sans-serif';c.fillText(PH.list?'Hinzufügen':'Kontakte',10,44);if(!PH.list&&!PH.call){rrect(c,W-80,28,72,22,11,'#27ae60');c.fillStyle='#fff';c.font='bold 10px sans-serif';c.textAlign='center';c.fillText('⌨ Wählen',W-44,43);c.textAlign='left';}if(PH.list){c.font='11px sans-serif';c.fillStyle='#3d7bd9';c.textAlign='right';c.fillText('Zurück',W-10,44);c.textAlign='left';}
       const cs=contacts();if(!cs.length){c.fillStyle='#666';c.font='11px sans-serif';wrapText(c,NET.online?'Gerade ist niemand sonst online. Lade Freunde über „Invite“ ein!':'Offline – telefonieren geht nur online.',10,80,W-20,13);}
       cs.slice(0,7).forEach((p,i)=>{const y=60+i*36;rrect(c,6,y,W-12,32,8,'#fff');c.fillStyle='#111';c.font='bold 12px sans-serif';c.textAlign='left';c.fillText(p.name||'?',14,y+15);
         c.font='9px sans-serif';c.fillStyle='#777';c.fillText(PH.call&&PH.call.mem.has(p.id)?'im Anruf':p.mode==='drive'?'fährt gerade':p.mode==='ride'?'fährt mit':'im Menü',14,y+27);
@@ -1546,7 +1556,7 @@ function drawPhone(){const c=phc.ctx,W=PHW,H=PHH,t=performance.now()/1000;c.text
     PH.nmax=y+(PH.nsc||0);c.restore();c.fillStyle='#d6001c';c.fillRect(0,0,W,54);c.fillStyle='#fff';c.font='bold 17px sans-serif';c.textAlign='left';c.fillText('Kurios24',10,44);
     c.font='8px sans-serif';c.textAlign='right';c.fillText('oben/unten tippen = scrollen',W-8,44);}
   // Statusleiste, Benachrichtigung, Home-Balken
-  const dark=PH.app==='tel'&&!(PH.call&&!PH.list)&&!PH.ring;c.fillStyle=dark?'#111':'#fff';c.font='bold 10px sans-serif';c.textAlign='left';c.fillText(hhmm(),12,14);c.textAlign='right';c.fillText('5G ▮▮▮',W-10,14);
+  const dark=PH.app==='tel'&&!(PH.call&&!PH.list)&&!PH.ring&&!PH.npc;c.fillStyle=dark?'#111':'#fff';c.font='bold 10px sans-serif';c.textAlign='left';c.fillText(hhmm(),12,14);c.textAlign='right';c.fillText('5G ▮▮▮',W-10,14);
   if(PH.notT>0&&PH.note){rrect(c,6,20,W-12,36,10,'#f2f2f2f0');c.fillStyle='#111';c.font='bold 10px sans-serif';c.textAlign='left';wrapText(c,PH.note,14,34,W-28,11);}
   rrect(c,W/2-35,H-9,70,4,2,dark?'#111a':'#fffc');
   if(NET.mode==='drive')phc.tex.needsUpdate=true;}
@@ -1556,7 +1566,7 @@ function tttAI(b){const free=b.map((v,i)=>v?-1:i).filter(i=>i>=0),pick=a=>a[Math
   for(const who of[2,1])for(const i of free){b[i]=who;const w=tttWin(b);b[i]=0;if(w===who)return i;}if(!b[4])return 4;const cs=[0,2,6,8].filter(i=>!b[i]);return cs.length?pick(cs):pick(free);}
 function tttTap(x,y){if(PH.tttEnd){PH.ttt=Array(9).fill(0);PH.tttEnd='';return;}const cx=Math.floor((x-15)/50),cy=Math.floor((y-90)/50);if(cx<0||cx>2||cy<0||cy>2)return;
   const i=cy*3+cx;if(PH.ttt[i])return;PH.ttt[i]=1;let w=tttWin(PH.ttt);if(!w){PH.ttt[tttAI(PH.ttt)]=2;w=tttWin(PH.ttt);}if(w)PH.tttEnd=w===1?'🎉 Du gewinnst!':w===2?'🤖 KI gewinnt':'Unentschieden';}
-function telTap(x,y){if(PH.call&&!PH.list){if(y>PHH-76&&y<PHH-36){const j=Math.floor((x-10)/55);if(j===0)PH.list=true;else if(j===1)openChat();else if(j===2)hangup();}return;}
+function telTap(x,y){if(PH.npc){npcTap(x,y);return;}if(PH.pad){padTap(x,y);return;}if(!PH.call&&!PH.list&&y>24&&y<54&&x>PHW-84){PH.pad=true;PH.num='';return;}if(PH.call&&!PH.list){if(y>PHH-76&&y<PHH-36){const j=Math.floor((x-10)/55);if(j===0)PH.list=true;else if(j===1)openChat();else if(j===2)hangup();}return;}
   if(PH.list&&y<56){PH.list=false;return;}const i=Math.floor((y-60)/36),p=y>=60?contacts()[i]:null;if(p&&i<7&&!(PH.call&&PH.call.mem.has(p.id))){dial(p.id);PH.list=false;}}
 function phoneTap(x,y){click();if(PH.pw==='dead'){msg(cab===3?'🔋 Lädt noch …':'🪫 Akku leer. Ladekabel aus dem Handschuhfach in die Steckdose unter dem Radio und ans Handy.',3);return;}if(PH.pw==='off'){phonePower('up');return;}if(PH.pw!=='on')return;
   if(PH.ring){if(y>PHH-110){if(x<PHW/2)acceptCall();else declineCall();}drawPhone();return;}
@@ -1764,7 +1774,7 @@ function placeCone(){const lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(loo
 // alle Hindernisse auf der Straße (Warndreiecke + Pylonen aller Autos) für die Verkehrs-KI
 let OBST=[];
 function roadObst(){const L=[],add=c=>{if(!c)return;if(c.tri===2)L.push({s:c.triS,x:c.triX,v:0,w:0.6,len:0.5});for(const k of c.cp||[])L.push({s:k[0],x:k[1],v:0,w:0.5,len:0.5});};
-  if(NET.mode==='drive')add(CS);for(const r of NET.remotes.values())add(r.cs);return L;}
+  if(NET.mode==='drive')add(CS);for(const r of NET.remotes.values())add(r.cs);return L.concat(hvObst());}
 function cAct(a,x,y,z){act('cs',[a,x,y,z]);}
 function applyCS(a,x,y){const C=CS;
   if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;else if(a==='cap')C.cap=x;else if(a==='scr')C.scr=x;else if(a==='canF')C.canF=x;
@@ -1956,6 +1966,115 @@ function makeWalker(col){const g=new THREE.Group(),cm=lam(col),skin=lam(0xe0b090
 function onWalk(m){let w=walkers.get(m.from);if(!m.walk){if(w){w.g.visible=false;w.on=false;}return;}
   if(!w){w={g:makeWalker(PCOL[(m.seat||0)%4]),x:m.walk[0],z:m.walk[1],ph:0};walkers.set(m.from,w);w.g.remove(w.g.userData.tag);const t=nameTag(pname(m.from));t.position.y=2.05;w.g.add(t);}
   Object.assign(w,{on:true,car:m.car,seat:m.seat,tx:m.walk[0],tz:m.walk[1],yaw:m.walk[2],vest:!!m.walk[3],last:performance.now()});}
+// ================= PANNENHELFER (Nummer 123): gelber Transporter, genervter Mann mit Bierbauch =================
+// Der Fahrer des Autos simuliert den Einsatz und schickt die Position an alle (10×/s); alle anderen zeigen nur an.
+const HV={on:false},hvRemote=new Map();
+function makeHelperVan(){const g=makeVehicleMesh('sprinter',0xf2c200,0x444444,'limo'),w=VT.sprinter.w;const bar=new THREE.Group();bar.position.set(0,2.45,-1.2);g.add(bar);bx(bar,1.3,0.1,0.3,0,0,0,lam(0x222222));
+  const b=[-0.45,0.45].map(x=>{const m=new THREE.MeshBasicMaterial({color:0x553300});const o=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.16,10),m);o.position.set(x,0.12,0);bar.add(o);return m;});
+  const ct=canvasTex(512,96),c=ct.ctx;c.fillStyle='#f2c200';c.fillRect(0,0,512,96);c.fillStyle='#111';c.font='bold 54px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('PANNENHILFE',256,50);
+  for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.5),new THREE.MeshBasicMaterial({map:ct.tex}));p.position.set(sd*(w/2+0.02),1.5,0.6);p.rotation.y=sd*Math.PI/2;g.add(p);}
+  g.userData.beac=b;scene.add(g);return g;}
+function makeHelperMan(){const g=makeWalker(0x3b5ba5);g.userData.vest.visible=true;const bel=new THREE.Mesh(new THREE.SphereGeometry(0.25,12,10),lam(0x3b5ba5));bel.scale.set(1,0.9,0.95);bel.position.set(0,1.02,-0.13);g.add(bel);
+  bx(g,0.3,0.06,0.3,0,1.77,0,lam(0xf2c200));bx(g,0.28,0.03,0.16,0,1.75,-0.2,lam(0xf2c200));return g;}
+function drawHelper(o,t){o.van.visible=true;placeOnRoad(o.van,o.s,o.x,0);const on=Math.floor(t*4+(o.x*3))%2===0;o.van.userData.beac.forEach((m,i)=>m.color.setHex((i?!on:on)?0xff9900:0x553300));
+  o.man.visible=!!o.manOn;if(!o.manOn)return;const g=o.man,U=g.userData;g.position.set(cx(o.ms)+o.mx,0,-o.ms);g.rotation.y=o.myaw;
+  const sw=o.walk?Math.sin(t*7)*0.5:0;U.legs[0].rotation.x=sw;U.legs[1].rotation.x=-sw;U.arms[0].rotation.x=o.work?-1.1+Math.sin(t*9)*0.25:-sw*0.7;U.arms[1].rotation.x=o.work?-1.2+Math.cos(t*9)*0.25:sw*0.7;}
+function hvSay(t){toast(t,'#8a6d00');msg(t,3);send({t:'crash',hvsay:t,car:carId()});}
+function hvOff(){if(HV.on)send({t:'crash',hv:0,car:carId()});HV.on=false;if(HV.van)HV.van.visible=false;if(HV.man)HV.man.visible=false;}
+function startHelper(){if(HV.on||NET.mode!=='drive')return;const jobs=[];if(!CS.cool)jobs.push('cool');if(CS.rough>0)jobs.push('rough');if(CS.fuel<0.3)jobs.push('fuel');
+  if(!HV.van)HV.van=makeHelperVan();if(!HV.man)HV.man=makeHelperMan();
+  Object.assign(HV,{on:true,ph:'come',s:P.s-380,x:LANE_X[2],v:30,t:0,jobs,ji:0,ms:0,mx:0,myaw:0,walk:false,work:false,manOn:false,sendT:0,leak:Math.random()<0.15,honk:false});
+  hvSay('📞 Die Pannenhilfe ist unterwegs – Warnblinker an und hinter der Leitplanke warten!');}
+// Mann läuft (genervt langsam) zu einem Punkt (s,x); true = angekommen
+function hvWalk(s,x,dt){const ds=s-HV.ms,dx=x-HV.mx,d=Math.hypot(ds,dx);HV.walk=d>0.08;if(!HV.walk)return true;const st=Math.min(d,1.15*dt);HV.ms+=ds/d*st;HV.mx+=dx/d*st;HV.myaw=Math.atan2(-dx,ds);return false;}
+function hvJobSpot(j){return j==='fuel'?[P.s-1.25,P.x+1.5,Math.PI/2]:[P.s+3.0,P.x,Math.PI];}
+function updateHelper(dt){const t=performance.now()/1000;
+  for(const[id,o]of hvRemote){if(performance.now()-o.last>2500){o.van.visible=false;o.man.visible=false;hvRemote.delete(id);continue;}
+    o.s+=(o.ts-o.s)*Math.min(1,dt*8);o.x+=(o.tx-o.x)*Math.min(1,dt*8);drawHelper(o,t);}
+  if(!HV.on)return;if(NET.mode!=='drive'||P.over){hvOff();return;}HV.t+=dt;
+  const gone=P.v>2.5&&['out','walk','work'].includes(HV.ph);
+  if(gone){HV.ph='back';HV.work=false;hvSay('🦺 „Ja dann eben nicht! Bezahlt is trotzdem.“');}
+  if(HV.ph==='come'){const tS=P.s-10.5,d=tS-HV.s;HV.v=d>1?clamp(d*0.45,3,30):0;HV.s+=HV.v*dt;if(d<45)HV.x+=(P.x-HV.x)*Math.min(1,dt*1.3);
+    if(d<0.4&&Math.abs(P.x-HV.x)<0.35){HV.ph='out';HV.t=0;HV.v=0;AC&&tone(220,AC.currentTime,0.25,'square',0.05,sfx);}}
+  else if(HV.ph==='out'){if(HV.t>1.3){HV.manOn=true;HV.ms=HV.s+1.0;HV.mx=HV.x-1.3;HV.ph='walk';HV.t=0;
+      hvSay('🦺 „'+pk(['Mann, mann, mann…','Mitten auf der Autobahn. Natürlich.','Mein Feierabendbier wird warm…','Jedes Mal das Gleiche mit euch.'])+'“');}}
+  else if(HV.ph==='walk'){const j=HV.jobs[HV.ji];if(!j){hvSay('🦺 „Da is doch gar nix kaputt?! Na egal, bezahlt is bezahlt. Tschüss.“');HV.ph='back';}
+    else{const[s,x,yaw]=hvJobSpot(j);if(hvWalk(s,x,dt)){HV.myaw=yaw;HV.ph='work';HV.t=0;HV.work=true;HV.k=0;
+      if(j==='fuel'){cAct('cap',1);cAct('scr',1);}else cAct('hood',1);}}}
+  else if(HV.ph==='work'){const j=HV.jobs[HV.ji];
+    if(j==='rough'){if(HV.t>1+HV.k&&CS.rough>0&&HV.k<5){HV.k++;cAct('hit');shake=Math.max(shake,0.15);if(AC)tone(900,AC.currentTime,0.08,'square',0.09,sfx);}}
+    if(j==='fuel'&&HV.t>0.5&&!HV.k){HV.k=1;AC&&noise(AC.currentTime,3,0.12,700,sfx);}
+    const done=j==='rough'?(CS.rough<=0&&HV.t>1.5)||HV.t>7:HV.t>4.2;
+    if(done){HV.work=false;if(j==='cool'){cAct('fill');cAct('hood',0);hvSay('🦺 „So, Kühlwasser is drin. Nächstes Mal selber gucken!“');}
+      else if(j==='rough'){cAct('hood',0);hvSay('🦺 „*KLONK* – läuft wieder. Fachmann eben.“');}
+      else{cAct('refuel');if(!HV.leak)cAct('scr',0);cAct('cap',0);hvSay('🦺 „Sprit is drin. Tank voll.“');}// 15 %: Tankverschluss vergessen (läuft später aus)
+      HV.ji++;HV.ph=HV.ji<HV.jobs.length?'walk':'back';HV.t=0;}}
+  else if(HV.ph==='back'){HV.work=false;if(hvWalk(HV.s+1.0,HV.x-1.3,dt)){HV.manOn=false;HV.ph='wait';HV.t=0;if(!gone)hvSay('🦺 „Gute Fahrt. Und ruft mich nich wieder an.“');}}
+  else if(HV.ph==='wait'){if(HV.t>1.5){HV.ph='leave';HV.t=0;HV.lx=P.x<-1.8?P.x+3.75:P.x-3.75;}}
+  else if(HV.ph==='leave'){HV.v=Math.min(30,HV.v+4*dt);HV.s+=HV.v*dt;HV.x+=clamp(HV.lx-HV.x,-dt*1.5,dt*1.5);
+    if(!HV.honk&&HV.s>P.s){HV.honk=true;if(AC){tone(300,AC.currentTime,0.3,'square',0.07,sfx);tone(380,AC.currentTime,0.3,'square',0.07,sfx);}}if(HV.s>P.s+450){hvOff();return;}}
+  drawHelper(HV,t);
+  HV.sendT-=dt;if(HV.sendT<=0){HV.sendT=0.1;send({t:'crash',car:carId(),hv:[+HV.s.toFixed(1),+HV.x.toFixed(2),HV.manOn?1:0,+HV.ms.toFixed(2),+HV.mx.toFixed(2),+HV.myaw.toFixed(2),HV.walk?1:0,HV.work?1:0]});}}
+function onHV(m){let o=hvRemote.get(m.from);if(!m.hv){if(o){o.van.visible=false;o.man.visible=false;hvRemote.delete(m.from);}return;}const h=m.hv;
+  if(!o){o={van:makeHelperVan(),man:makeHelperMan(),s:h[0],x:h[1]};hvRemote.set(m.from,o);}
+  Object.assign(o,{ts:h[0],tx:h[1],manOn:h[2],ms:h[3],mx:h[4],myaw:h[5],walk:h[6],work:h[7],last:performance.now()});}
+const hvObst=()=>{const L=[];if(HV.on&&HV.ph!=='come'&&HV.ph!=='leave')L.push({s:HV.s,x:HV.x,v:0,w:2.0,len:6});for(const o of hvRemote.values())L.push({s:o.s,x:o.x,v:0,w:2.0,len:6});return L;};
+// ---- Telefon: Nummern eintippen; 123 = Pannenhilfe (Anruf 10 Münzen, Einsatz 150, handeln möglich), 321 676900 = Witz-Hotline ----
+const PADK=['1','2','3','4','5','6','7','8','9','*','0','#'],PADX=40,PADS=50;
+function drawPad(c,W,H){c.fillStyle='#111';c.textAlign='left';c.font='bold 16px sans-serif';c.fillText('Wählen',10,44);c.font='11px sans-serif';c.fillStyle='#3d7bd9';c.textAlign='right';c.fillText('Kontakte',W-10,44);
+  rrect(c,10,54,W-20,34,8,'#fff');c.fillStyle='#111';c.textAlign='center';c.font='bold 19px sans-serif';c.fillText(PH.num||'',W/2,78);
+  PADK.forEach((k,i)=>{const x=PADX+(i%3)*PADS,y=100+Math.floor(i/3)*44;circle(c,x,y+17,18,'#e3e6ea');c.fillStyle='#111';c.font='bold 17px sans-serif';c.fillText(k,x,y+23);});
+  circle(c,W/2,H-58,22,'#27ae60');c.fillStyle='#fff';c.font='18px sans-serif';c.fillText('📞',W/2,H-51);c.fillStyle='#555';c.font='bold 18px sans-serif';c.fillText('⌫',W-34,H-51);}
+function padTap(x,y){if(y<52&&x>PHW/2){PH.pad=false;return;}
+  if(y>PHH-82&&y<PHH-30){if(Math.abs(x-PHW/2)<26){dialNum();return;}if(x>PHW-58){PH.num=PH.num.replace(/ $/,'').slice(0,-1);return;}}
+  const col=Math.round((x-PADX)/PADS),row=Math.floor((y-100)/44);if(col>=0&&col<3&&row>=0&&row<4&&PH.num.length<14){PH.num+=PADK[row*3+col];if(PH.num.length===3&&/^\d+$/.test(PH.num))PH.num+=' ';
+    AC&&tone(700+row*90+col*40,AC.currentTime,0.07,'sine',0.05,sfx);}}
+function dialNum(){const n=PH.num.replace(/\D/g,'');if(!n)return;if(PH.call){phNote('Erst den laufenden Anruf beenden.');return;}
+  PH.pad=false;PH.npc={who:n==='123'?'panne':n==='321676900'?'hot':'none',num:PH.num.trim(),log:[],opts:[],t:0,t0:performance.now(),st:'ring',ringT:0,name:''};
+  if(n==='123'){if(save.points<10){npcEnd('Guthaben zu gering – der Anruf kostet 10 Münzen.');return;}save.points-=10;persist();toast('📞 Anruf Pannenhilfe: −10 Münzen','#555');}}
+function npcSay(t){if(!PH.npc)return;PH.npc.log.push({n:PH.npc.name,t});AC&&tone(1500,AC.currentTime,0.05,'sine',0.06,sfx);}
+function npcOpts(a){if(PH.npc)PH.npc.opts=a;}
+function npcEnd(t){const N=PH.npc;if(!N)return;if(t)N.log.push({n:'',t});N.opts=[];N.st='end';N.endT=3.5;}
+function npcAnswer(i){const N=PH.npc,o=N&&N.opts[i];if(!o)return;N.log.push({n:'Du',t:o[0]});N.opts=[];setTimeout(()=>{if(PH.npc===N)o[1]();},900);}
+function npcStart(){const N=PH.npc;N.st='talk';N.t0=performance.now();
+  if(N.who==='none'){N.name='Ansage';npcSay('Kein Anschluss unter dieser Nummer.');npcEnd();return;}
+  if(N.who==='hot'){N.name='Hilfe-Hotline';pk(HOTLINE)();return;}N.name='Pannendienst Krawuttke';PANNE.start();}
+function drawNpc(c,W,H){const N=PH.npc;c.fillStyle=N.who==='panne'?'#8a6d00':'#1b5e20';c.fillRect(0,0,W,80);c.fillStyle='#fff';c.textAlign='left';c.font='bold 12px sans-serif';
+  const sec=Math.floor((performance.now()-N.t0)/1000);wrapText(c,N.st==='ring'?'Wählt '+N.num+' …':N.name,10,34,W-66,13);c.font='10px sans-serif';
+  c.fillText(N.st==='end'?'Anruf beendet':N.st==='ring'?'Klingelt …':'Verbunden · '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),10,66);
+  rrect(c,W-50,26,42,30,10,'#e74c3c');c.fillStyle='#fff';c.textAlign='center';c.font='14px sans-serif';c.fillText('✆',W-29,46);
+  const oy=H-36-N.opts.length*36;c.save();c.beginPath();c.rect(0,84,W,oy-88);c.clip();let y=100;c.textAlign='left';c.font='10px sans-serif';
+  for(const l of N.log.slice(N.opts.length?-3:-6)){c.fillStyle=l.n==='Du'?'#1565c0':l.n?'#111':'#888';y=wrapText(c,(l.n?l.n+': ':'')+l.t,10,y,W-20,12)+5;}c.restore();
+  N.opts.forEach((o,i)=>{const yy=oy+i*36;rrect(c,8,yy,W-16,32,8,'#3d7bd9');c.fillStyle='#fff';c.font='bold 9px sans-serif';c.textAlign='center';wrapText(c,o[0],W/2,yy+14,W-28,10);});}
+function npcTap(x,y){const N=PH.npc;if(y<60&&x>PHW-54){PH.npc=null;return;}const oy=PHH-36-N.opts.length*36;if(N.opts.length&&y>=oy){const i=Math.floor((y-oy)/36);if(i<N.opts.length)npcAnswer(i);}}
+function npcUpdate(dt){const N=PH.npc;if(!N)return;N.t+=dt;
+  if(N.st==='ring'){N.ringT-=dt;if(N.ringT<=0&&AC){N.ringT=1.3;tone(425,AC.currentTime,0.5,'sine',0.05,sfx);}if(N.t>2.6)npcStart();}
+  else if(N.st==='end'){N.endT-=dt;if(N.endT<=0)PH.npc=null;}}
+const hang=()=>{npcSay('Dann schieb halt.');npcEnd('Aufgelegt.');};
+const PANNE={start(){npcSay(pk(['Krawuttke, Pannendienst. Was is?','Jaaa? Pannendienst. Mach’s kurz.','Pannenhilfe… *gähn* … was gibt’s?']));
+    npcOpts([['Ich hab eine Panne!',()=>PANNE.where()],['Äh … falsch verbunden.',()=>{npcSay('Na super. Und dafür geh ich ran.');npcEnd('Aufgelegt.');}]]);},
+  where(){npcSay('Schaffste’s bis zum nächsten Rastplatz? Da treffen wir uns, da gibt’s auch Kaffee.');
+    npcOpts([['Nein, ich steh mitten auf der Autobahn!',()=>PANNE.beg()],['Klar, ich roll zum Rastplatz.',()=>{npcSay('Siehste. Geht doch. Ruf an, wenn du da bist. Oder auch nich.');npcEnd('Aufgelegt.');}],
+      ['Ist doch egal wo, komm einfach!',()=>{npcSay('Werd mal nich frech, Freundchen!');npcEnd('Aufgelegt.');}]]);},
+  beg(){npcSay(pk(['Mitten auf der Autobahn?! Ich hab grad mein Feierabendbier aufgemacht…','Auf der Autobahn… Jedes Mal. JEDES. MAL.']));
+    npcOpts([['Bitte! Ich zahl auch gut.',()=>PANNE.price(150)],['Ich hab eine hungrige Oma im Auto!',()=>{npcSay('…’ne Oma? Na gut. Meine Oma würd mich sonst killen.');PANNE.price(150);}],['Dann eben nicht.',()=>{npcSay('Eben.');npcEnd('Aufgelegt.');}]]);},
+  price(p){PH.npc.price=p;npcSay(`Kostet aber ${p} Münzen. Kühlwasser und Sprit bring ich mit.`);
+    const o=[[`Okay, ${p}.`,()=>PANNE.deal()]];if(p===150)o.push(['100 – und ich geb ’nen Kaffee aus?',()=>{if(Math.random()<0.5){npcSay('Pfff… 120. Und der Kaffee mit Milch.');PANNE.price(120);}
+      else{npcSay('Nix da. 150 oder ich leg auf.');npcOpts([['Okay, 150.',()=>PANNE.deal()],['Zu teuer!',hang]]);}}]);o.push(['Zu teuer!',hang]);npcOpts(o);},
+  deal(){const p=PH.npc.price;if(save.points<p){npcSay('Was, so wenig auf’m Konto? Ohne Kohle keine Hilfe.');npcEnd('Aufgelegt.');return;}
+    if(NET.mode==='choose'||P.over||meOut){npcSay('Wo biste denn überhaupt?');npcEnd('Aufgelegt.');return;}
+    save.points-=p;persist();toast(`💶 Pannenhilfe bestellt: −${p} Münzen`,'#8a6d00');npcSay(pk(['Jaja. Bin gleich da. Warnblinker an!','Schon unterwegs. Nich weglaufen.']));npcEnd('Aufgelegt.');
+    if(NET.mode==='drive')startHelper();else act('help',1);}};
+const HOTLINE=[
+  ()=>{npcSay('Willkommen bei der Hilfe-Hotline! Für Hilfe drücken Sie die 1. Für noch mehr Hilfe die 2.');npcOpts([['1 drücken',()=>{npcSay('Sie haben „Hilfe“ gewählt. Leider sind alle Helfer im Urlaub. Bitte helfen Sie sich selbst.');npcEnd('Aufgelegt.');}],
+    ['2 drücken',()=>{npcSay('Sie haben „noch mehr Hilfe“ gewählt. Sie sind Anrufer Nummer '+nr(400,9000)+'. 🎵 Düdeldü düdeldüüü …');npcEnd('Die Warteschleife hat dich aufgegeben.');}]]);},
+  ()=>{PH.npc.name='Oma Gisela';npcSay('Hallo? Klaus? Bist du das? Ich hör dich so schlecht!');npcOpts([['Nein, hier ist nicht Klaus.',()=>{npcSay('Ach Klaus, du warst schon immer so ein Witzbold. Hast du deine Mütze dabei?');npcEnd('Oma hat aufgelegt – der Kuchen brennt an.');}],
+    ['Ja, Oma, ich bin’s!',()=>{npcSay('Klaus! Komm mal wieder vorbei. Und fahr nicht so schnell auf der A'+nr(1,99)+'!');npcEnd('Aufgelegt. Oma ist glücklich.');}]]);},
+  ()=>{PH.npc.name='Mailbox';npcSay('Hier ist die Mailbox von Detlef. Ich bin gerade auf der Autobahn. Wie du wahrscheinlich auch. Sprich nach dem Piep. … PIIIEP.');npcEnd('Du sagst nichts. Peinliche Stille.');},
+  ()=>{PH.npc.name='Pizzeria Bella Napoli';npcSay('Pizzeria Bella Napoli! Wie immer eine Calzone?');npcOpts([['Ja, bitte!',()=>{npcSay('Perfetto! Kommt in 45 Minuten. An welche Leitplanke?');npcEnd('Aufgelegt. Die Pizza kommt nie.');}],
+    ['Falsch verbunden.',()=>{npcSay('Mamma mia … dann eben keine Calzone.');npcEnd('Aufgelegt.');}]]);},
+  ()=>{PH.npc.name='Wetter-Ansage';npcSay('Das Wetter an Ihrem Standort: '+pk(['draußen.','nass, falls es regnet.','genau so wie vor Ihrem Fenster.'])+' Vielen Dank für Ihren Anruf.');npcEnd('Aufgelegt.');},
+  ()=>{PH.npc.name='???';npcSay('📠 PIIIEEP KRRRZZZZ KRRRK PIEEEP');npcEnd('Ein Faxgerät. Im Jahr 2026.');}];
 const _wv=new V3();
 function updateWalkers(dt){
   // eigene Position senden (10× pro Sekunde), beim Einsteigen einmal "weg"
@@ -2162,7 +2281,7 @@ function update(dt){
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
     if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
-  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);updateLeaks();updateTK(dt);updateRestDyn();
+  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);updateLeaks();updateTK(dt);updateRestDyn();updateHelper(dt);npcUpdate(dt);
   // Spiegel dreht sich zur Seite (Spiegelbild dreht doppelt so weit mit) und kippt leicht nach unten
   mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock||(keys.Space&&state==='play'&&NET.mode==='drive'&&!foot.on)?0.4:0)-hbG.rotation.x)*Math.min(1,dt*12);// Leertaste zieht den Hebel sichtbar hoch
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
@@ -2262,7 +2381,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
