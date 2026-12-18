@@ -1384,7 +1384,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 // ================= VERKEHR =================
 const traffic=[],localVeh=[];let idc=0,drivers=[];
-function computeDrivers(){drivers=[];if(NET.mode==='drive')drivers.push(P);for(const r of NET.remotes.values())if(r.mesh)drivers.push(r);}
+function computeDrivers(){drivers=[];if(NET.mode==='drive'&&Number.isFinite(P.s)&&Number.isFinite(P.x))drivers.push(P);for(const r of NET.remotes.values())if(r.mesh&&Number.isFinite(r.s)&&Number.isFinite(r.x))drivers.push(r);}
 function pickType(l){const r=Math.random();if(l===2)return r<.5?'truck':r<.65?'camper':r<.78?'sprinter':'car';if(l===1)return r<.07?'truck':r<.17?'camper':r<.35?'sprinter':'car';return r<.12?'sprinter':'car';}
 function laneSpeed(t,l){const r=Math.random();if(t==='truck')return 80+r*9;if(t==='camper')return(l===2?88:100)+r*12;if(t==='sprinter')return[140,120,105][l]+r*20;return[150,120,100][l]+r*[45,25,20][l];}
 function laneFree(l,s,len,margin=12){for(const o of traffic)if(o.active&&o.lane===l&&Math.abs(o.s-s)<(o.len+len)/2+margin)return false;
@@ -1407,6 +1407,7 @@ function setVehicle(v,type,lane,s,spd,col){if(v.mesh)scene.remove(v.mesh);const 
 function spawn(v){if(!drivers.length)return;const init=!v.id;
   for(let tr=0;tr<12;tr++){const b=pick(drivers),lane=Math.random()<0.3?0:Math.random()<0.5?1:2,type=pickType(lane),spd=laneSpeed(type,lane)/3.6;let s;
     if(init)s=b.s+rnd(-350,1000);else if(spd>b.v+3&&Math.random()<0.55)s=b.s-rnd(260,420);else s=b.s+rnd(550,950);
+    if(!Number.isFinite(s)||!Number.isFinite(spd))continue;
     if(drivers.some(d=>Math.abs(s-d.s)<60)||!laneFree(lane,s,VT[type].len,25))continue;setVehicle(v,type,lane,s,spd);return;}
   v.active=false;if(v.mesh)v.mesh.visible=false;}
 function initTraffic(){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);traffic.length=0;for(let i=0;i<42;i++){const v={active:false};traffic.push(v);spawn(v);}}
@@ -1467,7 +1468,7 @@ function wreckVeh(o){o.v=0;o.vt=0;o.wreck=true;o.bl=2;o.tail=false;o.pend=null;i
 function updateTraffic(dt){
   if(SIMT()&&drivers.length){panicCd-=dt;if(panicCd<=0){panicCd=rnd(80,160);const d=drivers[Math.floor(Math.random()*drivers.length)];
     const c=traffic.filter(v=>v.active&&!v.tail&&!v.wreck&&v.s-d.s>60&&v.s-d.s<150);if(c.length){const v=c[Math.floor(Math.random()*c.length)];v.panicT=rnd(1.8,3);v.panicMin=v.v*rnd(0.35,0.55);}}}
-  if(SIMT()){OBST=roadObst();for(const v of traffic){if(!v.active){spawn(v);continue;}vehAI(v,dt);
+  if(SIMT()){OBST=roadObst();for(const v of traffic){if(v.active&&!(Number.isFinite(v.s)&&Number.isFinite(v.x)&&Number.isFinite(v.v)))v.active=false;if(!v.active){spawn(v);continue;}vehAI(v,dt);
       let near=1e9;for(const d of drivers)near=Math.min(near,Math.abs(v.s-d.s)+(v.s<d.s&&v.v<d.v?700:0));if(drivers.length&&near>1150)spawn(v);}
     trafficCollide();}
   else for(const v of traffic){const c=(v.es||0)*Math.min(1,dt*4);v.s+=v.v*dt+c;v.es-=c;const ctx=ctrlTX(v);v.x+=((ctx!=null?ctx:LANE_X[v.lane])-v.x)*Math.min(1,dt*(ctx!=null?3:1.2));}
@@ -2562,7 +2563,10 @@ function bdObstList(){const L=[],add=(s,x,w,len,v,me)=>{if(Number.isFinite(s)&&N
   for(const b of breakdowns)if(b.active)add(b.s,b.x,b.w,b.len,b.v,b);
   if(HV.on)add(HV.s,HV.x,2,6,HV.v);return L;}
 function bdFree(b,x,s0,s1,L,skip){for(const o of L){if(o.me===b||o===skip)continue;if(Math.abs(o.x-x)>=(o.w+b.w)/2+0.4)continue;if(o.s+o.len/2>s0&&o.s-o.len/2<s1)return o;}return null;}
-function bdDrive(b,dt,L){if(b.wT==null){b.wT=1.5+Math.random();b.px=null;}// kurz warten (Blinker), dann schauen
+function bdDrive(b,dt,L){const s0=b.s,x0=b.x;bdDrive_(b,dt,L);
+  if(![b.s,b.x,b.v].every(Number.isFinite)){diag('N',new Error('Pannenauto ungültig s='+b.s+' x='+b.x+' v='+b.v+' len='+b.len+' w='+b.w+' px='+b.px));
+    b.s=Number.isFinite(s0)?s0:P.s+200;b.x=Number.isFinite(x0)?x0:LANE_X[2];b.v=0;b.px=null;b.pass=null;placeOnRoad(b.mesh,b.s,b.x);}}
+function bdDrive_(b,dt,L){if(b.wT==null){b.wT=1.5+Math.random();b.px=null;}// kurz warten (Blinker), dann schauen
   const ahead=b.len/2+4+b.v*1.6,tx=b.px!=null?b.px:(b.v>6&&!b.pass?LANE_X[2]:b.x);let o=null,best=1e9;
   for(const q of L){if(q.me===b||q.s<=b.s-0.5)continue;const d=q.s-q.len/2-(b.s+b.len/2);if(d>ahead+20||d>best)continue;
     if(b.px!=null&&b.pass&&(q.me?q.me===b.pass.me:Math.abs(q.s-b.pass.s)<0.6))continue;if((b.px==null&&Math.abs(q.x-b.x)<(q.w+b.w)/2+0.4)||Math.abs(q.x-tx)<(q.w+b.w)/2+0.4){best=d;o=q;}}
@@ -3008,7 +3012,7 @@ requestAnimationFrame(function frame(now){requestAnimationFrame(frame);const rdt
   if(state==='play'||(started&&others&&NET.mode!=='choose'&&state!=='connect'))try{update(dt);}catch(e){if(!window.__upErr){window.__upErr=e;console.error(e);diag('U',e);}}
   // Selbstheilung: ungültige Position (NaN) würde nur noch Himmel zeigen („hellblauer Bildschirm“)
   if([P.s,P.x,P.yaw,P.v].every(Number.isFinite)){goodP.s=P.s;goodP.x=P.x;goodP.yaw=P.yaw;goodP.v=P.v;}
-  else{diag('N',new Error('Position ungültig: s='+P.s+' x='+P.x+' yaw='+P.yaw+' v='+P.v+' view='+view));P.s=goodP.s;P.x=goodP.x;P.yaw=goodP.yaw;P.v=0;P.steer=0;}
+  else{diag('N',new Error('Position ungültig: s='+P.s+' x='+P.x+' yaw='+P.yaw+' v='+P.v+' view='+view+' fuel='+CS.fuel+' fuss='+foot.on+' hit='+(P.lastHit&&P.lastHit.type)+' steer='+P.steer));P.s=goodP.s;P.x=goodP.x;P.yaw=goodP.yaw;P.v=0;P.steer=0;}
   if(![body.position.x,body.position.y,body.position.z].every(Number.isFinite)){diag('B',new Error('Körper ungültig'));rig.updateMatrixWorld(true);body.position.copy(rig.position);bodyVel.set(0,0,0);}
   try{render(dt);if(![camera.position.x,camera.position.y,camera.position.z].every(Number.isFinite)){diag('C',new Error('Kamera ungültig, view='+view));setView(view);}}
   catch(e){diag('R',e);try{setView(view==='eject'?'eject':'ego');}catch(_){}}});
@@ -3241,7 +3245,7 @@ function updateLeaks(){if(NET.mode==='drive')leakSpot('me',P.s,P.x,P.yaw,P.v,CS.
   for(const r of NET.remotes.values())leakSpot(r.id,r.s,r.x,r.yaw,r.v,!!(r.cs&&r.cs.scr&&r.mesh&&r.mesh.visible!==false));
   for(const m of leakPool)if(m&&Math.abs(-m.position.z-P.s)>900)m.visible=false;}
 // kleine Fehlerzeile unten links (für Screenshots an den Entwickler), jede Art nur einmal
-function diag(k,e){const key=k+String(e&&e.message);if(diagSeen.has(key))return;diagSeen.add(key);console.error(e);let d=$('diag');
+function diag(k,e){const key=k+(k==='N'?String(e&&e.message).slice(0,22):String(e&&e.message));if(diagSeen.has(key))return;diagSeen.add(key);console.error(e);let d=$('diag');
   if(!d){d=document.createElement('div');d.id='diag';d.style.cssText='position:fixed;left:6px;bottom:22px;z-index:50;max-width:60vw;font:11px monospace;color:#ff6b6b;background:#000a;padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre-wrap';document.body.appendChild(d);}
   const st=String(e&&e.stack||'').split('\n').slice(1,3).map(s=>s.trim().replace(/https?:\/\/[^ )]*\//,'')).join(' | ');
   d.textContent=(d.textContent?d.textContent+'\n':'')+`⚠ ${k}: ${String(e&&e.message).slice(0,140)} ${st.slice(0,140)}`;}
