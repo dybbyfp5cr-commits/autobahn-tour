@@ -1414,6 +1414,8 @@ function spawn(v){if(!drivers.length)return;const init=!v.id;
   v.active=false;if(v.mesh)v.mesh.visible=false;}
 function initTraffic(){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);traffic.length=0;for(let i=0;i<42;i++){const v={active:false};traffic.push(v);spawn(v);}}
 function vehAI(v,dt){
+  // Verkehr vom Server (z. B. nach Verbindungsabbruch übernommen) hat kein Wunschtempo → sonst NaN
+  if(!Number.isFinite(v.vt))v.vt=Number.isFinite(v.v)&&v.v>5?v.v:25;if(!Number.isFinite(v.v))v.v=v.vt;if(!Number.isFinite(v.lane))v.lane=2;
   // Unfallwagen werden nach kurzer Zeit auf den Standstreifen geschoben (blockieren keine Spur) und später abgeschleppt
   if(v.wreck){v.v=0;v.brk=false;v.bl=2;v.wT=(v.wT||0)+dt;if(v.wT>5){v.lane=3;v.x+=(7.6-v.x)*Math.min(1,dt*0.6);}if(v.wT>45&&Math.abs(v.s-P.s)>150)spawn(v);return;}let gap=1e9,lv=0,isP=false;
   const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||(!(v.cd&&o.cd)&&Math.abs(o.x-v.x)>=(w+v.w)/2+0.3))return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
