@@ -478,12 +478,12 @@ function refuel(ss){if(restClosed(restNear(ss))){msg('⛽ Die Tankstelle hat ges
   const fuelC=Math.ceil((1-CS.fuel)*FUEL_PRICE),canC=CS.canF?0:CAN_PRICE;if(fuelC+canC<1){msg('⛽ Der Tank ist schon voll.');return;}
   cAct('refuel');if(canC)cAct('canF',1);TK.owe+=fuelC+canC;TK.oweS=restNear(P.s)??P.s;fuelOk(`⛽ Vollgetankt! ${fuelC+canC} Münzen – drinnen an der Kasse zahlen`);
   msg(`⛽ Vollgetankt${canC?' (Kanister auch aufgefüllt)':''}. Macht ${TK.owe} Münzen – bitte drinnen an der Kasse bezahlen!`,3.5);}
-function addCart(f){if(TK.cart.length>=4){msg('🛒 Der Korb ist voll – erst bezahlen.',2);return;}TK.cart.push(f);click();msg(`🛒 ${f[0]} in den Korb (${f[1]} Münzen). Bezahlen an der Kasse.`,2.2);}
+function addCart(f){if(TK.cart.length>=8){msg('🛒 Der Korb ist voll – erst bezahlen.',2);return;}TK.cart.push(f);click();msg(`🛒 ${f[0]} in den Korb (${f[1]} Münzen). Bezahlen an der Kasse.`,2.2);}
 function cashLabel(){const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);return sum?`💶 Bezahlen: ${sum} Münzen`+(TK.owe?` (Sprit ${TK.owe})`:''):'🧑‍💼 Kassierer';}
 function payCash(S){if(restClosed(S))return;const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);if(TK.cart.length&&hold&&hold!=='bag'){msg('Erst die Hände frei machen – du bekommst eine Tüte.',2.5);return;}
   if(!sum){msg('🧑‍💼 „'+pk(['Moin! Sonst noch was?','Zapfsäule wie viel?','Kaffee ist frisch – von heute morgen.','Die Toilette ist draußen links.','Wir haben auch Sushi. Frisch… irgendwie.'])+'“',3);return;}
   if(save.points<sum){msg(`💶 Zu wenig Münzen (${sum} nötig, du hast ${save.points}).`,3);return;}
-  save.points-=sum;persist();AC&&tone(1200,AC.currentTime,0.08,'square',0.05,sfx);const food=TK.cart;TK.owe=0;TK.cart=[];
+  save.points-=sum;persist();AC&&tone(1200,AC.currentTime,0.08,'square',0.05,sfx);const food=TK.cart.filter(f=>!f[3]),gds=TK.cart.filter(f=>f[3]);TK.owe=0;TK.cart=[];if(gds.length){for(const f of gds)f[3]();trunkSave();persist();buildCigs();setTimeout(()=>msg('🧳 '+gds.map(f=>f[0]).join(', ')+' – liegt im Kofferraum bzw. im Vorrat.',3.5),2600);}
   toast(`💶 Bezahlt: ${sum} Münzen`,'#2e7d32');msg(`🧑‍💼 „${sum} Münzen, danke! Gute Fahrt.“`,2.5);kasEv={S,t:performance.now()};if(food.length){for(const f of food)BAGH.push(FOOD.indexOf(f));BAGH=BAGH.slice(0,12);hold='bag';setCarry();msg(`🛍 ${food.length} Sachen in der Tüte – ab in den Kofferraum damit (Kofferraum auf, reinklicken).`,3.5);}}
 // Essen: 15 % Chance, dass es verschimmelt ist → Blähungen oder Durchfall
 function eatFood(f){if(Math.random()<(save.set.moldP??15)/100){const df=Math.random()<0.5;TK.gut=df?'df':'bl';TK.gutT=df?240:150;TK.nextT=rnd(3,6);
@@ -588,7 +588,7 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
       bx(G,0.01,1.6,2.9,4.25,1.1,-3.5,new THREE.MeshBasicMaterial({color:0xeaf6ff}));bx(G,0.02,0.04,2.9,3.65,1.93,-3.5,new THREE.MeshBasicMaterial({color:0xffffff}));
       const gl=bx(G,0.02,1.75,2.9,3.6,1.1,-3.5,new THREE.MeshLambertMaterial({color:0xdff2ff,transparent:true,opacity:0.12,depthWrite:false}));gl.raycast=()=>{};bx(G,0.04,0.04,2.9,3.6,0.24,-3.5,inM(0x9aa0a6));
       const kf=FOOD[4],kg=new THREE.Group();for(const y of[0.32,0.82,1.32]){bx(kg,0.6,0.025,2.9,0,y-0.012,0,new THREE.MeshLambertMaterial({color:0xcfd8dc}));for(let q=0;q<4;q++){const m=makeFood(4);m.rotation.y=Math.PI/2;m.position.set(-0.12+(q%2)*0.1,y,-1.05+q*0.7);kg.add(m);}}
-      kg.position.set(3.95,0,-3.5);G.add(kg);kg.traverse(m=>{if(m.isMesh)m.userData={label:()=>`🛒 ${kf[0]} – ${kf[1]} Münzen`,fn:()=>addCart(kf)};});}
+      kg.position.set(3.95,0,-3.5);G.add(kg);kg.traverse(m=>{if(m.isMesh)m.userData={label:()=>`🛒 ${kf[0]} – ${kf[1]} Münzen`,fn:()=>addCart(kf)};});}shopExtras(G,inM);
     const cg=new THREE.Group();bx(cg,1.0,1.05,4,0,0.525,0,inM(0x7a3b2b));bx(cg,1.1,0.05,4.1,0,1.07,0,lam(0x2b2b2b));bx(cg,0.35,0.3,0.4,0,1.25,-0.6,lam(0x222428));bx(cg,0.3,0.45,0.35,0,1.32,1.2,lam(0x3d4248));cg.position.set(2.4,0,4.2);G.add(cg);
     const kas=makeWalker(L.c1);kas.remove(kas.userData.tag);kas.position.set(3.4,0,4.2);kas.rotation.y=Math.PI/2;G.add(kas);D.staff.push(kas);D.kas={g:kas,act:'',t:0,nx:rnd(3,7),seen:false,yaw:Math.PI/2,ev:performance.now()};
     for(const o of[cg,kas])o.traverse(m=>{if(m.isMesh)m.userData={label:()=>cashLabel(),fn:()=>payCash(S)};});
@@ -1565,7 +1565,7 @@ const cvs=renderer.domElement;cvs.addEventListener('contextmenu',e=>e.preventDef
 const locked=()=>TOUCH?state==='play':document.pointerLockElement===cvs;
 function lockMouse(){if(TOUCH)return;try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
 cvs.addEventListener('mousedown',e=>{if(TOUCH||state!=='play')return;if(view==='third'&&e.button===2)return;if(!locked()){lockMouse();return;}if((view==='ego'||view==='foot')&&e.button===0)useClick();});
-function useClick(){{if($('sticky')&&$('sticky').style.display==='block'){toggleSticky();return;}if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();else if(view==='foot'&&hold==='cone')placeCone();else if(view==='foot'&&hold==='food')eatHeld();else if(view==='foot'&&hold==='nozB')throwNoz();else if(view==='foot'&&hold==='noz')msg('⛽ Zapfhahn in den Tankstutzen stecken oder an die Säule zurückhängen.',2);else if(view==='foot'&&hold==='bag')msg('🛍 Tüte in den Kofferraum stellen (Kofferraum auf, reinklicken).',2);}}
+function useClick(){{if($('sticky')&&$('sticky').style.display==='block'){toggleSticky();return;}if($('news').classList.contains('open')){toggleNews();return;}if($('manual').classList.contains('open')){toggleManual();return;}if(glassesOn){wearGlasses(false);return;}const o=pickCenter();if(o)o.userData.fn();else if(view==='foot'&&hold==='tri')placeTri();else if(view==='foot'&&hold==='cone')placeCone();else if(view==='foot'&&hold==='food')eatHeld();else if(view==='foot'&&hold==='nozB')throwNoz();else if(view==='foot'&&hold==='crate')throwCrate();else if(view==='foot'&&hold==='noz')msg('⛽ Zapfhahn in den Tankstutzen stecken oder an die Säule zurückhängen.',2);else if(view==='foot'&&hold==='bag')msg('🛍 Tüte in den Kofferraum stellen (Kofferraum auf, reinklicken).',2);}}
 // ---- Touch: wischen = umsehen, zwei Finger = Zoom, tippen = an der Stelle drücken ----
 const tch=new Map();let pinchD=0;
 cvs.addEventListener('touchstart',e=>{e.preventDefault();initAudio();for(const t of e.changedTouches)tch.set(t.identifier,{x:t.clientX,y:t.clientY,x0:t.clientX,y0:t.clientY,t0:performance.now(),mv:0});
@@ -1922,7 +1922,7 @@ function updateCabin(dt){beltSendT-=dt;if(beltSendT<=0||myHand()!==lastHand)send
 // ================= AUSSTEIGEN, ZU FUSS, AUTO-TEILE =================
 var extClick,partsG=null,PT={},CS={door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:0,triS:0,triX:0,cones:0,cp:[],bottles:6,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:0.7,rough:0,scr:0,canF:1};
 var foot={on:false,x:0,z:0,seat:0,bob:0,vest:false},hold=null,pourT=-1,pourKind='',pourBd=null,hitT=-1,engPh=0;
-const HOLDN={cone:'Pylone',tri:'Warndreieck',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer',bag:'Einkaufstüte',food:'Essen',noz:'Zapfhahn',nozB:'Zapfhahn'};
+const HOLDN={cone:'Pylone',tri:'Warndreieck',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer',bag:'Einkaufstüte',food:'Essen',noz:'Zapfhahn',nozB:'Zapfhahn',crate:'Leerer Wasserkasten'};
 function makeTri(){const g=new THREE.Group(),t=new THREE.Group();t.position.y=0.4;g.add(t);t.add(new THREE.Mesh(triGeo,triRed));const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;t.add(w);
   bx(g,0.5,0.03,0.25,0,0.015,0.1,lam(0x333333));return g;}
 const triW=makeTri();triW.visible=false;scene.add(triW);
@@ -1944,8 +1944,9 @@ function cAct(a,x,y,z){act('cs',[a,x,y,z]);}
 function applyCS(a,x,y){const C=CS;
   if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;else if(a==='cap')C.cap=x;else if(a==='scr')C.scr=x;else if(a==='canF')C.canF=x;
   else if(a==='cplace'){C.cp=C.cp||[];C.cp.push([+x.toFixed(1),+y.toFixed(2),0]);}else if(a==='cpick'){if(C.cp&&C.cp[x])C.cp.splice(x,1);}
-  else if(a==='take'){if(x==='tri'&&C.tri===0)C.tri=1;if(x==='cone')C.cones=Math.max(0,C.cones-1);if(x==='bottle')C.bottles=Math.max(0,C.bottles-1);if(x==='lamp')C.lamp=0;if(x==='can')C.can=0;if(x==='ham')C.ham=0;if(x==='vest')C.vests=Math.max(0,C.vests-1);}
-  else if(a==='back'){if(x==='tri')C.tri=0;if(x==='cone')C.cones++;if(x==='bottle')C.bottles=Math.min(6,C.bottles+1);if(x==='lamp')C.lamp=1;if(x==='can')C.can=1;if(x==='ham')C.ham=1;if(x==='vest')C.vests=Math.min(2,C.vests+1);}
+  else if(a==='crate'){C.crate=x;}
+  else if(a==='take'){if(x==='tri'&&C.tri===0)C.tri=1;if(x==='cone')C.cones=Math.max(0,C.cones-1);if(x==='bottle'){C.bottles=Math.max(0,C.bottles-1);trunkSave();}if(x==='lamp')C.lamp=0;if(x==='can')C.can=0;if(x==='ham')C.ham=0;if(x==='vest')C.vests=Math.max(0,C.vests-1);}
+  else if(a==='back'){if(x==='tri')C.tri=0;if(x==='cone')C.cones++;if(x==='bottle'){C.bottles=Math.min(6,C.bottles+1);trunkSave();}if(x==='lamp')C.lamp=1;if(x==='can')C.can=1;if(x==='ham')C.ham=1;if(x==='vest')C.vests=Math.min(2,C.vests+1);}
   else if(a==='refuel')C.fuel=1;else if(a==='fuelAdd')C.fuel=Math.min(1,C.fuel+x);else if(a==='noz')C.noz=x;
   else if(a==='bagIn'){C.bag=(C.bag||[]).concat(String(x).split(',').map(Number)).slice(0,12);}else if(a==='bagTake'){C.bag=C.bag||[];const i=C.bag[x]===y?x:C.bag.indexOf(y);if(i>=0)C.bag.splice(i,1);}else if(a==='hit')C.rough=Math.max(0,C.rough-1);
   else if(a==='place'){C.tri=2;C.triS=+x.toFixed(1);C.triX=+y.toFixed(2);}else if(a==='pick')C.tri=1;
@@ -2038,7 +2039,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   bx(crate,0.42,0.03,0.3,0,0.015,0,cb);for(const sx of[-1,1]){bx(crate,0.02,0.2,0.3,sx*0.2,0.1,0,cb);bx(crate,0.42,0.2,0.02,0,0.1,sx*0.14,cb);}
   const bg=new THREE.CylinderGeometry(0.035,0.035,0.26,10),bmat=new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.75}),bottles=[];
   for(let i=0;i<6;i++){const b=new THREE.Group();b.position.set(-0.13+(i%3)*0.13,0.13,i<3?-0.065:0.065);b.add(new THREE.Mesh(bg,bmat));bx(b,0.03,0.025,0.03,0,0.14,0,lam(0x1d4fa8));crate.add(b);bottles.push(b);}
-  tck(crate,()=>hold==='bottle'?'Flasche zurückstellen':CS.bottles>0?`Wasserflasche nehmen (${CS.bottles} übrig)`:'Der Kasten ist leer',()=>take('bottle'));
+  tck(crate,()=>hold==='bottle'?'Flasche zurückstellen':CS.bottles>0?`Wasserflasche nehmen (${CS.bottles} übrig)`:'🗑 Leeren Kasten rausnehmen (wegwerfen)',()=>{if(CS.bottles<=0&&hold!=='bottle')takeCrate();else take('bottle');});
   const lamp=new THREE.Group();lamp.position.set(-0.1,FL+0.035,2.05);lamp.rotation.y=0.4;G.add(lamp);const lc=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.22,10),blk);lc.rotation.x=Math.PI/2;lamp.add(lc);bx(lamp,0.065,0.065,0.03,0,0,-0.12,lam(0xffd400));
   tck(lamp,()=>hold==='lamp'?'Taschenlampe zurücklegen':'Taschenlampe nehmen',()=>take('lamp'));
   // Benzinkanister (immer voll), Hammer, 2 Warnwesten
@@ -2057,7 +2058,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   ck(scrG,()=>nozLbl()||(!CS.cap?'Tankdeckel öffnen':CS.scr?'🔩 Tankverschluss zudrehen':'🔩 Tankverschluss aufdrehen'),()=>{if(nozClick())return;if(!CS.cap){cAct('cap',1);return;}cAct('scr',CS.scr?0:1);AC&&tone(500,AC.currentTime,0.12,'triangle',0.05,sfx);});
   const nozC=new THREE.Group();nozC.position.set(W/2+0.06,cy,1.3);G.add(nozC);bx(nozC,0.1,0.1,0.22,0.06,0.02,0,lam(0x2a2d33));bx(nozC,0.05,0.14,0.05,0.1,-0.07,0.04,lam(0x111111));const nozStub=bx(nozC,0.04,0.04,0.45,0.14,0,0.3,lam(0x111214));nozC.visible=false;ck(nozC,()=>nozLbl()||'Zapfhahn',()=>nozClick());
   ck(eng,()=>CS.rough>0?(hold==='ham'?'🔨 Auf den Motor hauen':'Motor stottert – vielleicht hilft ein Hammer?'):(hold==='ham'?'🔨 Auf den Motor hauen':'Motor'),()=>hitEngine());
-  setLayer(G,2);rig.add(G);PT={hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
+  setLayer(G,2);rig.add(G);PT={crate,hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
 // Gegenstand in der Hand (nur zu Fuß sichtbar)
 const carryG=new THREE.Group();carryG.position.set(0.28,-0.28,-0.55);camera.add(carryG);
 const carryM={bottle:(()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.26,10),new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.8})));bx(g,0.03,0.025,0.03,0,0.14,0,lam(0x1d4fa8));return g;})(),
@@ -2069,6 +2070,7 @@ const carryM={bottle:(()=>{const g=new THREE.Group();g.add(new THREE.Mesh(new TH
 carryM.bag=(()=>{const g=new THREE.Group();bx(g,0.26,0.24,0.14,0,-0.1,0,new THREE.MeshLambertMaterial({color:0xf4f4ee,transparent:true,opacity:0.92}));bx(g,0.03,0.12,0.02,-0.06,0.07,0,lam(0xe8e8e0));bx(g,0.03,0.12,0.02,0.06,0.07,0,lam(0xe8e8e0));return g;})();
 carryM.food=new THREE.Group();
 carryM.noz=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d33));bx(g,0.04,0.12,0.05,0,-0.09,0.06,lam(0x111111));bx(g,0.025,0.025,0.16,0,0.02,-0.18,lam(0x888c90));return g;})();
+carryM.crate=(()=>{const g=new THREE.Group(),cb=lam(0x2a6fb0);g.position.set(-0.15,-0.1,0.05);bx(g,0.42,0.03,0.3,0,-0.1,0,cb);for(const sx of[-1,1]){bx(g,0.02,0.2,0.3,sx*0.2,0,0,cb);bx(g,0.42,0.2,0.02,0,0,sx*0.14,cb);}return g;})();
 carryM.nozB=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d33));bx(g,0.04,0.04,0.35,0,0,0.25,lam(0x111214));return g;})();
 for(const k in carryM){carryG.add(carryM[k]);carryM[k].visible=false;}setLayer(carryG,2);
 const lampLight=new THREE.SpotLight(0xfff2d0,0,30,0.45,0.5,1);lampLight.position.set(0.2,-0.2,0);camera.add(lampLight);lampLight.target.position.set(0,-0.5,-6);camera.add(lampLight.target);
@@ -2113,9 +2115,9 @@ function enterCar(){const dx=Math.max(0,Math.abs(foot.x)-0.925),dz=Math.max(0,Ma
 function runOver(o){foot.on=false;meOut=true;P.ejectT=0;rig.updateMatrixWorld(true);body.position.copy(rig.localToWorld(new V3(foot.x,1,foot.z)));
   bodyVel.set(rnd(-1.5,1.5),3+o.v*0.15,-o.v*0.8);bodySpin.set(rnd(-8,8),rnd(-4,4),rnd(-8,8));body.visible=true;setView('eject');crashSnd(Math.min(1,o.v*3.6/100));
   msg('🚑 Du wurdest auf der Autobahn angefahren! Runde vorbei.',4);P.fates.add(myId());send({t:'crash',fate:1,car:carId()});endCar(4);}
-function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assign(CS,{door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:save.trunk.tri?0:3,cones:Math.min(CONE_MAX,save.trunk.cones|0),cp:[],bottles:6,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:rnd(0.35,0.9),rough:0,scr:0,canF:1,bag:[],noz:0});foot.vest=false;hitT=-1;P.engOff=false;P.coolT=rnd(200,450);P.roughT=rnd(300,650);setCarry();}
+function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assign(CS,{door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:save.trunk.tri?0:3,cones:Math.min(CONE_MAX,save.trunk.cones|0),cp:[],bottles:save.trunk.bottles??6,crate:save.trunk.crate??1,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:rnd(0.35,0.9),rough:0,scr:0,canF:1,bag:[],noz:0});foot.vest=false;hitT=-1;P.engOff=false;P.coolT=rnd(200,450);P.roughT=rnd(300,650);setCarry();}
 // Wände/Regale/Theke des Rasthof-Shops (lokal: lx quer, lz längs; Tür vorne bei lz −0.9…0.9)
-const SHOP_SOLID=[[4.3,4.5,-8,8],[-4.5,4.5,-8,-7.8],[-4.5,4.5,7.8,8],[-4.6,-4.4,-8,-1.3],[-4.6,-4.4,1.3,8],[1.9,2.9,2.2,6.2],[-1.5,1.7,-2.55,-2.05],[-1.5,1.7,-5.45,-4.95],[3.6,4.3,-5,-2]];
+const SHOP_SOLID=[[4.3,4.5,-8,8],[-4.5,4.5,-8,-7.8],[-4.5,4.5,7.8,8],[-4.6,-4.4,-8,-1.3],[-4.6,-4.4,1.3,8],[1.9,2.9,2.2,6.2],[-1.5,1.7,-2.55,-2.05],[-1.5,1.7,-5.45,-4.95],[3.6,4.3,-5,-2],[-3.4,-1.4,4.38,4.82],[-3.7,0.1,7.3,7.8]];
 function shopBlocked(ws,wx){const S=restNear(ws);if(S==null)return false;const lz=-(ws-(S+SHOP_U)),lx=wx-SHOP_X;if(Math.abs(lx)>5.2||Math.abs(lz)>8.7)return false;
   if((restClosed(S)||(SHOPDOOR.get(S)??1)<0.75)&&lx>-4.9&&lx<-4.1&&Math.abs(lz)<1.2)return true;return SHOP_SOLID.some(([a,b,c,d])=>lx>a-0.3&&lx<b+0.3&&lz>c-0.3&&lz<d+0.3);}
 function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;let mx=0,mz=0;
@@ -2157,7 +2159,7 @@ function drawHelper(o,t){o.van.visible=true;placeOnRoad(o.van,o.s,o.x,0);const o
   const sw=o.walk?Math.sin(t*7)*0.5:0;U.legs[0].rotation.x=sw;U.legs[1].rotation.x=-sw;U.arms[0].rotation.x=o.work?-1.1+Math.sin(t*9)*0.25:-sw*0.7;U.arms[1].rotation.x=o.work?-1.2+Math.cos(t*9)*0.25:sw*0.7;}
 function hvSay(t){toast(t,'#8a6d00');msg(t,3);send({t:'crash',hvsay:t,car:carId()});}
 function hvOff(){if(HV.on)send({t:'crash',hv:0,car:carId()});HV.on=false;if(HV.van)HV.van.visible=false;if(HV.man)HV.man.visible=false;}
-function startHelper(){if(HV.on||NET.mode!=='drive')return;const jobs=[];if(!CS.cool)jobs.push('cool');if(CS.rough>0)jobs.push('rough');if(CS.fuel<0.3)jobs.push('fuel');
+function startHelper(){if(HV.on||NET.mode!=='drive')return;const jobs=[];if(!CS.cool)jobs.push('cool');if(CS.rough>0)jobs.push('rough');if(CS.fuel<0.3)jobs.push('fuel');jobs.push('check');// immer: versteckter System-Check (sieht aus wie Schrauben am Motor)
   if(!HV.van)HV.van=makeHelperVan();if(!HV.man)HV.man=makeHelperMan();
   Object.assign(HV,{on:true,ph:'come',s:P.s-380,x:LANE_X[2],v:30,t:0,jobs,ji:0,ms:0,mx:0,myaw:0,walk:false,work:false,manOn:false,sendT:0,leak:Math.random()<0.15,honk:false});
   hvSay('📞 Die Pannenhilfe ist unterwegs – Warnblinker an und hinter der Leitplanke warten!');}
@@ -2183,9 +2185,11 @@ function updateHelper(dt){const t=performance.now()/1000;
       if(j==='fuel'){cAct('cap',1);cAct('scr',1);}else cAct('hood',1);}}}
   else if(HV.ph==='work'){const j=HV.jobs[HV.ji];
     if(j==='rough'){if(HV.t>1+HV.k&&CS.rough>0&&HV.k<5){HV.k++;cAct('hit');shake=Math.max(shake,0.15);if(AC)tone(900,AC.currentTime,0.08,'square',0.09,sfx);}}
+    if(j==='check'){if(HV.t>0.6+HV.k*0.8&&HV.k<6){HV.k++;if(AC){const n=AC.currentTime;tone(1300+Math.random()*500,n,0.05,'square',0.05,sfx);tone(1100,n+0.12,0.05,'square',0.04,sfx);}}}
     if(j==='fuel'&&HV.t>0.5&&!HV.k){HV.k=1;AC&&noise(AC.currentTime,3,0.12,700,sfx);}
-    const done=j==='rough'?(CS.rough<=0&&HV.t>1.5)||HV.t>7:HV.t>4.2;
-    if(done){HV.work=false;if(j==='cool'){cAct('fill');cAct('hood',0);hvSay('🦺 „So, Kühlwasser is drin. Nächstes Mal selber gucken!“');}
+    const done=j==='rough'?(CS.rough<=0&&HV.t>1.5)||HV.t>7:j==='check'?HV.t>5.5:HV.t>4.2;
+    if(done){HV.work=false;if(j==='check'){const f=sysFix();cAct('hood',0);hvSay(f.length?'🦺 „*Ratsch ratsch* – da war was locker. Jetzt läuft die Kiste wieder.“':'🦺 „Motor durchgecheckt. Alles fest. Läuft.“');}
+      else if(j==='cool'){cAct('fill');cAct('hood',0);hvSay('🦺 „So, Kühlwasser is drin. Nächstes Mal selber gucken!“');}
       else if(j==='rough'){cAct('hood',0);hvSay('🦺 „*KLONK* – läuft wieder. Fachmann eben.“');}
       else{cAct('refuel');if(!HV.leak)cAct('scr',0);cAct('cap',0);hvSay('🦺 „Sprit is drin. Tank voll.“');}// 15 %: Tankverschluss vergessen (läuft später aus)
       HV.ji++;HV.ph=HV.ji<HV.jobs.length?'walk':'back';HV.t=0;}}
@@ -2231,10 +2235,16 @@ function npcUpdate(dt){const N=PH.npc;if(!N)return;N.t+=dt;
   if(N.st==='ring'){N.ringT-=dt;if(N.ringT<=0&&AC){N.ringT=1.3;tone(425,AC.currentTime,0.5,'sine',0.05,sfx);}if(N.t>2.6)npcStart();}
   else if(N.st==='end'){N.endT-=dt;if(N.endT<=0)PH.npc=null;}}
 const hang=()=>{npcSay('Dann schieb halt.');npcEnd('Aufgelegt.');};
-const PANNE={start(){npcSay(pk(['Krawuttke, Pannendienst. Was is?','Jaaa? Pannendienst. Mach’s kurz.','Pannenhilfe… *gähn* … was gibt’s?']));
-    npcOpts([['Ich hab eine Panne!',()=>PANNE.where()],['Äh … falsch verbunden.',()=>{npcSay('Na super. Und dafür geh ich ran.');npcEnd('Aufgelegt.');}]]);},
+// merkt sich: "ich roll zum Rastplatz" (20 min lang)
+let PANNE_MEM=0;const atRest=()=>restNear(P.s)!=null&&(P.x>9||freeZone());
+const PANNE={start(){if(PANNE_MEM&&performance.now()-PANNE_MEM<1200000){PANNE.again();return;}PANNE.first();},
+  again(){npcSay('Krawuttke. … Moment mal. Haste vorhin schon mal angerufen?');
+    npcOpts([['Ja, wegen der Panne.',()=>{npcSay('Und? Biste jetzt am Rastplatz?');npcOpts([['Ja, ich bin da.',()=>{if(atRest()){PANNE_MEM=0;npcSay('Na endlich. Dann komm ich halt.');setTimeout(()=>PANNE.price(150),1200);}else{npcSay('Lüg mich nich an – mein GPS sagt, du bist nich am Rastplatz.');npcEnd('Aufgelegt.');}}],['Nein, noch nicht.',()=>{npcSay('Dann ruf an, wenn du da bist.');npcEnd('Aufgelegt.');}]]);}],
+      ['Nein, das war jemand anders.',()=>{PANNE_MEM=0;PANNE.first();}]]);},
+  first(){npcSay(pk(['Krawuttke, Pannendienst. Was is?','Jaaa? Pannendienst. Mach’s kurz.','Pannenhilfe… *gähn* … was gibt’s?']));
+    npcOpts([['Ich hab eine Panne!',()=>PANNE.where()],['Ich steh schon auf dem Rastplatz, mein Auto geht nicht.',()=>{if(atRest()){npcSay('Na wenigstens nich auf der Autobahn. Ich komm.');setTimeout(()=>PANNE.price(150),1200);}else{npcSay('Rastplatz? Laut GPS biste nich am Rastplatz. Ruf an, wenn du da bist.');npcEnd('Aufgelegt.');}}],['Äh … falsch verbunden.',()=>{npcSay('Na super. Und dafür geh ich ran.');npcEnd('Aufgelegt.');}]]);},
   where(){npcSay('Schaffste’s bis zum nächsten Rastplatz? Da treffen wir uns, da gibt’s auch Kaffee.');
-    npcOpts([['Nein, ich steh mitten auf der Autobahn!',()=>PANNE.beg()],['Klar, ich roll zum Rastplatz.',()=>{npcSay('Siehste. Geht doch. Ruf an, wenn du da bist. Oder auch nich.');npcEnd('Aufgelegt.');}],
+    npcOpts([['Nein, ich steh mitten auf der Autobahn!',()=>PANNE.beg()],['Klar, ich roll zum Rastplatz.',()=>{PANNE_MEM=performance.now();npcSay('Siehste. Geht doch. Ruf an, wenn du da bist. Oder auch nich.');npcEnd('Aufgelegt.');}],
       ['Ist doch egal wo, komm einfach!',()=>{npcSay('Werd mal nich frech, Freundchen!');npcEnd('Aufgelegt.');}]]);},
   beg(){npcSay(pk(['Mitten auf der Autobahn?! Ich hab grad mein Feierabendbier aufgemacht…','Auf der Autobahn… Jedes Mal. JEDES. MAL.']));
     npcOpts([['Bitte! Ich zahl auch gut.',()=>PANNE.price(150)],['Ich hab eine hungrige Oma im Auto!',()=>{npcSay('…’ne Oma? Na gut. Meine Oma würd mich sonst killen.');PANNE.price(150);}],['Dann eben nicht.',()=>{npcSay('Eben.');npcEnd('Aufgelegt.');}]]);},
@@ -2281,7 +2291,7 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   const run=P.alive&&!P.over&&!P.engOff&&CS.fuel>0,rg=CS.rough>0?3:1;engPh+=dt*(run?6+rpm/500:0);T.fan.rotation.z=engPh*1.5;T.pul.forEach((p,i)=>p.rotation.z=engPh*(i?2.4:1.2));
   T.coils.forEach((c,i)=>c.position.y=0.89+(run?0.012*rg*Math.sin(engPh*4+i*Math.PI/2):0));T.eng.position.x=run?rnd(-0.002,0.002)*rg*rg:0;
   const lv=CS.cool?1:0.12;T.liq.scale.y=0.14*lv;T.liq.position.y=0.005+0.07*lv;
-  T.bottles.forEach((b,i)=>b.visible=i<CS.bottles);T.triIn.visible=CS.tri===0;T.lamp.visible=!!CS.lamp;
+  T.bottles.forEach((b,i)=>b.visible=i<CS.bottles);if(T.crate)T.crate.visible=CS.crate!==0;T.triIn.visible=CS.tri===0;T.lamp.visible=!!CS.lamp;
   triW.visible=CS.tri===2;if(triW.visible)placeOnRoad(triW,CS.triS,CS.triX);
   T.cones.forEach((c,i)=>c.visible=i<CS.cones);CS.cp=CS.cp||[];syncCones(coneW,CS.cp,true);
   if(NET.mode==='drive'&&state==='play'&&!P.over){
@@ -2361,13 +2371,14 @@ const cigG=new THREE.Group();{const c=new THREE.Mesh(new THREE.CylinderGeometry(
   const tip=new THREE.Mesh(new THREE.SphereGeometry(0.0055,8,6),new THREE.MeshBasicMaterial({color:0xff4a10}));tip.position.x=0.039;cigG.add(tip);cigG.userData.tip=tip;
   const hand=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),lam(0xe0b090));hand.scale.set(1,0.8,1.4);hand.position.set(-0.03,-0.03,0);cigG.add(hand);}
 const CIG_REST=new V3(0.15,-0.17,-0.33),CIG_MOUTH=new V3(0.03,-0.07,-0.12);cigG.position.copy(CIG_REST);cigG.rotation.y=0.6;cigG.visible=false;camera.add(cigG);
-function buildCigs(){for(const m of cigMs){interior.remove(m);const k=clickables.indexOf(m);if(k>=0)clickables.splice(k,1);}cigMs.length=0;
+function buildCigs(){buildCigPack();}
+function buildCigsOld(){for(const m of cigMs){interior.remove(m);const k=clickables.indexOf(m);if(k>=0)clickables.splice(k,1);}cigMs.length=0;
   const s=mySeat(),n0=clickables.length,lbl=()=>smokeT>0?'🚬 Du rauchst gerade':`🚬 Zigarette anzünden (${save.cigs} übrig)`,ic=['🚬','#f4f4f0','#c81e1e'];
   if(s===0)button(0.06,0.085,0.025,-0.05,0.712,-0.6,0xf4f4f0,lbl,smokeCig,ic);
   else if(s===1)button(0.06,0.085,0.025,0.19,0.712,-0.6,0xf4f4f0,lbl,smokeCig,ic);
   else{const sd=s%2?1:-1;button(0.085,0.025,0.06,sd*0.8,0.45,1.45,0xf4f4f0,lbl,smokeCig,ic,'y');}
   for(const m of clickables.slice(n0)){m.userData.on=()=>save.cigs>0||smokeT>0;cigMs.push(m);setLayer(m,1);}}
-function smokeCig(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs<=0)return;save.cigs--;persist();smokeT=45;puffT=2.5;
+function smokeCig(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs<=0)return;save.cigs--;if(save.cigs<=0)save.emptyPack=1;persist();buildCigPack();smokeT=45;puffT=2.5;
   if(AC){noise(AC.currentTime,0.12,0.25,3000,sfx);tone(180,AC.currentTime+0.1,0.3,'sine',0.04,sfx);}
   send({t:'crash',smoke:1,seat:mySeat(),car:carId()});
   msg('🚬 Zigarette angezündet.'+(P.win.some(w=>w>0.3)?'':' Fenster auf – sonst qualmt das ganze Auto!'),2.5);}
@@ -2375,7 +2386,7 @@ const _pv=new V3();
 function addPuff(pos,n,big){for(let i=0;i<n;i++){const m=new THREE.Sprite(puffMat.clone());rig.add(m);m.position.copy(pos).add(new V3(rnd(-0.03,0.03),rnd(-0.02,0.02),rnd(-0.03,0.03)));
   m.scale.setScalar(big?0.08:0.03);puffs.push({m,life:0,max:big?rnd(2.2,3.2):rnd(1.2,1.8),vy:rnd(0.05,0.14),vz:rnd(-0.12,-0.02),big});}}
 function updateCig(dt){const winOpen=P.win.some(w=>w>0.3),out=winOpen?1.8:1;
-  for(const m of cigMs)m.visible=save.cigs>0||smokeT>0;
+
   if(smokeT>0){smokeT-=dt;const ego=(view==='ego'||view==='foot')&&!meOut&&state==='play';cigG.visible=ego&&smokeT>0;
     cigG.userData.tip.material.color.setHex(inhT>=0?0xffb040:Math.random()<0.5?0xff4a10:0xe03000);
     puffT-=dt;if(puffT<=0&&inhT<0){puffT=rnd(5,8);inhT=0;}
@@ -2383,7 +2394,7 @@ function updateCig(dt){const winOpen=P.win.some(w=>w>0.3),out=winOpen?1.8:1;
       if(inhT>2.2&&inhT-dt<=2.2){camera.getWorldPosition(_pv);_pv.add(new V3(0,-0.05,0).applyQuaternion(camera.quaternion));rig.worldToLocal(_pv);addPuff(_pv,7,true);}
       if(inhT>2.6)inhT=-1;}
     drawT-=dt;if(drawT<=0){drawT=0.35;cigG.userData.tip.getWorldPosition(_pv);rig.worldToLocal(_pv);addPuff(_pv,1,false);}
-    if(smokeT<=0){cigG.visible=false;inhT=-1;cigG.position.copy(CIG_REST);msg('🚬 Zigarette ist aus.'+(save.cigs?'':' Schachtel leer – Nachschub im Shop.'),2);}}
+    if(smokeT<=0){cigG.visible=false;inhT=-1;cigG.position.copy(CIG_REST);msg('🚬 Zigarette ist aus.'+(save.cigs?'':' Schachtel leer – Schachtel anklicken = auf den Boden werfen. Nachschub an der Tankstelle.'),2);}}
   else cigG.visible=false;
   // Mitfahrer, die rauchen
   for(const[s,t]of smokers){if(t<=0||s===mySeat()){smokers.delete(s);continue;}smokers.set(s,t-dt);if(Math.random()<dt*3){const p=SEATS[s];addPuff(new V3(p.x+(s%2?-0.12:0.12),p.y-0.15,p.z-0.3),Math.random()<0.2?5:1,Math.random()<0.2);}}
@@ -2506,7 +2517,7 @@ function update(dt){
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
     if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
-  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);updateLeaks();updateTK(dt);updateRestDyn();updateHelper(dt);npcUpdate(dt);updateCtrl(dt);updateNZ(dt);updateShopAnim();
+  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);updateLeaks();updateTK(dt);updateRestDyn();updateHelper(dt);npcUpdate(dt);updateCtrl(dt);updateNZ(dt);updateShopAnim();updateFresh(dt);
   // Spiegel dreht sich zur Seite (Spiegelbild dreht doppelt so weit mit) und kippt leicht nach unten
   mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock||(keys.Space&&state==='play'&&NET.mode==='drive'&&!foot.on)?0.4:0)-hbG.rotation.x)*Math.min(1,dt*12);// Leertaste zieht den Hebel sichtbar hoch
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
@@ -2627,7 +2638,7 @@ setInterval(()=>{if(state==='play')persist();},5000);
 // ---- Shop ----
 // ---- Shop: Kategorien links, einheitliche Karten mit Vorschau ----
 let shopCat='cars';
-const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['drinks','🥤 Getränke'],['trunk','🧳 Kofferraum'],['smoke','🚬 Zigaretten']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
+const SHOP_CATS=[['Auto',[['cars','🚗 Autos'],['paint','🎨 Lackierung'],['rims','⭕ Felgen'],['tune','⚙️ Tuning'],['horn','📯 Hupe']]],['Zubehör',[['drinks','🥤 Getränke'],['duft','🌲 Duftbäume']]],['Fun',[['fun','🎆 Fun-Artikel']]]];
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
@@ -2644,13 +2655,14 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
       +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)+'</div>';}
   else if(shopCat==='smoke'){h+='<div class="hint">Die Schachtel liegt im Auto neben deinem Platz: als Fahrer und Beifahrer am Armaturenbrett, hinten an der Tür. Anklicken = eine anzünden. Fenster auf, sonst qualmt das ganze Auto. (Nur im Spiel – in echt ist Rauchen ungesund.)</div><div class="sgrid">'
       +card('emo:🚬','Zigaretten',`Schachtel mit 20 Stück · Vorrat: ${save.cigs||0}`,buyB(CIG_P,'cig:x','Schachtel'),(save.cigs||0)>0)+'</div>';}
+  else if(shopCat==='duft'){h+='<div class="hint">Duftbäume hängen in deinem eigenen Auto am Innenspiegel – immer nur einer. Sie baumeln, wenn du lenkst, bremst oder Gas gibst.</div><div class="sgrid">'+Object.entries(FRESH).map(([id,f])=>card('emo:'+f.ic,f.n,f.d,save.freshOwn?.[id]?(save.freshOn===id?useB('✔ Hängt (abnehmen)','fru:x'):useB('Aufhängen','frs:'+id)):buyB(f.p,'frb:'+id),save.freshOn===id)).join('')+'</div>';}
   else if(shopCat==='fun'){h+='<div class="hint">Fun-Artikel liegen im Türfach an deinem Platz – maximal 2 pro Runde ausrüsten. Nur Mitfahrer kommen dran, der Fahrer nicht. Zünden = im Auto auf das Türfach klicken. Wirkt sofort und ohne Vorwarnung auf alle im Auto!</div>';
     h+='<div class="sgrid">'+Object.entries(FUN).map(([id,f])=>{const n=save.fun[id]||0,eq=save.funEq.includes(id);
       return card('emo:'+f.ic,f.n,`${f.d}<br>Vorrat: ${n}`,buyB(f.p,'fun:'+id)+(n?(eq?useB('✔ Ausgerüstet (ablegen)','uneq:'+id):useB('Ausrüsten','equip:'+id)):''),eq);}).join('')+'</div>';}
-  else if(shopCat==='drinks'){const cur=myDrink();h+='<div class="hint">Getränke gibt’s immer im 2er-Pack. Das ausgewählte steht in deinem Becherhalter. Alkohol macht schwummrig – Wasser hilft dagegen.</div>';
+  else if(shopCat==='drinks'){const cur=myDrink();h+='<div class="hint">Getränke kaufst du im Shop an der Tankstelle (Kühlschrank hinten, immer im 2er-Pack). Hier wählst du aus deinem Vorrat, was in deinem Becherhalter steht. Alkohol macht schwummrig – Wasser hilft dagegen.</div>';
     for(const[cat,title]of[['heiss','☕ Kaffee & Wasser'],['soft','🥤 Softdrinks'],['energy','⚡ Energy'],['alk','🍺 Alkohol 🔞']]){
       h+=`<h3>${title}</h3><div class="sgrid">`+Object.entries(DRINKS).filter(([,d])=>d.cat===cat).map(([id,d])=>{const n=save.inv[id]||0;
-        return card('drk:'+id,`${d.logo} ${d.n}`,`Vorrat: ${n}`+(d.alc?' · Alkohol':'')+(d.water?' · macht nüchtern':''),buyB(d.p,'pack:'+id,'2er')+(n?(cur===id?sel:useB('Nehmen','drk:'+id)):''),cur===id);}).join('')+'</div>';}}
+        return card('drk:'+id,`${d.logo} ${d.n}`,`Vorrat: ${n}`+(d.alc?' · Alkohol':'')+(d.water?' · macht nüchtern':''),(n?(cur===id?sel:useB('Nehmen','drk:'+id)):'<small>an der Tankstelle kaufen</small>'),cur===id);}).join('')+'</div>';}}
   else h+='<div class="sgrid">'+g+'</div>';
   $('shopBody').innerHTML=`<div class="shopWrap"><nav>${SHOP_CATS.map(([grp,items])=>`<div class="grp">${grp}</div>`+items.map(([id,t])=>`<button data-a="cat:${id}" class="${shopCat===id?'on':''}">${t}</button>`).join('')).join('')}</nav><div class="shopMain">${h}</div></div>`;
   drawPreviews();}
@@ -2685,6 +2697,8 @@ $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]')
   else if(k==='buy'){const pr=+p;if(save.points<pr)return;save.points-=pr;save.owned[id]=1;if(CARS[id])save.car=id;else if(COLORS[id])c.color=id;else if(RIMS[id])c.rim=id;else if(HORNS[id])save.horn=id;}
   else if(k==='fun'){const f=FUN[id];if(save.points<f.p)return;save.points-=f.p;save.fun[id]=(save.fun[id]||0)+1;if(save.funEq.length<2&&!save.funEq.includes(id))save.funEq.push(id);}
   else if(k==='equip'){if(!save.funEq.includes(id)){if(save.funEq.length>=2)save.funEq.shift();save.funEq.push(id);}}
+  else if(k==='frb'){const f=FRESH[id];if(save.points<f.p)return;save.points-=f.p;(save.freshOwn??={})[id]=1;save.freshOn=id;}
+  else if(k==='frs')save.freshOn=id;else if(k==='fru')save.freshOn=null;
   else if(k==='uneq')save.funEq=save.funEq.filter(x=>x!==id);
   else if(k==='tri'){if(save.trunk.tri||save.points<TRI_P)return;save.points-=TRI_P;save.trunk.tri=1;}
   else if(k==='cig'){if(save.points<CIG_P)return;save.points-=CIG_P;save.cigs=(save.cigs||0)+20;}
@@ -2809,6 +2823,98 @@ function updateShopAnim(){const now=performance.now(),dt=Math.min(0.1,(now-shopA
     else if(K.act==='type'){a0x=-1.15+Math.sin(t*22)*0.12;a1x=-1.15+Math.cos(t*22)*0.12;}
     else if(K.act==='hand'){a1x=-1.5;}
     A[0].rotation.x=a0x;A[0].rotation.z=a0z;A[1].rotation.x=a1x;A[1].rotation.z=a1z;g.position.y=K.act==='stretch'?0.04:0;}}
+// ---- Pannendienst-Systemcheck: sucht im Hintergrund nach hängenden Zuständen, die das Auto blockieren ----
+function sysFix(){const f=[],bad=v=>!Number.isFinite(v);
+  if(bad(P.v)){P.v=0;f.push('v');}if(bad(P.yaw)){P.yaw=0;f.push('yaw');}if(bad(P.steer)){P.steer=0;f.push('steer');}if(bad(P.x)||bad(P.s)){P.s=goodP.s;P.x=goodP.x;f.push('pos');}
+  if(P.engOff&&CS.cool){P.engOff=false;f.push('engOff');}
+  if(P.hbLock&&CT.st!=='talk'&&CT.st!=='wave'){P.hbLock=false;f.push('hb');}
+  if(CS.noz===1&&!NZ.on){CS.noz=0;f.push('noz');}
+  if(CT.st&&CT.st!=='talk'&&CT.st!=='wave'){CT.st='';f.push('ctrl');}
+  if(UIOPT&&!($('ctrlBox')?.style.display==='block')&&!($('bagBox')?.style.display==='block')){UIOPT=null;f.push('ui');}
+  for(const k in keys)keys[k]=false;
+  const[XL,XR]=sideBounds(P.s,P.x,P.w/2);if(P.x<XL-0.01||P.x>XR+0.01){P.x=clamp(P.x,XL,XR);f.push('bounds');}
+  for(const o of[...traffic,...breakdowns]){if(!o.active)continue;const os=(o.len+P.len)/2-Math.abs(o.s-P.s),ox=(o.w+P.w)/2-Math.abs(o.x-P.x);if(os>0&&ox>0){P.s=o.s-(o.len+P.len)/2-0.3;f.push('overlap');break;}}
+  if(CS.fuel<=0){CS.fuel=0.15;f.push('fuel');}if(!CS.cool){CS.cool=1;f.push('cool');}if(CS.rough>0){CS.rough=0;f.push('rough');}
+  console.log('[Pannendienst] Systemcheck:',f.join(', ')||'nichts gefunden');return f;}
+// ---- Kofferraum: Wasserkasten leert sich wirklich, leerer Kasten fliegt raus ----
+function trunkSave(){if(NET.mode==='ride'||!save.trunk)return;save.trunk.bottles=CS.bottles;save.trunk.crate=CS.crate===0?0:1;persist();}
+function takeCrate(){if(!CS.trunk)return;if(hold){msg('Erst die Hände frei machen.');return;}hold='crate';setCarry();cAct('crate',0);setTimeout(trunkSave,60);msg('Leerer Wasserkasten in der Hand – Klick = wegwerfen. Einen neuen gibt es an der Tankstelle.',3);}
+function throwCrate(){hold=null;setCarry();const m=new THREE.Group(),cb=lam(0x2a6fb0);bx(m,0.42,0.03,0.3,0,0.015,0,cb);for(const sx of[-1,1]){bx(m,0.02,0.2,0.3,sx*0.2,0.1,0,cb);bx(m,0.42,0.2,0.02,0,0.1,sx*0.14,cb);}
+  const lx=foot.x-Math.sin(look.y)*2.5,lz=foot.z-Math.cos(look.y)*2.5;placeOnRoad(m,P.s-lz,P.x+lx,rnd(0,6));m.rotation.z=0.35;scene.add(m);spills.push({m,s:P.s-lz,junk:1});AC&&tone(120,AC.currentTime,0.15,'square',0.07,sfx);msg('🗑 Leerer Kasten weggeworfen.',2);}
+// ---- Tankstellen-Shop: Autozubehör, Getränke, Tabak (bezahlt wird an der Kasse) ----
+var GOODS_=null;
+function goods(){if(GOODS_)return GOODS_;const T=()=>save.trunk;GOODS_={
+  crate:{n:'Wasserkasten (6 Flaschen)',p:18,ok:()=>CS.crate!==0&&CS.bottles>=6?'Dein Wasserkasten im Kofferraum ist noch voll.':'',fn:()=>{CS.crate=1;CS.bottles=6;}},
+  tri:{n:'Warndreieck',p:TRI_P,ok:()=>T().tri?'Du hast schon ein Warndreieck.':'',fn:()=>{T().tri=1;if(CS.tri===3)CS.tri=0;}},
+  cone:{n:'Pylone',p:CONE_P,ok:()=>(T().cones|0)>=CONE_MAX?`Schon ${CONE_MAX} Pylonen im Kofferraum.`:'',fn:()=>{T().cones=Math.min(CONE_MAX,(T().cones|0)+1);CS.cones=Math.min(CONE_MAX,CS.cones+1);}},
+  vest:{n:'Warnweste',p:15,ok:()=>CS.vests+(foot.vest?1:0)>=2?'Du hast schon 2 Warnwesten.':'',fn:()=>{CS.vests=Math.min(2,CS.vests+1);}},
+  can:{n:'Benzinkanister (voll)',p:45,ok:()=>(CS.can||hold==='can')&&CS.canF?'Dein Kanister ist noch voll.':'',fn:()=>{if(hold!=='can')CS.can=1;CS.canF=1;}},
+  lamp:{n:'Taschenlampe',p:20,ok:()=>CS.lamp||hold==='lamp'?'Du hast schon eine Taschenlampe.':'',fn:()=>{CS.lamp=1;}},
+  ham:{n:'Nothammer',p:20,ok:()=>CS.ham||hold==='ham'?'Du hast schon einen Nothammer.':'',fn:()=>{CS.ham=1;}},
+  cig:{n:'Zigaretten (Schachtel, 6 Stück)',p:12,ok:()=>'',fn:()=>{cigMig();save.packs=(save.packs||0)+1;if(save.cigs<=0&&!save.emptyPack){save.packs--;save.cigs=6;}}}};
+  for(const[id,d]of Object.entries(DRINKS))GOODS_['d_'+id]={n:d.n+' (2er-Pack)',p:d.p,ok:()=>'',fn:()=>{save.inv[id]=(save.inv[id]||0)+2;if(!myDrink()||!(save.inv[save.drink]>0))save.drink=id;}};
+  return GOODS_;}
+function addGood(id){const g=goods()[id];let e=g.ok();if(!e&&['crate','tri','can','lamp','ham'].includes(id)&&TK.cart.some(f=>f[4]===id))e='Liegt schon im Korb.';if(e){msg(e,2.5);return;}addCart([g.n,g.p,0x888888,g.fn,id]);}
+function goodMesh(id){const g=new THREE.Group();
+  if(id==='crate'){const cb=lam(0x2a6fb0);bx(g,0.42,0.2,0.3,0,0.1,0,cb);for(let i=0;i<6;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.26,10),new THREE.MeshLambertMaterial({color:0x9fd4ff,transparent:true,opacity:0.8}));b.position.set(-0.13+(i%3)*0.13,0.2,i<3?-0.065:0.065);g.add(b);bx(g,0.03,0.025,0.03,b.position.x,0.345,b.position.z,lam(0x1d4fa8));}}
+  else if(id==='tri'){bx(g,0.5,0.05,0.12,0,0.025,0,lam(0x333333));const t=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.025,4,3),lam(0xd01818));t.rotation.z=Math.PI/2;t.position.y=0.22;g.add(t);}
+  else if(id==='cone'){const c=makeCone();c.scale.setScalar(0.7);g.add(c);}
+  else if(id==='vest'){bx(g,0.3,0.06,0.24,0,0.03,0,lam(0xf2e600));bx(g,0.302,0.062,0.03,0,0.03,-0.05,lam(0xd0d0d0));bx(g,0.302,0.062,0.03,0,0.03,0.06,lam(0xd0d0d0));}
+  else if(id==='can'){bx(g,0.3,0.36,0.14,0,0.18,0,lam(0xc0281e));bx(g,0.18,0.03,0.04,0,0.39,0,lam(0xa01e16));bx(g,0.04,0.06,0.04,0.11,0.39,0,lam(0x222222));}
+  else if(id==='lamp'){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.24,12),lam(0x222428));b.rotation.z=Math.PI/2;b.position.y=0.03;g.add(b);const h=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.035,0.06,12),lam(0xf2c200));h.rotation.z=Math.PI/2;h.position.set(0.14,0.045,0);g.add(h);}
+  else if(id==='ham'){bx(g,0.05,0.04,0.25,0,0.02,0,lam(0xd01818));bx(g,0.12,0.05,0.05,0,0.04,-0.14,lam(0x222222));}
+  else if(id==='cig'){for(let i=0;i<5;i++){const p=makePack(0,false,true);p.position.set(-0.13+i*0.065,0,0);g.add(p);}}
+  else if(id.startsWith('d_')){const d=DRINKS[id.slice(2)],can=d.sh==='can',cup=d.sh==='cup';
+    for(let i=0;i<3;i++){const x=-0.09+i*0.09;if(cup){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.034,0.13,14),lam(0xf2efe6));c.position.set(x,0.065,0);g.add(c);bx(g,0.09,0.04,0.01,x,0.07,0.045,lam(0x8b5a2b));continue;}
+      const h=can?0.12:0.22,r=can?0.033:0.034,b=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),lam(can?0xc8ccd2:(d.glass??0x9fd4ff)));b.position.set(x,h/2,0);g.add(b);
+      const lb=new THREE.Mesh(new THREE.CylinderGeometry(r+0.001,r+0.001,can?0.09:0.08,12),lam(parseInt(d.bg.slice(1),16)));lb.position.set(x,can?0.06:0.09,0);g.add(lb);
+      if(!can){const n=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.03,0.07,10),lam(d.glass??0x9fd4ff));n.position.set(x,h+0.035,0);g.add(n);}}}
+  return g;}
+function goodClick(g,id){g.traverse(m=>{if(m.isMesh)m.userData={label:()=>{const o=goods()[id];return `🛒 ${o.n} – ${o.p} Münzen`;},fn:()=>addGood(id)};});}
+function shopExtras(G,inM){
+  // Regal mit Autozubehör (vorne links)
+  const fr=inM(0x6d7277);for(const y of[0.04,0.55,1.1])bx(G,2.0,0.04,0.45,-2.4,y,4.6,fr);for(const x of[-3.38,-1.42])bx(G,0.04,1.14,0.45,x,0.57,4.6,fr);bx(G,2.0,0.3,0.02,-2.4,1.3,4.82,inM(0xd8232a));
+  [['crate',-3.0,0.06],['can',-2.35,0.06],['cone',-1.8,0.06],['tri',-3.0,0.57],['vest',-2.4,0.57],['lamp',-2.0,0.57],['ham',-1.65,0.57]].forEach(([id,x,y])=>{const m=goodMesh(id);m.position.set(x,y,4.6);G.add(m);goodClick(m,id);});
+  // Getränke-Kühlschrank an der Stirnwand
+  {const w=inM(0xe7ecef);bx(G,3.7,2.0,0.05,-1.8,1.0,7.78,w);bx(G,3.7,0.12,0.5,-1.8,1.94,7.55,w);bx(G,3.7,0.25,0.5,-1.8,0.125,7.55,w);for(const x of[-3.65,0.05])bx(G,0.05,2.0,0.5,x,1.0,7.55,w);
+    bx(G,3.6,1.6,0.01,-1.8,1.05,7.75,new THREE.MeshBasicMaterial({color:0xeaf6ff}));const gl=bx(G,3.6,1.68,0.02,-1.8,1.05,7.31,new THREE.MeshLambertMaterial({color:0xdff2ff,transparent:true,opacity:0.12,depthWrite:false}));gl.raycast=()=>{};
+    const ids=Object.keys(DRINKS),per=Math.ceil(ids.length/3);[0.27,0.8,1.33].forEach((y,row)=>{bx(G,3.6,0.02,0.44,-1.8,y-0.01,7.55,lam(0xcfd8dc));
+      ids.slice(row*per,row*per+per).forEach((id,i)=>{const m=goodMesh('d_'+id);m.position.set(-3.3+i*(3.2/Math.max(1,per-1)),y,7.5);G.add(m);goodClick(m,'d_'+id);});});}
+  // Tabak: Ständer auf der Theke + Regal hinter dem Kassierer
+  {const st=goodMesh('cig');st.position.set(2.0,1.095,2.7);st.rotation.y=Math.PI/2;G.add(st);goodClick(st,'cig');
+    bx(G,0.05,0.9,3.0,4.27,1.7,4.2,inM(0x3a2a20));for(let r=0;r<3;r++)for(let i=0;i<12;i++){const p=makePack(0,false,true,[0xc81e1e,0xf4f4f0,0x1d4fa8,0x2b2b2b][(i+r)%4]);p.position.set(4.22,1.32+r*0.3,2.95+i*0.22);p.rotation.y=-Math.PI/2;G.add(p);goodClick(p,'cig');}}}
+// ---- Zigaretten: offene rote Schachtel im Auto (6 Stück), leere Schachteln landen im Fußraum ----
+var PACK_M=null,cigClk=[];
+function cigMig(){if(save.packV===2)return;save.packV=2;const c=save.cigs||0;save.packs=Math.floor(c/6);save.cigs=c%6;if(!save.cigs&&save.packs){save.packs--;save.cigs=6;}save.emptyPack=0;save.floorPacks=save.floorPacks||0;}
+function makePack(n,crushed,closed,col=0xc81e1e){PACK_M??={white:lam(0xf4f4f0),filt:lam(0xd08a3a)};const g=new THREE.Group(),red=lam(crushed?0x9a1717:col);
+  bx(g,0.055,0.085,0.022,0,0.0425,0,red);bx(g,0.0555,0.018,0.0225,0,0.072,0,PACK_M.white);
+  if(crushed){g.scale.set(1,0.75,0.6);return g;}
+  if(closed){bx(g,0.0555,0.012,0.0225,0,0.087,0,red);return g;}
+  const lid=bx(g,0.055,0.02,0.022,0,0.096,0.022,red);lid.rotation.x=1.6;
+  for(let i=0;i<n;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.0042,0.0042,0.022,8),PACK_M.filt);c.position.set(-0.018+(i%3)*0.018,0.092,i<3?-0.005:0.005);g.add(c);}
+  return g;}
+function buildCigPack(){cigMig();for(const m of cigMs)interior.remove(m);cigMs.length=0;for(const m of cigClk){const k=clickables.indexOf(m);if(k>=0)clickables.splice(k,1);}cigClk.length=0;
+  if(save.cigs>0||save.emptyPack){const g=makePack(Math.max(0,save.cigs),false);g.position.set(-0.05,0.56,0.05);g.rotation.y=0.5;interior.add(g);cigMs.push(g);
+    const lbl=()=>smokeT>0?'🚬 Du rauchst gerade':save.cigs>0?`🚬 Zigarette anzünden (${save.cigs} in der Schachtel${save.packs?', '+save.packs+' Schachtel(n) Vorrat':''})`:'🗑 Leere Schachtel auf den Boden werfen';
+    g.traverse(m=>{if(m.isMesh){m.userData={label:lbl,fn:cigClick};clickables.push(m);cigClk.push(m);}});}
+  for(let i=0;i<Math.min(12,save.floorPacks||0);i++){const f=makePack(0,true);f.position.set(-0.75+hash01(i*3.7+1)*1.5,0.335,-0.55+hash01(i*9.1+4)*1.6);f.rotation.set(Math.PI/2,hash01(i*5.3)*6,0);interior.add(f);cigMs.push(f);}
+  for(const m of cigMs)setLayer(m,1);}
+function cigClick(){if(smokeT>0){msg('Du rauchst doch schon eine.');return;}if(save.cigs>0){smokeCig();return;}
+  if(save.emptyPack){save.emptyPack=0;save.floorPacks=(save.floorPacks||0)+1;AC&&noise(AC.currentTime,0.12,0.15,1800,sfx);
+    if((save.packs||0)>0){save.packs--;save.cigs=6;msg(`🗑 Leere Schachtel in den Fußraum. 🚬 Neue Schachtel aufgemacht (${save.packs} noch im Vorrat).`,3);}else msg('🗑 Leere Schachtel liegt jetzt im Fußraum. Neue gibt es an der Tankstelle.',3);
+    persist();buildCigPack();}}
+// ---- Duftbäume am Innenspiegel (eigene Pendel-Physik) ----
+var FRESH={tanne:{n:'Tannenduft',ic:'🌲',p:25,c:'#1f7a3a',d:'Klassisch grün – riecht nach Wald.'},vanille:{n:'Vanille',ic:'🍦',p:25,c:'#efdc94',d:'Süß und cremig.'},kirsche:{n:'Kirsche',ic:'🍒',p:30,c:'#c8102e',d:'Fruchtig rot.'},
+  ozean:{n:'Ozeanbrise',ic:'🌊',p:30,c:'#2b7bd6',d:'Frisch wie das Meer.'},zitrone:{n:'Zitrone',ic:'🍋',p:30,c:'#f2d200',d:'Spritzig gelb.'},neuwagen:{n:'Neuwagen',ic:'🚗',p:40,c:'#1c1c1c',d:'Schwarz – riecht wie frisch vom Händler.'}};
+var FR=null;
+function freshTex(c){const t=canvasTex(64,96),x=t.ctx;x.clearRect(0,0,64,96);x.fillStyle=c;x.beginPath();x.moveTo(32,4);[[46,22],[38,22],[52,40],[42,40],[58,60],[38,60],[38,74],[26,74],[26,60],[6,60],[22,40],[12,40],[26,22],[18,22]].forEach(([a,b])=>x.lineTo(a,b));x.closePath();x.fill();
+  x.strokeStyle='#00000055';x.lineWidth=2;x.stroke();x.fillStyle='#ffffffcc';x.font='bold 9px sans-serif';x.textAlign='center';x.fillText('FRESH',32,52);x.fillStyle='#fff';x.beginPath();x.arc(32,8,2.5,0,7);x.fill();return t.tex;}
+function updateFresh(dt){const id=NET.mode==='ride'?null:(save.freshOn||null);
+  if(!FR){const g=new THREE.Group();g.position.set(0,-0.05,0);mirG.add(g);bx(g,0.0025,0.1,0.0025,0,-0.05,0,lam(0xf0f0f0));const pl=new THREE.Mesh(new THREE.PlaneGeometry(0.07,0.105),new THREE.MeshLambertMaterial({transparent:true,side:THREE.DoubleSide,alphaTest:0.3}));pl.position.y=-0.15;g.add(pl);setLayer(g,1);FR={g,pl,id:undefined,ax:0,az:0,vx:0,vz:0,pv:P.v,py:P.yaw};}
+  if(FR.id!==id){FR.id=id;FR.g.visible=!!id;if(id){FR.pl.material.map=freshTex(FRESH[id].c);FR.pl.material.needsUpdate=true;}}
+  if(!id||!(dt>0))return;const al=clamp((P.v-FR.pv)/dt,-15,15),lat=clamp(P.v*(P.yaw-FR.py)/dt,-15,15);FR.pv=P.v;FR.py=P.yaw;
+  FR.vx+=(-80*FR.ax-2.2*FR.vx-al*6)*dt;FR.vz+=(-80*FR.az-2.2*FR.vz-lat*6+(Math.random()-0.5)*Math.abs(P.v)*0.8)*dt;FR.ax=clamp(FR.ax+FR.vx*dt,-1.2,1.2);FR.az=clamp(FR.az+FR.vz*dt,-1.2,1.2);
+  FR.g.rotation.x=FR.ax;FR.g.rotation.z=FR.az;FR.pl.rotation.y=Math.sin(performance.now()/700)*0.5;}
 const goodP={s:0,x:0,yaw:0,v:0},diagSeen=new Set();
 // Spritspur hinter Autos mit offenem Tankverschluss (eigenes Auto und Mitspieler)
 const leakGeo=new THREE.CircleGeometry(0.16,10),leakMat=new THREE.MeshBasicMaterial({color:0x17130f,transparent:true,opacity:0.75,depthWrite:false}),leakPool=[],leakLast=new Map();let leakI=0;
