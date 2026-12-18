@@ -818,10 +818,10 @@ const DRINKS={kaffee:{n:'Kaffee',p:20,cat:'heiss',sh:'cup',logo:'☕'},
   kumpel:{n:'Klub Kumpel',p:60,cat:'energy',sh:'bottle',bg:'#f5c400',fg:'#222222',logo:'🧉',glass:0x6b4a12,say:'Klub Kumpel – Mate für Macher 🧉'},
   redhorse:{n:'Red Horse',p:80,cat:'energy',sh:'can',bg:'#1c3f94',fg:'#f2f2f7',logo:'🐴',say:'Red Horse verleiht Hufe! 🐴'},
   geist:{n:'Geist Energy',p:90,cat:'energy',sh:'can',bg:'#121212',fg:'#39ff14',logo:'👻',say:'Buuuh! Hellwach wie ein Gespenst 👻'},
-  pils:{n:'Bergbräu Pils',p:120,cat:'alk',sh:'bottle',bg:'#f4e3b0',fg:'#3a2a10',logo:'🍺',glass:0x3d6b2a,alc:1,say:'Prost! 🍺'},
-  weizen:{n:'Klosterbräu Weizen',p:140,cat:'alk',sh:'bottle',bg:'#ffffff',fg:'#a0522d',logo:'🌾',glass:0x7a4a12,alc:1.2,say:'Zum Wohl! 🌾'},
-  prosecco:{n:'Prosecco Bellissimo',p:160,cat:'alk',sh:'bottle',bg:'#f6e7ff',fg:'#7a2a8a',logo:'🥂',glass:0x6f7f22,alc:1.5,say:'Cin cin! 🥂'},
-  jaeger:{n:'Jägerlust Kräuter',p:180,cat:'alk',sh:'bottle',bg:'#1f3d1f',fg:'#ffd27a',logo:'🦌',glass:0x1a2a14,alc:2,say:'Hirsch-Power! 🦌'}};
+  pils:{n:'Bergbräu Pils',p:120,cat:'alk',sh:'bottle',bg:'#f4e3b0',fg:'#3a2a10',logo:'🍺',glass:0x3d6b2a,alc:1,on:20,dur:90,fx:'sway',say:'Prost! 🍺'},
+  weizen:{n:'Klosterbräu Weizen',p:140,cat:'alk',sh:'bottle',bg:'#ffffff',fg:'#a0522d',logo:'🌾',glass:0x7a4a12,alc:1.2,on:45,dur:160,fx:'tired',say:'Zum Wohl! 🌾'},
+  prosecco:{n:'Prosecco Bellissimo',p:160,cat:'alk',sh:'bottle',bg:'#f6e7ff',fg:'#7a2a8a',logo:'🥂',glass:0x6f7f22,alc:1.5,on:8,dur:60,fx:'hicks',say:'Cin cin! 🥂'},
+  jaeger:{n:'Jägerlust Kräuter',p:180,cat:'alk',sh:'bottle',bg:'#1f3d1f',fg:'#ffd27a',logo:'🦌',glass:0x1a2a14,alc:2,on:30,dur:130,fx:'spin',say:'Hirsch-Power! 🦌'}};
 if(!save.inv)save.inv={kaffee:4,wasser:2};
 function myDrink(){const inv=save.inv,id=save.drink||'kaffee';if((inv[id]||0)>0)return id;return Object.keys(DRINKS).find(k=>(inv[k]||0)>0)||null;}
 const labelMats={},metalMat=lam(0xc8ccd2);
@@ -904,8 +904,8 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
     g.userData.hand.visible=false;drinkTilt=Math.max(0,drinkTilt-dt*2);const z=s.i>=2?1:0,n=save.trash.length,{p}=trashPos(n,z),k=Math.min(1,(T-1.9)/0.6);
     g.position.lerpVectors(face,p,k);g.position.y+=Math.sin(k*Math.PI)*0.25;g.rotation.x=1+k*4;g.rotation.z=k*3;
     if(k>=1){const e=[s.id,z],d=DRINKS[s.id];save.trash.push(e);if(trash.length<60)addTrash(e);save.inv[s.id]=Math.max(0,(save.inv[s.id]||0)-1);
-      if(d.alc)P.drunk=(P.drunk||0)+d.alc;if(d.water)P.drunk=Math.max(0,(P.drunk||0)-1);persist();s.level=1;setLevel(s);g.position.copy(H);g.rotation.set(0,0,0);drink.t=-1;drinkTilt=0;
-      const left=save.inv[s.id]||0;msg((d.say?d.say+'\n':'')+(d.alc?'🥴 Alles wird langsam schwummrig… (Wasser hilft) ':d.water&&P.drunk>0?'💧 Schon etwas klarer im Kopf. ':'')+(left?`Noch ${left}× ${d.n} im Vorrat.`:'Vorrat leer – im Shop nachkaufen.'),3.5);}
+      if(d.alc)addAlc(d);if(d.water){P.drunk=Math.max(0,(P.drunk||0)-1);(P.alcQ||[]).forEach(q=>q.dur=Math.max(q.t-q.on+5,q.dur-30));}persist();s.level=1;setLevel(s);g.position.copy(H);g.rotation.set(0,0,0);drink.t=-1;drinkTilt=0;
+      const left=save.inv[s.id]||0;msg((d.say?d.say+'\n':'')+(d.alc?'🍺 Noch merkst du nichts… (Wasser hilft) ':d.water&&P.drunk>0?'💧 Schon etwas klarer im Kopf. ':'')+(left?`Noch ${left}× ${d.n} im Vorrat.`:'Vorrat leer – im Shop nachkaufen.'),3.5);}
     return;}
   const up=T<0.5?T/0.5:T<1.9?1:Math.max(0,1-(T-1.9)/0.5),e=sm(up);
   g.position.lerpVectors(H,face,e);g.rotation.set(e*1.05,0,0);drinkTilt=e*0.32;
@@ -1243,7 +1243,7 @@ function eject(kmh){meOut=true;P.ejectT=0;if(NET.mode==='drive')P.alive=false;if
 const myId=()=>NET.id||'me',carId=()=>NET.mode==='ride'?NET.ride:myId();
 function newRound(){resetCar();P.hbLock=false;
   // alles, was einen beeinträchtigt, ist weg – der Müll im Fußraum bleibt liegen
-  P.drunk=0;P.drunkV=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
+  P.drunk=0;P.drunkV=0;P.alcQ=[];P.alcFx={};P.hicksK=0;P.hurtT=0;P.bagT=0;P.eyesT=0;P.seatShakeT=0;P.funT=0;mirTw=0;roundNews=null;resetTK();noteTxt=null;billTxt=null;penHeld=false;penAt=Math.floor(Math.random()*4);P.forceT=0;shake=0;smokeT=0;inhT=-1;smokers.clear();if(glassesOn)wearGlasses(false);wsG.visible=true;
   for(const s of shards)scene.remove(s.m);shards.length=0;funLeft=(save.funEq||[]).filter(id=>(save.fun||{})[id]>0).slice(0,2);buildPocket();P.runT=0;P.startPts=save.points;P.fates=new Set();P.over=false;P.overT=0;P.lastHit=null;}
 function endCar(t){if(NET.mode==='drive'){P.alive=false;P.v=0;P.brk=false;P.blink=0;const o=P.lastHit;
     if(o&&traffic.includes(o)&&!o.wreck){if(NET.host)wreckVeh(o);else send({t:'crash',wreck:o.id});}}
@@ -1265,7 +1265,7 @@ function respawn(){meOut=false;body.visible=false;
 let mult=1,msgT=0;
 // Einstellung "Hinweis-Texte aus": kein schwebender Text mehr, die Meldung steht nur noch im Display am Radio
 let dispMsg='',dispMsgT=0;
-function msg(t,d=2.6){if(save.set.hints===false&&state==='play'){dispMsg=t;dispMsgT=Math.max(d,4);try{drawDisplay();}catch(e){}return;}$('msg').textContent=t;$('msg').style.opacity=1;msgT=d;}
+function msg(t,d=2.6){if(save.set.hints!==true&&state==='play'){dispMsg=t;dispMsgT=Math.max(d,4);try{drawDisplay();}catch(e){}return;}$('msg').textContent=t;$('msg').style.opacity=1;msgT=d;}
 function bonus(n,t){const b=Math.round(n*mult);save.points+=b;msg(`${t} +${b}`,1.6);}
 let hudT=0,dispT=0;
 function updateHUD(dt,rpm){hudT-=dt;if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.opacity=0;}if(hudT>0)return;hudT=0.1;
@@ -1662,9 +1662,10 @@ function updateCabin(dt){beltSendT-=dt;if(beltSendT<=0||myHand()!==lastHand)send
   if(hot>0.3&&!P.hotMsg){P.hotMsg=1;msg('🥵 Viel zu heiß im Auto!',3);}if(hot<0.1)P.hotMsg=0;
   const ego=view==='ego'&&!meOut&&state==='play';$('frost').style.opacity=ego?cold.toFixed(2):0;P.hotK=hot;
   $('specs').style.display=glassesOn&&ego?'block':'none';
-  if(P.drunk>0)P.drunk=Math.max(0,P.drunk-dt/90);// baut sich ab: ca. 1,5 Minuten pro Getränk
-  P.drunkV=(P.drunkV||0)+((P.drunk||0)-(P.drunkV||0))*dt/20;
-  const b=cold*3+hot*2.5+Math.min(3,P.drunkV*0.6),f=b>0.05?`blur(${b.toFixed(1)}px)`:'';if(f!==P.lastF){P.lastF=f;cvs.style.filter=f;}
+  updateAlc(dt);P.drunkV=(P.drunkV||0)+((P.drunk||0)-(P.drunkV||0))*Math.min(1,dt/3);
+  const fxs=P.alcFx||{},now=performance.now(),b=cold*3+hot*2.5+Math.min(3,P.drunkV*0.6),f=(b>0.05?`blur(${b.toFixed(1)}px) `:'')
+    +(fxs.spin>0.05?`hue-rotate(${Math.round(Math.sin(now/900)*40*fxs.spin)}deg) saturate(${(1+fxs.spin*0.6).toFixed(2)}) `:'')
+    +(fxs.tired>0.05?`brightness(${(1-fxs.tired*0.45*Math.max(0,Math.sin(now/1400))**6).toFixed(2)})`:'');if(f!==P.lastF){P.lastF=f;cvs.style.filter=f;}
   hazBtn.material.emissive.setHex(P.blink===2&&blinkOn()?0xff3300:0);
   P.slotT=(P.slotT||0)-dt;if(P.slotT<=0){P.slotT=0.5;syncSlots();if(glassesBy&&!NET.players.some(p=>p.id===glassesBy)){glassesBy=null;glassesM.visible=!glassesOn;}}}
 
@@ -2111,8 +2112,19 @@ function update(dt){
   updateHUD(dt,rpm);}
 
 // Alkohol: Bild schwankt leicht, je mehr getrunken desto stärker
-function drunkSway(){const D=Math.min(4,P.drunkV||0);if(D<0.05)return;const t=performance.now()/1000;
-  camera.rotation.z+=Math.sin(t*0.8)*0.025*D;camera.rotation.y+=Math.sin(t*0.53)*0.02*D;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D;}
+// Alkohol: jedes Getränk wirkt erst nach einer Weile, hält unterschiedlich lange und hat einen eigenen Effekt
+// (Werte schwanken jedes Mal ±30 %). sway = Schwanken, tired = Augen fallen zu, hicks = Schluckauf, spin = Farben + Drehwurm
+const ALC_START={sway:'🍺 Das Bier steigt dir langsam zu Kopf…',tired:'🌾 Das Weizen macht schwer und müde…',hicks:'🥂 *hicks* – der Prosecco kribbelt im Kopf!',spin:'🦌 Uff… alles dreht sich und wird bunt!'};
+function addAlc(d){const v=()=>0.7+Math.random()*0.6;(P.alcQ=P.alcQ||[]).push({t:0,on:d.on*v(),dur:d.dur*v(),amp:d.alc*v(),fx:d.fx,st:0});}
+function updateAlc(dt){const Q=P.alcQ||[],fx={sway:0,tired:0,hicks:0,spin:0};let sum=0;
+  for(const q of Q){q.t+=dt;const u=q.t-q.on;if(u<0)continue;if(!q.st){q.st=1;msg(ALC_START[q.fx]||'🥴 Alles wird schwummrig…',3);}
+    const lvl=q.amp*Math.min(1,u/12)*Math.max(0,Math.min(1,(q.dur-u)/25));sum+=lvl;fx[q.fx]+=lvl;}
+  P.alcQ=Q.filter(q=>q.t<q.on+q.dur);P.drunk=sum;P.alcFx=fx;
+  if(fx.hicks>0.1){P.hicksT=(P.hicksT||rnd(3,8))-dt;if(P.hicksT<=0){P.hicksT=rnd(4,9)/Math.min(2,fx.hicks);P.hicksK=1;AC&&tone(rnd(500,700),AC.currentTime,0.08,'triangle',0.06,sfx);if(Math.random()<0.4)msg('*hicks*',1);}}
+  P.hicksK=Math.max(0,(P.hicksK||0)-dt*5);}
+function drunkSway(){const D=Math.min(4,P.drunkV||0),F=P.alcFx||{};if(D<0.05&&!(P.hicksK>0))return;const t=performance.now()/1000,sw=1+(F.sway||0)*0.6+(F.spin||0)*1.2;
+  camera.rotation.z+=Math.sin(t*0.8)*0.025*D*sw+(F.spin||0)*0.05*Math.sin(t*0.37);camera.rotation.y+=Math.sin(t*0.53)*0.02*D*sw;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D+(P.hicksK||0)*0.06
+    -(F.tired||0)*0.05*Math.max(0,Math.sin(t*0.72))**6;}// müde: Kopf nickt kurz weg
 function render(dt){
   placeOnRoad(rig,P.s,P.x,P.yaw);steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
   applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);drunkSway();camFx();
@@ -2148,7 +2160,7 @@ function renderSettings(){const S=save.set;
   bind('seatH','seatH',v=>(v>0?'+':'')+v+' cm');bind('seatZ','seatZ',v=>(v>0?'+':'')+v+' cm');bind('sens','sens',v=>v.toFixed(1)+'×');bind('rvol','rvol',v=>Math.round(v*100)+' %');
   const mu=$('music');mu.checked=S.music!==false;mu.onchange=()=>{S.music=mu.checked;persist();};
   const no=$('noise');no.checked=S.noise!==false;no.onchange=()=>{S.noise=no.checked;persist();};
-  const hi=$('hints');hi.checked=S.hints!==false;hi.onchange=()=>{S.hints=hi.checked;persist();};}
+  const hi=$('hints');hi.checked=S.hints===true;hi.onchange=()=>{S.hints=hi.checked;persist();};}
 $('bSettings').onclick=()=>{state='settings';show('settings');renderSettings();};
 function show(id){for(const s of screens)$(s).classList.toggle('show',s===id);$('hud').classList.toggle('show',id===null);try{updateTouchUI();}catch(e){}}
 function toMenu(){closePhone(true);$('chatIn').style.display='none';if(document.pointerLockElement)document.exitPointerLock();state='menu';show('menu');$('menuPts').textContent='💰 '+fmt(save.points)+' Punkte';persist();if(AC)AC.suspend();$('flash').style.opacity=0;$('sweat').style.opacity=0;hornRelease();for(const k in keys)keys[k]=false;}
