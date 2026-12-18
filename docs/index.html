@@ -981,7 +981,7 @@ var blinkStalk=(()=>{const g=new THREE.Group();g.position.set(-0.45,1.0,-0.44);i
   for(const o of[m,ic]){o.userData={label:()=>P.blink===1||P.blink===-1?'Blinker aus (Hebel in die Mitte)':'Blinkerhebel – oben anklicken = rechts, unten = links',fn:()=>act('blink',0)};clickables.push(o);}
   tip.userData={label:'Lichthupe (Hebel kurz ziehen)',fn:()=>act('flash',0)};clickables.push(tip);
   return arm;})();
-function updateBlinkStalk(dt){const t=P.blink===1?0.16:P.blink===-1?-0.16:0;blinkStalk.rotation.z+=(t-blinkStalk.rotation.z)*Math.min(1,dt*14);}
+function updateBlinkStalk(dt){const t=P.blink===1?-0.16:P.blink===-1?0.16:0;/* Arm zeigt nach −x: negative Drehung = Hebelende hoch (rechts blinken) */blinkStalk.rotation.z+=(t-blinkStalk.rotation.z)*Math.min(1,dt*14);}
 // Zeitung vorne rechts, Lesebrille in der Mitte des Armaturenbretts
 const newsTex=canvasTex(256,180);{const c=newsTex.ctx;c.fillStyle='#ece6d6';c.fillRect(0,0,256,180);c.fillStyle='#111';c.font='bold 26px serif';c.fillText('AUTOBAHN-BLATT',14,34);
   c.fillRect(14,42,228,3);c.font='bold 15px serif';c.fillText('Stau? Nicht mit uns!',14,66);c.fillStyle='#555';for(let i=0;i<7;i++)c.fillRect(14,78+i*12,i%3===2?150:228,5);c.fillStyle='#8a8f96';c.fillRect(160,120,82,52);}
