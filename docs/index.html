@@ -605,7 +605,7 @@ function yellowSign(w,h,lines){const ct=canvasTex(Math.round(w*160),Math.round(h
   return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:ct.tex,side:THREE.DoubleSide}));}
 function ctrlChunk(grp,S,at,k){const cone=(u,x)=>{if(!at(u))return;const c=makeCone();placeOnRoad(c,S+u,x,0);grp.add(c);};
   const pol=(u,x,yaw,block)=>{if(!at(u))return;const m=makePolice();placeOnRoad(m,S+u,x,yaw);grp.add(m);
-    breakdowns.push({k,s:S+u,x,v:0,type:'car',len:block?1.85:4.6,w:block?4.6:1.85,active:true,mesh:m,police:true,fixed:true});};
+    breakdowns.push({k,s:S+u,x,v:0,type:'car',len:block?1.85:4.6,w:block?4.6:1.85,active:true,mesh:m,police:true,fixed:false});};
   for(const d of[900,450])if(at(-d)){const m=yellowSign(3.4,2.2,['POLIZEIKONTROLLE','Autobahn gesperrt','Alle Fahrzeuge ausfahren ➘']);signPosts(grp,S-d,11.4,3.4,2.2,1.3,m);}
   // Verschwenkung: linke und mittlere Spur werden mit Pylonen zugemacht, dann Vollsperrung hinter der Ausfahrt
   for(let u=-300;u<=-60;u+=10)cone(u,-5.6+(1.9+5.6)*((u+300)/240));for(let u=-50;u<=105;u+=10)cone(u,1.9);
@@ -615,7 +615,7 @@ function ctrlChunk(grp,S,at,k){const cone=(u,x)=>{if(!at(u))return;const c=makeC
   pol(392,51.3,0,false);pol(401,51.3,0,false);pol(486,51.3,0,false);
   if(at(470)){const m=makeVehicleMesh('sprinter',0xdfe3e6,0x9aa0a6,'limo');const ct=canvasTex(512,96),c=ct.ctx;c.fillStyle='#1b4fb8';c.fillRect(0,0,512,96);c.fillStyle='#fff';c.font='bold 60px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('POLIZEI',256,50);
     for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(3,0.55),new THREE.MeshBasicMaterial({map:ct.tex}));p.position.set(sd*1.02,1.4,0.4);p.rotation.y=sd*Math.PI/2;m.add(p);}
-    placeOnRoad(m,S+470,51.4,0);grp.add(m);breakdowns.push({k,s:S+470,x:51.4,v:0,type:'sprinter',len:6,w:2,active:true,mesh:m,police:true,fixed:true});}
+    placeOnRoad(m,S+470,51.4,0);grp.add(m);breakdowns.push({k,s:S+470,x:51.4,v:0,type:'sprinter',len:6,w:2,active:true,mesh:m,police:true,fixed:false});}
   [[396,48.6,1.6],[405,49.2,2.2],[413,48.8,-1.4],[430,49.4,1.2],[438,48.9,2.6],[455,49.3,-1.8],[478,49.6,1.0],[384,48.5,0.4],[452,40.2,-1.2]].forEach(([u,x,y])=>{if(!at(u))return;const g=makeCop();placeOnRoad(g,S+u,x,y);grp.add(g);});
   for(let u=362;u<=482;u+=10)cone(u,40.4);
   if(at(420)){const g=makeCop();grp.add(g);CTRL_OFF.set(S,{g,s:S+420,x:42.6});placeOnRoad(g,S+420,42.6,-Math.PI/2);
@@ -2194,7 +2194,36 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
       :'⚙ Der Motor stottert! Anhalten, Hammer aus dem Kofferraum, Motorhaube auf – und draufhauen.',4.5);}}
   if(CS.fuel<0.12&&state==='play'&&AC&&!meOut){P.fuelBeep=(P.fuelBeep||0)-dt;if(P.fuelBeep<=0){P.fuelBeep=3;tone(1760,AC.currentTime,0.1,'square',0.05,sfx);tone(1760,AC.currentTime+0.2,0.1,'square',0.05,sfx);}}
   // reparierte Pannenfahrzeuge fahren wieder los
-  for(const b of breakdowns)if(b.fixed&&b.mesh){b.v=Math.min(b.v+2.5*dt,27);b.s+=b.v*dt;if(b.v>6)b.x+=(LANE_X[2]-b.x)*Math.min(1,dt*0.4);placeOnRoad(b.mesh,b.s,b.x);setLights(b.mesh,false,b.v<12?-1:0);}}
+  {let OL=null;for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked){if(!OL)OL=bdObstList();bdDrive(b,dt,OL);}}}
+// Repariertes Pannenauto fährt nicht blind los: schaut nach Spielern, Warndreieck/Pylonen, Autos; wartet oder fährt links vorbei, wenn frei
+function bdObstList(){const L=[],add=(s,x,w,len,v,me)=>L.push({s,x,w,len,v:v||0,me});
+  for(const d of drivers)add(d.s,d.x,1.85,4.6,d.v,d);
+  if(foot.on)add(P.s-foot.z,P.x+foot.x,0.6,0.6,0);
+  for(const w of walkers.values()){const g=w.g||w;if(g&&g.visible&&g.position){const s=-g.position.z;add(s,g.position.x-cx(s),0.6,0.6,0);}}
+  for(const o of OBST)add(o.s,o.x,o.w,o.len,0);
+  const cs=[CS];for(const r of NET.remotes.values())if(r.cs)cs.push(r.cs);
+  for(const c of cs){if(c.tri===2)add(c.triS,c.triX,0.7,0.6,0);for(const k of c.cp||[])add(k[0],k[1],0.6,0.6,0);}
+  for(const v of traffic)if(v.active)add(v.s,v.x,v.w,v.len,v.v,v);
+  for(const b of breakdowns)if(b.active)add(b.s,b.x,b.w,b.len,b.v,b);
+  if(HV.on)add(HV.s,HV.x,2,6,HV.v);return L;}
+function bdFree(b,x,s0,s1,L,skip){for(const o of L){if(o.me===b||o===skip)continue;if(Math.abs(o.x-x)>=(o.w+b.w)/2+0.4)continue;if(o.s+o.len/2>s0&&o.s-o.len/2<s1)return o;}return null;}
+function bdDrive(b,dt,L){if(b.wT==null){b.wT=1.5+Math.random();b.px=null;}// kurz warten (Blinker), dann schauen
+  const ahead=b.len/2+4+b.v*1.6,tx=b.px!=null?b.px:(b.v>6&&!b.pass?LANE_X[2]:b.x);let o=null,best=1e9;
+  for(const q of L){if(q.me===b||q.s<=b.s-0.5)continue;const d=q.s-q.len/2-(b.s+b.len/2);if(d>ahead+20||d>best)continue;
+    if(Math.abs(q.x-b.x)<(q.w+b.w)/2+0.4||Math.abs(q.x-tx)<(q.w+b.w)/2+0.4){best=d;o=q;}}
+  // Einfädeln auf die rechte Spur nur, wenn von hinten nichts kommt
+  const merging=b.x>LANE_X[2]+0.6&&b.v>4&&b.px==null,back=merging&&L.some(q=>q.me!==b&&Math.abs(q.x-LANE_X[2])<1.6&&q.s<b.s+b.len&&q.s>b.s-70&&q.v>b.v+2);
+  let tv=27;if(b.wT>0){b.wT-=dt;tv=0;}
+  if(o){tv=Math.min(tv,clamp((best-1.5)*0.9,0,27),o.v>1?o.v+best*0.3:27);
+    // steht es und blockiert: links vorbei, wenn dort frei ist und von hinten nichts kommt
+    if(o.v<1&&b.v<3&&best<14&&b.px==null&&b.wT<=0){const px=o.x-(o.w+b.w)/2-0.7;
+      if(!bdFree(b,px,b.s-b.len/2,o.s+o.len/2+12,L,o)&&!L.some(q=>q.me!==b&&Math.abs(q.x-px)<(q.w+b.w)/2+0.5&&q.s<b.s&&q.s>b.s-80&&q.v>1)){b.px=px;b.pass=o;}}}
+  if(back)b.x+=0;// bleibt auf dem Standstreifen, bis die Spur frei ist
+  if(b.pass&&b.s-b.len/2>b.pass.s+b.pass.len/2+4){b.pass=null;b.px=null;}
+  const bl=b.px!=null?-1:(o&&o.v<1&&b.v<1?-1:0);
+  if(tv>b.v)b.v=Math.min(tv,b.v+2.5*dt);else b.v=Math.max(tv,b.v-7*dt);b.s+=b.v*dt;
+  const want=b.px!=null?b.px:(!back&&b.v>6?LANE_X[2]:null);if(want!=null&&b.v>0.3)b.x+=(want-b.x)*Math.min(1,dt*(b.px!=null?0.9:0.4));
+  placeOnRoad(b.mesh,b.s,b.x);setLights(b.mesh,false,b.v<12?bl||-1:0);}
 
 // ================= STREICHE, FUN-ARTIKEL, MITTELFINGER, NEWS =================
 const prankCd={};
@@ -2458,7 +2487,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
