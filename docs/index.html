@@ -694,7 +694,8 @@ function ctrlEnd(){ctrlClose();CT.done.add(CT.S);CT.st='';CT.cop=0;P.hbLock=fals
 const COPS=[];
 // Polizisten auf dem Platz: schlendern etwas herum, bleiben stehen, schauen sich um, funken
 function updateCops(dt){const T=performance.now()/1000;
-  for(let i=WAVERS.length-1;i>=0;i--){const g=WAVERS[i];if(!g.parent){WAVERS.splice(i,1);continue;}const U=g.userData;U.arms[0].rotation.x=0;U.arms[0].rotation.z=-(1.25+Math.sin(T*4.5)*0.45);U.arms[1].rotation.z=0.08;U.arms[1].rotation.x=0;// linke Hand winkt}for(let i=COPS.length-1;i>=0;i--){const c=COPS[i];if(!c.g.parent){COPS.splice(i,1);continue;}if(Math.abs(c.s-P.s)>250)continue;const U=c.g.userData;
+  for(let i=WAVERS.length-1;i>=0;i--){const g=WAVERS[i];if(!g.parent){WAVERS.splice(i,1);continue;}const U=g.userData;U.arms[0].rotation.x=0;U.arms[0].rotation.z=-(1.25+Math.sin(T*4.5)*0.45);U.arms[1].rotation.z=0.08;U.arms[1].rotation.x=0;/* linke Hand winkt */}
+  for(let i=COPS.length-1;i>=0;i--){const c=COPS[i];if(!c.g.parent){COPS.splice(i,1);continue;}if(Math.abs(c.s-P.s)>250)continue;const U=c.g.userData;
     c.w-=dt;if(c.w<=0){c.w=rnd(3,8);if(Math.random()<0.6){c.ts=c.hs+rnd(-4,4);c.tx=clamp(c.hx+rnd(-1.5,1.5),46.8,50.2);}else c.look=rnd(-1.5,1.5);c.radio=Math.random()<0.25?2.5:0;}
     const ds=c.ts-c.s,dx=c.tx-c.x,d=Math.hypot(ds,dx),walk=d>0.08;if(walk){const st=Math.min(d,1.1*dt);c.s+=ds/d*st;c.x+=dx/d*st;c.yaw=Math.atan2(-dx,ds);}else if(c.look!=null){c.yaw+=(c.look-c.yaw)*Math.min(1,dt*1.5);}
     const sw=walk?Math.sin(T*7+c.ph)*0.45:0;U.legs[0].rotation.x=sw;U.legs[1].rotation.x=-sw;U.arms[0].rotation.x=-sw*0.6;
