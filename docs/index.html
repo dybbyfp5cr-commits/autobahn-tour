@@ -1034,7 +1034,7 @@ screenPlane(rad,0.24,0.07,0.06,0.9,-0.604,-0.05);
 // ---- Ladekabel: liegt im Handschuhfach → in die 12-V-Steckdose unter dem Radio → ans Handy ----
 let cab=0;// 0 im Handschuhfach · 1 in der Hand · 2 steckt in der Steckdose · 3 lädt das Handy
 const cabMat=lam(0xf4f4f4),tube=(pts,r=0.006)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new V3(...p))),24,r,6,false),cabMat);
-const SOCK=[0.0,0.66,-0.585];
+const SOCK=[-0.075,0.645,-0.585];/* links neben den Job-Schaltern (Rundumleuchte saß sonst auf der Steckdose) */
 const cabCoil=new THREE.Group();cabCoil.position.set(0.36,0.728,-0.6);interior.add(cabCoil);
 {const t=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.006,6,16),cabMat);t.rotation.x=Math.PI/2;cabCoil.add(t);const t2=t.clone();t2.scale.setScalar(0.8);t2.position.y=0.008;cabCoil.add(t2);bx(cabCoil,0.022,0.012,0.03,0.04,0.004,0.02,cabMat);}
 const sock=new THREE.Group();sock.position.set(...SOCK);interior.add(sock);{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.02,14),lam(0x111214));c.rotation.x=Math.PI/2;sock.add(c);
@@ -3117,7 +3117,7 @@ $('bSeat').onclick=()=>{if(!NET.online){msg('Platz wechseln geht nur online.');r
 function enterDrive(fromRide){NET.mode='drive';NET.ride=null;NET.seat=0;
   if(fromRide){P.s-=30;P.x=playerLane()===2?LANE_X[1]:LANE_X[2];P.yaw=0;}
   else if(!P.inited){const others=[...NET.remotes.values()].filter(r=>r.mesh);
-    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns,NZ,pumpClick,nozClick,payCash,addCart,FOOD,TK,foot,take,openBag,eatHeld,getHold:()=>hold,exitCar,pickCenter,JOB,jobAccept,drawPhone,placeItem,pickCone,collide};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
+    if(others.length){const b=others[0];P.s=b.s-60;P.x=Math.abs(b.x-LANE_X[2])<1?LANE_X[1]:LANE_X[2];P.v=Math.max(VMIN,b.v);}else{P.s=+new URLSearchParams(location.search).get('start')||0;if(P.s)window.__T={get ext(){return exterior;},P,restNear,sideBounds,chunks,HV,CS,PH,startHelper,telTap,phoneTap,save,CT,ctrlAt,traffic,breakdowns,NZ,pumpClick,nozClick,payCash,addCart,FOOD,TK,foot,take,openBag,eatHeld,getHold:()=>hold,exitCar,pickCenter,JOB,jobAccept,drawPhone,placeItem,pickCone,collide};P.x=LANE_X[1];P.v=100/3.6;}}// ?start=5500 → Teststart weiter hinten
   P.inited=true;P.alive=true;meOut=false;P.lastLane=playerLane();P.lcT=9;body.visible=false;P.winDir=[0,0,0,0];P.win=[0,0,0,0];P.heat=[0,0];P.childLock=false;
   P.blink=0;if(!P.alive||meOut)respawn();newRound();buildCarMesh(myCar());applySeat();startPlay();}
 function enterRide(id,seat){NET.mode='ride';NET.ride=id;NET.seat=seat;meOut=false;body.visible=false;applySeat();P.inited=true;newRound();
