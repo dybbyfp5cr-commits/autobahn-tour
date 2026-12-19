@@ -541,6 +541,13 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
     rampRib(g,q[0],q[1],s=>f(s)+RW/2-0.15,0.15,0.018,ln,4);rampRib(g,q[0],q[1],s=>f(s)-RW/2+0.15,0.15,0.018,ln,4);}}
   {const q=cl(260,560);if(ok(q)){rib(g,q[0],q[1],29,58,0.01,cr,10);rib(g,q[0],q[1],28.8,29.1,0.02,ln,10);rib(g,q[0],q[1],57.9,58.2,0.02,ln,10);}}
   for(let u=12;u<80;u+=5){const q=cl(u,u+1.4);if(ok(q))rampRib(g,q[0],q[1],s=>(rampOut(s-S)-RW/2+5.9)/2+0.2,0.5,0.017,ln,2);}// Sperrfläche
+  /* Leitplanken entlang Aus- und Auffahrt (beide Seiten; innen erst, wo die Rampe neben der Autobahn-Leitplanke liegt) */
+  {const vr=(a,b,fx)=>{for(let s=a;s<b-1e-6;s+=4){const e=Math.min(b,s+4),x0=fx(s),x1=fx(e);if(Math.min(x0,x1)<RAIL_R+0.8)continue;
+      g.quad(P3(s,x0,0.5),P3(e,x1,0.5),P3(e,x1,0.82),P3(s,x0,0.82),C.rail);g.quad(P3(s-0.07,x0,0),P3(s+0.07,x0,0),P3(s+0.07,x0,0.78),P3(s-0.07,x0,0.78),C.post);}};
+    for(const[a,b,f0]of[[0,255,rampOut],[565,830,rampIn]]){const q=cl(a,b);if(ok(q)){const f=s=>f0(s-S);vr(q[0],q[1],s=>f(s)+RW/2+0.6);vr(q[0],q[1],s=>f(s)-RW/2-0.6);}}}
+  /* Zaun ums Rastplatzgelände: Pfosten alle 3 m + 3 Drähte, hinten bei x=75 und an beiden Enden */
+  {const FX=75,ys=[0.4,1.0,1.6],q=cl(-30,1030);if(ok(q)){for(const y of ys)vrib(g,q[0],q[1],FX,y,y+0.04,C.post,10);for(let p=Math.ceil(q[0]/3)*3;p<q[1];p+=3)g.quad(P3(p-0.05,FX,0),P3(p+0.05,FX,0),P3(p+0.05,FX,1.8),P3(p-0.05,FX,1.8),C.post);}
+    for(const u of[-30,1030])if(at(u)){const s=S+u,xa=RAIL_R+3;for(const y of ys)g.quad(P3(s,xa,y),P3(s,FX,y),P3(s,FX,y+0.04),P3(s,xa,y+0.04),C.post);for(let x=xa;x<=FX;x+=3)g.quad(P3(s,x-0.05,0),P3(s,x+0.05,0),P3(s,x+0.05,1.8),P3(s,x-0.05,1.8),C.post);}}
   for(let u=360;u<542;u+=3){const q=cl(u,u+0.12);if(ok(q)){rib(g,q[0],q[1],29.3,34.5,0.02,ln,1);rib(g,q[0],q[1],52.8,57.9,0.02,ln,1);}}// Parkbuchten
   // Vorankündigung 1000 m / 500 m, Baken, Ausfahrtschild
   for(const d of[1000,500])if(at(-d)){const m=blueSign(3.2,2.0,(c,W,H)=>{c.font=`bold ${H*0.17}px sans-serif`;c.fillText('Rastplatz',W/2,H*0.2);c.font=`${H*0.13}px sans-serif`;c.fillText(name,W/2,H*0.38);
@@ -2327,12 +2334,14 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
   const vests=[0,1].map(i=>{const v=new THREE.Group();v.position.set(-0.55,FL+0.02+i*0.035,2.05);G.add(v);bx(v,0.3,0.03,0.24,0,0,0,lam(0xf2e600));bx(v,0.3,0.032,0.03,0,0,-0.05,lam(0xd0d0d0));bx(v,0.3,0.032,0.03,0,0,0.06,lam(0xd0d0d0));
     tck(v,()=>foot.vest?'Warnweste ausziehen und zurücklegen':CS.vests>0?`Warnweste anziehen 🦺 (${CS.vests} da)`:'Keine Warnweste mehr da',()=>takeVest());return v;});
   // Tankdeckel hinten rechts
-  const capG=new THREE.Group(),cy=0.3+bh-0.16;capG.position.set(W/2+0.014,cy,1.22);G.add(capG);bx(capG,0.02,0.13,0.15,0,0,0.075,cm);bx(G,0.01,0.1,0.1,W/2+0.006,cy,1.3,blk);
+  /* Transporter: Tankdeckel hinter dem Hinterrad an der Laderaumwand (vorne saß er versteckt zwischen Kabine und Schiebetür) */
+  const CZ=variant==='van'?3.08:1.3,CX=W/2+(variant==='van'?0.02:0);
+  const capG=new THREE.Group(),cy=0.3+bh-0.16;capG.position.set(CX+0.014,cy,CZ-0.08);G.add(capG);bx(capG,0.02,0.13,0.15,0,0,0.075,cm);bx(G,0.01,0.1,0.1,CX+0.006,cy,CZ,blk);
   ck(capG,()=>nozLbl()||(CS.cap?(hold==='can'?(CS.scr?'⛽ Benzin einfüllen':'Erst den Tankverschluss aufdrehen'):'Tankdeckel schließen'):'Tankdeckel öffnen'),()=>{if(nozClick())return;if(CS.cap&&hold==='can'){if(!CS.scr){msg('🔩 Erst den Tankverschluss hinter dem Deckel aufdrehen.',2.5);return;}if(!CS.canF){msg('⛽ Der Kanister ist leer – er wird an der Tankstelle mit aufgefüllt.',3);return;}startPour('fuel');return;}cAct('cap',CS.cap?0:1);});
   // Schraubverschluss hinter dem Tankdeckel (liegt beim Öffnen daneben)
-  const scrG=new THREE.Group();scrG.position.set(W/2+0.025,cy,1.3);G.add(scrG);{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.03,12),lam(0x1d1d1d));c.rotation.z=Math.PI/2;scrG.add(c);bx(scrG,0.012,0.05,0.012,0.016,0,0,lam(0x333333));}
+  const scrG=new THREE.Group();scrG.position.set(CX+0.025,cy,CZ);G.add(scrG);{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.03,12),lam(0x1d1d1d));c.rotation.z=Math.PI/2;scrG.add(c);bx(scrG,0.012,0.05,0.012,0.016,0,0,lam(0x333333));}
   ck(scrG,()=>nozLbl()||(!CS.cap?'Tankdeckel öffnen':CS.scr?'🔩 Tankverschluss zudrehen':'🔩 Tankverschluss aufdrehen'),()=>{if(nozClick())return;if(!CS.cap){cAct('cap',1);return;}cAct('scr',CS.scr?0:1);AC&&tone(500,AC.currentTime,0.12,'triangle',0.05,sfx);});
-  const nozC=new THREE.Group();nozC.position.set(W/2+0.06,cy,1.3);G.add(nozC);bx(nozC,0.1,0.1,0.22,0.06,0.02,0,lam(0x2a2d33));bx(nozC,0.05,0.14,0.05,0.1,-0.07,0.04,lam(0x111111));const nozStub=bx(nozC,0.04,0.04,0.45,0.14,0,0.3,lam(0x111214));nozC.visible=false;ck(nozC,()=>nozLbl()||'Zapfhahn',()=>nozClick());
+  const nozC=new THREE.Group();nozC.position.set(CX+0.06,cy,CZ);G.add(nozC);bx(nozC,0.1,0.1,0.22,0.06,0.02,0,lam(0x2a2d33));bx(nozC,0.05,0.14,0.05,0.1,-0.07,0.04,lam(0x111111));const nozStub=bx(nozC,0.04,0.04,0.45,0.14,0,0.3,lam(0x111214));nozC.visible=false;ck(nozC,()=>nozLbl()||'Zapfhahn',()=>nozClick());
   ck(eng,()=>CS.rough>0?(hold==='ham'?'🔨 Auf den Motor hauen':'Motor stottert – vielleicht hilft ein Hammer?'):(hold==='ham'?'🔨 Auf den Motor hauen':'Motor'),()=>hitEngine());
   // Einsatzfahrzeug: statt Wasserkasten ein Kanister Profi-Kühlmittel, statt losem Hammer eine Werkzeugkiste
   const flashT=[];let tri2T=null;
