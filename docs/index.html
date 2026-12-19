@@ -804,7 +804,7 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
     const s=new THREE.Sprite(glowMat);s.position.set(sd*(W/2-0.3),hy,-L/2-0.3);s.scale.setScalar(4);s.visible=false;g.add(s);glows.push(s);}
   g.userData={glows,tail:tm,blink:bm,head:headMat,dark:Math.random()<0.05,van:g.userData.van};return g;}
 /* Transporter: hohes Dach, Laderaum hinten (Boden 0,5 m) mit 2 Hecktüren und Schiebetür rechts, Laderaumlampe an der Decke */
-function makeVanBody(g,W,cm,dark,glass){const VZ=3.5,FY=0.5,TOP=2.36,inner=lam(0x9aa0a8),hw=W/2;
+function makeVanBody(g,W,cm,dark,glass){const VZ=3.5,FY=0.5,TOP=2.36,inner=new THREE.MeshLambertMaterial({color:0x9aa0a8,emissive:0}),hw=W/2;
   bx(g,W-0.06,0.04,VZ-1.45,0,FY,(VZ+1.45)/2,lam(0x3a3d42));/* Ladeboden */
   for(let i=0;i<5;i++)bx(g,0.03,0.012,VZ-1.5,-0.6+i*0.3,FY+0.025,(VZ+1.45)/2,lam(0x55595f));/* Riffelstreifen */
   bx(g,W,0.06,VZ+0.9,0,TOP,(VZ-0.9)/2,cm);/* Dach */
@@ -830,8 +830,7 @@ function makeVanBody(g,W,cm,dark,glass){const VZ=3.5,FY=0.5,TOP=2.36,inner=lam(0
   bx(sl,0.04,sh,S1-S0,0,FY+sh/2,0,cm);bx(sl,0.045,0.5,S1-S0-0.3,0.003,1.75,0,glass);bx(sl,0.03,0.04,0.2,0.03,1.1,-(S1-S0)/2+0.15,lam(0x222222));bx(sl,0.02,sh-0.1,S1-S0-0.1,-0.03,FY+sh/2,0,inner);
   bx(g,0.03,0.03,1.3,hw+0.01,2.12,VZ-0.6,dark);/* Laufschiene */
   const lampM=new THREE.MeshLambertMaterial({color:0xddddcc,emissive:0xfff2c0,emissiveIntensity:0});bx(g,0.3,0.03,0.12,0,TOP-0.07,2.5,lampM);bx(g,W-0.1,0.02,VZ-1.5,0,TOP-0.045,(VZ+1.49)/2,inner);/* Deckenverkleidung */
-  return{wings,sl,lampM,S0,S1,VZ,FY};}
-const vanLight=new THREE.PointLight(0xfff0c8,0,6,1.6);vanLight.position.set(0,2.1,2.5);
+  return{wings,sl,lampM,inner,S0,S1,VZ,FY};}
 function setFlash(mesh,on,scale=4){if(!mesh)return;for(const s of mesh.userData.glows){s.visible=on;s.scale.setScalar(scale);}}
 const blinkOn=()=>Math.floor(performance.now()/350)%2===0;
 // bl: -1 links, 1 rechts, 2 Warnblinker
@@ -848,7 +847,9 @@ const VMIN=0;// Anhalten ist erlaubt, Rückwärtsfahren nicht
 const P={s:0,x:0,v:100/3.6,yaw:0,steer:0,len:4.6,w:1.85,belt:false,alive:true,dist:0,clean:0,crashCd:0,flashT:0,
   win:[0,0,0,0],winDir:[0,0,0,0],childLock:false,heat:[0,0],myT:24,beltT:0,ejectT:0,inited:false,fates:new Set(),cab:22,acT:0,runT:0,startPts:0,over:false,overT:0,lastHit:null};
 let meOut=false;
-const rig=new THREE.Group();scene.add(rig);let exterior=null;rig.add(vanLight);
+const rig=new THREE.Group();scene.add(rig);let exterior=null;
+/* Grafikfehler (Shader lässt sich nicht bauen) sichtbar melden statt still falsch zu zeichnen */
+try{renderer.debug.onShaderError=(gl,prog,vs,fs)=>diag('G',{message:'Grafik-Shader-Fehler: '+String(gl.getProgramInfoLog(prog)||gl.getShaderInfoLog(fs)||'').slice(0,120)});}catch(e){}
 const vanNow=()=>(NET.mode==='ride'?(NET.remotes.get(NET.ride)?.car||[])[0]:myCar()[0])==='van',tkOpen=()=>!!(CS.trunk||CS.sl);
 const SEATS=[new V3(-0.38,1.29,0.25),new V3(0.38,1.29,0.25),new V3(-0.4,1.26,1.12),new V3(0.4,1.26,1.12)];
 const EYE=SEATS[0].clone();
@@ -2613,7 +2614,7 @@ function updateParts(dt){if(!partsG)return;const k=Math.min(1,dt*5),T=PT;
   T.doors.forEach((d,i)=>{d.rotation.y+=((CS.door[i]?(i%2?1:-1)*1.05:0)-d.rotation.y)*k;});
   {const VN=exterior&&exterior.userData.van;if(VN){VN.wings.forEach((d,i)=>{d.rotation.y+=((CS.trunk?(i?1.9:-1.9):0)-d.rotation.y)*k;});
     VN.so=(VN.so||0)+((CS.sl?1:0)-(VN.so||0))*Math.min(1,dt*3);const o=VN.so;VN.sl.position.x=0.937+0.09*Math.min(1,o*4);VN.sl.position.z=(VN.S0+VN.S1)/2+1.15*Math.max(0,(o-0.15)/0.85);
-    const lit=tkOpen();VN.lampM.emissiveIntensity=lit?1.4:0;vanLight.intensity=lit?(NIGHT>0.3?5:2.5):0;}else vanLight.intensity=0;}
+    const lit=tkOpen();VN.lampM.emissiveIntensity=lit?1.4:0;VN.inner.emissive.setHex(lit?(NIGHT>0.3?0x4a4535:0x22201a):0);}}/* Laderaumlicht ohne echte Lichtquelle (eine zusätzliche Lampe hat auf manchen Grafikkarten das Bild gestört) */
   const th=T.hd.rotation.x;hood.position.set(0,0.94+0.725*Math.sin(th),-0.925-0.725*Math.cos(th));hood.rotation.x=th;
   glove.rotation.x+=((gloveOpen?1.25:0)-glove.rotation.x)*k;
   doorPiv.forEach((p,i)=>{p.rotation.y=T.doors[i].rotation.y;});
