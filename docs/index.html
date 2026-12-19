@@ -838,6 +838,9 @@ var rainLvl=0;// bei Niesel/Regen: Licht an (5 % der Autos vergessen es)
 function setLights(m,brk,bl){if(!m||!m.userData.tail)return;const u=m.userData,on=blinkOn(),lit=m===exterior?lightLit():(rainLvl>0.15||NIGHT>0.35)&&!u.dark;u.tail.emissiveIntensity=brk?2.4:lit?1.3:0.3;if(u.head)u.head.emissiveIntensity=lit?2.2:0.25;
   u.blink[0].emissiveIntensity=(bl===-1||bl===2)&&on?2.2:0;u.blink[1].emissiveIntensity=(bl===1||bl===2)&&on?2.2:0;}
 const setLayer=(o,n)=>o.traverse(c=>c.layers.set(n));
+/* Verkehr zeigt in seine echte Fahrtrichtung (Auf-/Abfahrt, Spurwechsel) statt stur geradeaus; Sprünge (Neu-Spawn) werden ignoriert */
+function vehYaw(v,dt){const ps=v._ps,px=v._px;v._ps=v.s;v._px=v.x;if(ps==null)return v.yaw=0;const ds=v.s-ps,dx=v.x-px;
+  if(ds>0.005&&ds<8&&Math.abs(dx)<3){const ty=clamp(Math.atan2(dx,ds),-0.6,0.6);v.yaw=(v.yaw||0)+(ty-(v.yaw||0))*Math.min(1,dt*8);}else if(ds<-1||ds>=8||Math.abs(dx)>=3)v.yaw=0;return v.yaw||0;}
 function placeOnRoad(o,s,x,yaw=0){o.position.set(cx(s)+x,0,-s);o.rotation.y=-Math.atan(dcx(s))-yaw;}
 function nameTag(text,job){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle=job?'#f2b705':'#000a';x.fillRect(0,8,256,48);x.fillStyle=job?'#111':'#fff';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText(text,128,43);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false}));s.scale.set(3,0.75,1);return s;}
@@ -1568,7 +1571,7 @@ function updateTraffic(dt){
         AC&&honk([330,415],0.7,0.2,behind);msg('📯 Du hast jemanden geschnitten!',2);}}
     if(v.angryT>0){v.angryT-=dt;if(v.flashN>0){v.flashGap-=dt;if(v.flashGap<=0){v.flashT=0.6;v.flashN--;v.flashGap=1.0;}}}
     if(v.flashT>0){v.flashT-=dt;const e=0.6-v.flashT;setFlash(v.mesh,v.flashT>0&&(e<0.15||(e>0.3&&e<0.45)),5);}
-    v.ahead=v.s>P.s;placeOnRoad(v.mesh,v.s,v.x);setLights(v.mesh,v.brk,v.bl);}
+    v.ahead=v.s>P.s;placeOnRoad(v.mesh,v.s,v.x,vehYaw(v,dt));setLights(v.mesh,v.brk,v.bl);}
   for(const b of breakdowns)setLights(b.mesh,false,b.police||b.parked?0:2);updatePolice();}
 
 // ---- Drängler mit Lichthupe (lokal für den jeweiligen Fahrer) ----
@@ -1581,7 +1584,7 @@ function doubleFlash(){TG.v.flashT=0.6;TG.n++;msg(TG.n<=3?`💡💡 Lichthupe vo
 function updateLocalVeh(dt){
   for(let i=localVeh.length-1;i>=0;i--){const v=localVeh[i];vehAI(v,dt);
     if(v.flashT>0){v.flashT-=dt;const e=0.6-v.flashT;setFlash(v.mesh,v.flashT>0&&(e<0.15||(e>0.3&&e<0.45)),5);}
-    placeOnRoad(v.mesh,v.s,v.x);setLights(v.mesh,v.brk,v.bl||0);if(!v.tail&&Math.abs(v.s-P.s)>700){scene.remove(v.mesh);localVeh.splice(i,1);}}
+    placeOnRoad(v.mesh,v.s,v.x,vehYaw(v,dt));setLights(v.mesh,v.brk,v.bl||0);if(!v.tail&&Math.abs(v.s-P.s)>700){scene.remove(v.mesh);localVeh.splice(i,1);}}
   const inLeft=NET.mode==='drive'&&playerLane()===0&&P.alive;
   if(inLeft&&!TG.wasLeft){TG.rollT=0;tryTailgater();}if(inLeft){TG.rollT+=dt;if(TG.rollT>20){TG.rollT=0;tryTailgater();}}TG.wasLeft=inLeft;
   const v=TG.v;$('flash').style.opacity=0;if(!v)return;
@@ -2992,7 +2995,7 @@ function drunkSway(){const D=Math.min(4,P.drunkV||0),F=P.alcFx||{};if(D<0.05&&!(
   camera.rotation.z+=Math.sin(t*0.8)*0.045*D*sw+(F.spin||0)*0.05*Math.sin(t*0.37);camera.rotation.y+=Math.sin(t*0.53)*0.035*D*sw;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D+(P.hicksK||0)*0.06
     -(F.tired||0)*0.05*Math.max(0,Math.sin(t*0.72))**6;}// müde: Kopf nickt kurz weg
 function render(dt){
-  placeOnRoad(rig,P.s,P.x,P.yaw);steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
+  {const L=1.25;/* Drehpunkt Hinterachse: nur die Vorderräder lenken, das Heck schwenkt nicht aus */placeOnRoad(rig,P.s+(Math.cos(P.yaw)-1)*L,P.x+Math.sin(P.yaw)*L,P.yaw);}steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
   applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);drunkSway();camFx();
     renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);
     frameNo++;const si=frameNo&1;renderer.setRenderTarget(sideRT[si]);renderer.render(scene,sideCams[si]);renderer.setRenderTarget(null);}
