@@ -1276,34 +1276,48 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
   if(T>=2.4){drink.t=-1;g.userData.hand.visible=false;g.position.copy(H);g.rotation.set(0,0,0);drinkTilt=0;}}
 
 function buildCarMesh(car){if(exterior)rig.remove(exterior);const job=car[3]==='job',col=job?JOB_COL:(COLORS[car[1]]||COLORS.c_silber)[2],rim=(RIMS[car[2]]||RIMS.r_stahl)[2];
-  exterior=makeVehicleMesh('car',col,rim,car[0],undefined,true);if(job)jobDeco(exterior,true);setLayer(exterior,2);rig.add(exterior);hood.material=lam(col);buildParts(car[0],col);syncJobBtns();}
-const myCar=()=>{const c=save.cfg[save.car];return isJob()?[JCARS[jcar()].base,'c_gelb','r_stahl','job',uniCol()]:[save.car,c.color,c.rim,0];};
+  exterior=makeVehicleMesh('car',col,rim,car[0],undefined,true);if(job)jobDeco(exterior,true,car[5]);setLayer(exterior,2);rig.add(exterior);hood.material=lam(col);buildParts(car[0],col);syncJobBtns();}
+/* Warnlicht-Ausstattung der Job-Autos: Kombi 1 Platz (Dach), Transporter 2 (vorne/hinten) + je 2 Frontblitzer */
+const JLIGHTS={dome:['Rundumleuchte',0,'Klassische orange Drehleuchte'],dbl:['Doppel-Rundumleuchte',300,'Zwei Drehleuchten auf einer Leiste'],bar:['Warnbalken',450,'Breiter Balken, die Enden blinken abwechselnd'],led:['LED-Flachbalken',700,'Flach mit Lauflicht']},FB_P=250;
+const jlSlots=id=>(JCARS[id]||{}).base==='van'?[['f','vorne'],['b','hinten']]:[['r','Dach']];
+function jlGet(id){const d=(JCARS[id]||{}).base==='van'?{f:'bar',b:'bar',fb:0}:{r:'dome',fb:0};return Object.assign(d,(save.jl||{})[id]||{});}
+const jlOwn=t=>!JLIGHTS[t][1]||!!(save.jlOwn||{})[t]||(t==='bar'&&!!save.jown?.jvan);
+function jlSet(s,t){const c=(save.jl??={})[jcar()]??={};c[s]=t;}
+function jlStr(){const id=jcar(),c=jlGet(id);return (JCARS[id].base==='van'?c.f+'|'+c.b:c.r)+'|'+(c.fb?1:0);}
+const myCar=()=>{const c=save.cfg[save.car];return isJob()?[JCARS[jcar()].base,'c_gelb','r_stahl','job',uniCol(),jlStr()]:[save.car,c.color,c.rim,0];};
 // ---- Einsatzfahrzeug Pannenhilfe: rot-weiße Warnmarkierung hinten, gelbe Rundumleuchte, Arbeitsscheinwerfer ----
 let stripeTex=null;
-function jobDeco(g,own){if(!stripeTex){const c=document.createElement('canvas');c.width=128;c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,32);x.fillStyle='#d01818';
+function jobDeco(g,own,lcfg){if(!stripeTex){const c=document.createElement('canvas');c.width=128;c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,128,32);x.fillStyle='#d01818';
     for(let i=-2;i<10;i++){x.beginPath();x.moveTo(i*16,32);x.lineTo(i*16+8,32);x.lineTo(i*16+24,0);x.lineTo(i*16+16,0);x.fill();}stripeTex=new THREE.CanvasTexture(c);}
   const vn=!!g.userData.van,L=vn?7:VT.car.len,W=VT.car.w,sm=new THREE.MeshLambertMaterial({map:stripeTex}),RY=vn?2.39:1.67;
   for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.17),sm);p.position.set(sd*(W/2-0.36),0.4,L/2+0.012+(vn?0.03:0));g.add(p);
     const s=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.12),sm);s.rotation.y=sd*Math.PI/2;s.position.set(sd*(W/2+0.008+(vn?0.03:0)),0.42,L/2-0.3);g.add(s);}
   if(vn){const pt=canvasTex(512,96),c=pt.ctx;c.fillStyle='#f2b705';c.fillRect(0,0,512,96);c.fillStyle='#111';c.font='bold 54px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('PANNENHILFE',256,50);
     const pm=new THREE.MeshBasicMaterial({map:pt.tex});const a=new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.32),pm);a.position.set(-(W/2+0.005),1.75,2.5);a.rotation.y=-Math.PI/2;g.add(a);}
-  // Rundumleuchte auf dem Dach
-  const bc=new THREE.Group();bc.position.set(0,RY,vn?-0.6:0.35);g.add(bc);bx(bc,0.34,0.05,0.16,0,0.025,0,lam(0x222428));
+  // Warnlichter je nach Ausstattung (Shop → Jobs → Warnlicht): Kombi 1 Platz auf dem Dach, Transporter vorne + hinten
   const dm=new THREE.MeshLambertMaterial({color:0xffa000,emissive:0xff8a00,emissiveIntensity:0.1,transparent:true,opacity:0.85});
-  const dome=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.085,0.12,14),dm);dome.position.y=0.11;bc.add(dome);
-  const rot=new THREE.Group();rot.position.y=0.11;bc.add(rot);const gm=glowMat.clone();gm.color=new THREE.Color(0xffa000);
-  const beams=[-1,1].map(s=>{const sp=new THREE.Sprite(gm);sp.position.set(s*0.2,0,0);sp.scale.setScalar(1.1);sp.visible=false;rot.add(sp);return sp;});
-  /* Transporter: statt Rundumleuchte je ein Warnbalken vorne und hinten auf dem Dach, Enden blinken abwechselnd */
-  if(vn){bc.visible=false;for(const z of[-0.7,3.3]){const b=new THREE.Group();b.position.set(0,RY,z);g.add(b);bx(b,1.5,0.06,0.24,0,0.03,0,lam(0x222428));
-    for(const x of[-0.6,-0.3,0,0.3,0.6])bx(b,0.26,0.1,0.18,x,0.11,0,x===0?lam(0xe8e8e8):dm);
-    for(const s of[-1,1]){const sp=new THREE.Sprite(gm);sp.position.set(s*0.55,0.12,0);sp.scale.setScalar(1.3);sp.visible=false;sp.userData.alt=s;b.add(sp);beams.push(sp);}}}
+  const gm=glowMat.clone();gm.color=new THREE.Color(0xffa000);const blk=lam(0x222428),rots=[],beams=[];
+  const spr=(par,x,y,sc,ud)=>{const sp=new THREE.Sprite(gm);sp.position.set(x,y,0);sp.scale.setScalar(sc);sp.visible=false;Object.assign(sp.userData,ud||{});par.add(sp);beams.push(sp);return sp;};
+  const dome=(par,x)=>{const bc=new THREE.Group();bc.position.x=x;par.add(bc);bx(bc,0.34,0.05,0.16,0,0.025,0,blk);const d=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.085,0.12,14),dm);d.position.y=0.11;bc.add(d);
+    const rot=new THREE.Group();rot.position.y=0.11;bc.add(rot);rots.push(rot);for(const s of[-1,1]){const sp=new THREE.Sprite(gm);sp.position.set(s*0.2,0,0);sp.scale.setScalar(1.1);sp.visible=false;rot.add(sp);beams.push(sp);}};
+  const light=(type,z,bw)=>{const b=new THREE.Group();b.position.set(0,RY,z);g.add(b);
+    if(type==='dbl'){bx(b,0.95,0.04,0.14,0,0.02,0,blk);dome(b,-0.36);dome(b,0.36);}
+    else if(type==='bar'){bx(b,bw,0.06,0.24,0,0.03,0,blk);const n=5,st=(bw-0.24)/(n-1);for(let i=0;i<n;i++){const x=-bw/2+0.12+i*st;bx(b,st*0.9,0.1,0.18,x,0.11,0,i===2?lam(0xe8e8e8):dm);}for(const s of[-1,1])spr(b,s*(bw/2-0.18),0.12,1.3,{alt:s});}
+    else if(type==='led'){bx(b,bw+0.06,0.035,0.2,0,0.018,0,blk);const n=8,st=bw/n;for(let i=0;i<n;i++)bx(b,st*0.85,0.045,0.14,-bw/2+st/2+i*st,0.055,0,dm);for(let i=0;i<4;i++){const x=-bw/2+st+i*(bw-2*st)/3;spr(b,x,0.07,0.9,{run:i});}}
+    else dome(b,0);};
+  const lc=String(lcfg||'').split('|');
+  if(vn){light(lc[0]||'bar',-0.7,1.5);light(lc[1]||'bar',3.3,1.5);}else light(lc[0]||'dome',0.35,1.2);
+  /* 2 Frontblitzer im Kühlergrill */
+  if((vn?lc[2]:lc[1])==='1'){const zf=new THREE.Box3().setFromObject(g).min.z-0.01,fm=new THREE.MeshLambertMaterial({color:0xffb000,emissive:0xff9000,emissiveIntensity:0.3});
+    for(const s of[-1,1]){const f=new THREE.Group();f.position.set(s*0.48,vn?0.7:0.5,zf);g.add(f);bx(f,0.14,0.05,0.03,0,0,0,fm);spr(f,0,0,0.9,{strobe:s});}}
   // Arbeitsscheinwerfer vorne am Dach
   const wlm=new THREE.MeshLambertMaterial({color:0xdddddd,emissive:0xffffff,emissiveIntensity:0});const wl=new THREE.Group();wl.position.set(0,vn?2.0:1.69,vn?-0.9:-0.78);g.add(wl);
   bx(wl,0.26,0.07,0.06,0,0,0,lam(0x222428));bx(wl,0.22,0.05,0.01,0,0,-0.032,wlm);
   let spot=null;if(own){spot=new THREE.SpotLight(0xfff4dc,0,40,0.55,0.6,1);spot.position.set(0,1.69,-0.85);const tg=new THREE.Object3D();tg.position.set(0,0,-14);g.add(tg);spot.target=tg;g.add(spot);}
-  g.userData.job={dm,rot,beams,wlm,spot};}
+  g.userData.job={dm,rots,beams,wlm,spot};}
 function updateJobFx(dt){const t=performance.now()/1000;
-  const fx=(g,cs)=>{const j=g&&g.userData.job;if(!j)return;const on=!!(cs&&cs.bc),w=!!(cs&&cs.wl);j.rot.rotation.y=t*7;const ph=Math.floor(t*5)%2===0;j.beams.forEach(b=>b.visible=on&&(!b.userData.alt||(b.userData.alt>0)===ph));j.dm.emissiveIntensity=on?0.6+0.4*Math.abs(Math.sin(t*7)):0.1;
+  const fx=(g,cs)=>{const j=g&&g.userData.job;if(!j)return;const on=!!(cs&&cs.bc),w=!!(cs&&cs.wl);j.rots.forEach((r,i)=>r.rotation.y=t*7+i*1.3);const ph=Math.floor(t*5)%2===0,run=Math.floor(t*8)%4,sf=(t*1.6)%1,sOn=((sf*20)|0)%2===0;
+    j.beams.forEach(b=>{const u=b.userData;b.visible=on&&(u.run!=null?u.run===run:u.strobe?(u.strobe<0?sf<0.3:sf>=0.5&&sf<0.8)&&sOn:(!u.alt||(u.alt>0)===ph));});j.dm.emissiveIntensity=on?0.6+0.4*Math.abs(Math.sin(t*7)):0.1;
     j.wlm.emissiveIntensity=w?1:0;if(j.spot)j.spot.intensity=w?60:0;};
   if(NET.mode!=='choose')fx(exterior,CS);for(const r of NET.remotes.values())if(r.mesh&&r.car&&r.car[3]==='job')fx(r.mesh,r.cs);
   for(const[b,k]of[[jobBtn.bc,'bc'],[jobBtn.wl,'wl']])if(b)b.material.emissive.setHex(CS[k]?(k==='bc'?0xff8a00:0xffffff):0);}
@@ -1441,7 +1455,7 @@ function remoteHorn(m){if(!AC)return;const old=NET.horns.get(m.from);if(old){hor
 function getRemote(id){let r=NET.remotes.get(id);if(!r){r={id,type:'car',len:4.6,w:1.85,active:true,s:0,x:0,xT:0,yaw:0,yawT:0,v:0,steer:0,es:0,al:1,win:[0,0,0,0],lock:0,heat:[0,0],ra:[1,0,0.35],key:'',mesh:null,fresh:true,last:0};NET.remotes.set(id,r);}return r;}
 function handleState(m){if(!Array.isArray(m.car)||!Number.isFinite(m.s)||!Number.isFinite(m.x)||!Number.isFinite(m.v))return;/* kaputte Daten ignorieren */const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode!=='drive')return;const r=getRemote(m.from),key=(m.car||[]).join()+m.n;
   if(key!==r.key){r.key=key;r.car=m.car;if(r.mesh)scene.remove(r.mesh);const rj=m.car[3]==='job',rc=rj?JOB_COL:(COLORS[m.car[1]]||COLORS.c_silber)[2];
-    r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);if(rj)jobDeco(r.mesh,false);buildRemoteParts(r,m.car[0],rc);
+    r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);if(rj)jobDeco(r.mesh,false,m.car[5]);buildRemoteParts(r,m.car[0],rc);
     const tag=nameTag(m.n||'Fahrer',rj);tag.position.y=2.4;r.mesh.add(tag);scene.add(r.mesh);if(NET.mode==='ride'&&NET.ride===r.id)buildCarMesh(r.car);}
   if(r.fresh||Math.abs(m.s-r.s)>12){r.s=m.s;r.x=m.x;r.yaw=m.yaw;r.fresh=false;r.es=0;}else r.es=m.s+m.v*0.05-r.s;
   Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,pp:m.pp||'on',pb:m.pb??1,cb:m.cb||0,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
@@ -3151,6 +3165,9 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
     if(shopJob==='pann'){shopTk='job';const jo=id=>!JCARS[id].price||save.jown?.[id],cj=jcar();
       h+='<h3>🚐 Fahrzeuge</h3><div class="hint">Job-Fahrzeuge sind eigene Autos – mit eigenem Müll und Duftbaum, getrennt von deinem normalen Auto.</div><div class="sgrid">'+Object.entries(JCARS).map(([id,o])=>card('emo:'+(o.base==='van'?'🚐':'🚙'),o.name,`${o.d}<br>${o.vmax} km/h`,o.base==='van'&&!VAN_READY?'<small>🔧 kommt in Kürze</small>':jo(id)?(cj===id?sel:useB('Fahren','juse:'+id)):buyB(o.price,'jbuy:'+id),cj===id)).join('')+'</div>';
       withTk(()=>{h+='<h3>🧰 Kofferraum</h3><div class="hint">'+lost+'</div><div class="sgrid">'+trunkCards()+'</div>';});
+      {const lc=jlGet(cj);h+=`<h3>🚨 Warnlicht – ${JCARS[cj].name}</h3><div class="hint">Gilt für das Job-Auto, das du gerade fährst. Gekaufte Lichter kannst du an jedem Platz und in jedem Job-Auto einbauen.</div>`;
+        for(const[s,n]of jlSlots(cj))h+=`<div class="hint"><b>Platz: ${n}</b></div><div class="sgrid">`+Object.entries(JLIGHTS).map(([t,[nm,p,d]])=>card('emo:🚨',nm,d+'<br>'+(p?fmt(p)+' P':'gratis'),jlOwn(t)?(lc[s]===t?sel:useB('Einbauen','lset:'+s+'_'+t)):buyB(p,'lbuy:'+s+'_'+t),lc[s]===t)).join('')+'</div>';
+        h+='<div class="sgrid">'+card('emo:⚡','2 Frontblitzer','Zwei Blitzer im Kühlergrill – blitzen mit der Rundumleuchte',lc.fb?sel:buyB(FB_P,'fbbuy:'+cj),!!lc.fb)+'</div>';}
       h+='<h3>👷 Uniform</h3><div class="sgrid">'+Object.entries(UNIS).map(([id,[n,p]])=>card('uni:'+id,n,p?fmt(p)+' P':'gratis',(save.unis?.[id]||!p)?((save.uni||'gelb')===id?sel:useB('Anziehen','uuse:'+id)):buyB(p,'ubuy:'+id),(save.uni||'gelb')===id)).join('')+'</div>';}}
   else if(shopCat==='smoke'){h+='<div class="hint">Die Schachtel liegt im Auto neben deinem Platz: als Fahrer und Beifahrer am Armaturenbrett, hinten an der Tür. Anklicken = eine anzünden. Fenster auf, sonst qualmt das ganze Auto. (Nur im Spiel – in echt ist Rauchen ungesund.)</div><div class="sgrid">'
       +card('emo:🚬','Zigaretten',`Schachtel mit 20 Stück · Vorrat: ${save.cigs||0}`,buyB(CIG_P,'cig:x','Schachtel'),(save.cigs||0)>0)+'</div>';}
@@ -3220,6 +3237,9 @@ $('shopBody').addEventListener('click',e=>{const el=e.target.closest('[data-a]')
   else if(k==='juse'){if(save.jown?.[id]||!JCARS[id].price)save.jcar=id;}
   else if(k==='ubuy'){const u=UNIS[id];if(!u||save.points<u[1])return;save.points-=u[1];(save.unis??={})[id]=1;save.uni=id;}
   else if(k==='uuse')save.uni=id;
+  else if(k==='lbuy'){const[s,t]=id.split('_'),L=JLIGHTS[t];if(!L||save.points<L[1])return;save.points-=L[1];(save.jlOwn??={})[t]=1;jlSet(s,t);}
+  else if(k==='lset'){const[s,t]=id.split('_');if(JLIGHTS[t]&&jlOwn(t))jlSet(s,t);}
+  else if(k==='fbbuy'){if(save.points<FB_P)return;save.points-=FB_P;((save.jl??={})[jcar()]??={}).fb=1;}
   else if(k==='job'){shopJob=id;}
   bindCar();persist();click();renderShop();if(NET.mode!=='ride')buildCarMesh(myCar());});
 
