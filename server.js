@@ -99,7 +99,8 @@ function makeWorld(cfg) {
   function vehAI(v, dt) {
     if (v.wreck) { v.v = 0; v.brk = false; v.bl = 2; v.wT = (v.wT || 0) + dt; if (v.wT > 5) { v.lane = 3; v.x += (7.6 - v.x) * Math.min(1, dt * 0.6); } if (v.wT > 45 && nearD(v.s) > 150) spawn(v); return; }
     let gap = 1e9, lv = 0, isP = false;
-    const see = (o, w, len, p) => { if (o === v || o.s <= v.s || (!(v.cd && o.cd) && Math.abs(o.x - v.x) >= (w + v.w) / 2 + 0.3)) return; const d = o.s - v.s - (len + v.len) / 2; if (d < gap) { gap = d; lv = o.v; isP = p; } };
+    // ein Auto, das gerade in meine Spur einschert (Spur schon gewechselt, seitlich noch unterwegs), zählt sofort als Vordermann
+    const see = (o, w, len, p) => { if (o === v || o.s <= v.s || (!(v.cd && o.cd) && Math.abs(o.x - v.x) >= (w + v.w) / 2 + 0.3 && !(o.lane === v.lane && Math.abs(o.x - LANE_X[v.lane]) < 3.5))) return; const d = o.s - v.s - (len + v.len) / 2; if (d < gap) { gap = d; lv = o.v; isP = p; } };
     if (!(v.ghost > 0)) { for (const o of T) if (o.active) see(o, o.w, o.len, false); for (const o of OBST) see(o, o.w, o.len, false); }
     for (const d of D) see(d, 1.85, 6, true);
     let target = v.vt;
@@ -110,10 +111,10 @@ function makeWorld(cfg) {
       const cand = [v.lane - 1, v.lane + 1].filter(l => l >= 0 && l <= 2 && !obstIn(l, ob.s - 25, 50));
       if (cand.length) { const l = cand[0]; v.zipL = l; v.bdir = l < v.lane ? -1 : 1;
         if (v.zipHold > 0) { v.zipHold -= dt; v.zipL = null; }
-        else if (zipSafe(l, v, ob.s - v.s < 45)) { if (v.home == null) v.home = v.lane; v.lane = l; v.bT2 = 1.2; v.zipL = null; v.lcCd = 4; v.zipW = 0; const o = behindIn(l, v.s); if (o) o.yieldCd = 12; }
+        else if (zipSafe(l, v, ob.s - v.s < 45)) { if (v.home == null) v.home = v.lane; v.lane = l; v.bT2 = 1.2; v.zipL = null; v.lcCd = 4; v.zipW = 0; const o = behindIn(l, v.s); if (o) o.yieldCd = 2.5; } // kurz danach lässt er den Nächsten rein (Reißverschluss)
         else if (v.v < 0.6) { v.zipW = (v.zipW || 0) + dt; if (v.zipW > 1) { v.zipW = 0; let o = null, od = 13; for (const q of T) if (q.active && q !== v && q.lane === l && Math.abs(q.s - v.s) < od) { od = Math.abs(q.s - v.s); o = q; }
           if (!o || o.s < v.s - (o.len + v.len) / 2 - 0.5) { if (o) o.yieldHold = 3; if (v.home == null) v.home = v.lane; v.lane = l; v.bT2 = 1.2; v.zipL = null; v.lcCd = 4; }
-          else { v.zipHold = 3; o.yieldCd = 6; } } } else v.zipW = 0; }
+          else { v.zipHold = 3; o.yieldCd = 2; } } } else v.zipW = 0; }
       if (v.bT2 > 0) v.bT2 -= dt; v.bl = v.zipL != null || v.bT2 > 0 ? v.bdir : 0;
     }
     if (v.yieldCd > 0) v.yieldCd -= dt; else for (const m of T) { if (!m.active || m === v || m.zipL !== v.lane) continue; const d = m.s - v.s; if (d > -2 && d < 45) { target = Math.min(target, Math.max(0, m.v - 1 + (d - 14) * 0.5)); break; } }
@@ -146,7 +147,8 @@ function makeWorld(cfg) {
       const os = (a.len + b.len) / 2 - Math.abs(ds), ox = (a.w + b.w) / 2 - Math.abs(b.x - a.x); if (os <= 0 || ox <= 0) continue;
       const back = ds > 0 ? a : b, front = ds > 0 ? b : a, rel = back.v - front.v;
       if (os / (a.len + b.len) < ox / (a.w + b.w)) { if (!back.wreck) back.s = front.s - (a.len + b.len) / 2 - 0.05;
-        if (rel > 7 && ctrlLim(back) == null && ctrlLim(front) == null) { if (!back.wreck) wreck(back); if (!front.wreck) wreck(front); }
+        // an Sperrungen (Pylonen, Dreiecke) kein Totalschaden – dort wird nur gebremst/geschoben, sonst landen alle als Wrack auf dem Standstreifen
+        if (rel > 7 && ctrlLim(back) == null && ctrlLim(front) == null && !OBST.some(q => Math.abs(q.s - back.s) < 250)) { if (!back.wreck) wreck(back); if (!front.wreck) wreck(front); }
         else { const m = (back.v + front.v) / 2; if (!back.wreck) back.v = m - 0.5; if (!front.wreck) front.v = m + 0.5; } }
       else { const sg = Math.sign(b.x - a.x) || 1; if (!a.wreck) a.x -= sg * ox / 2; if (!b.wreck) b.x += sg * ox / 2; } } }
   }
