@@ -415,7 +415,7 @@ function buildChunk(k){const s0=k*CH,s1=s0+CH,g=new GB(),gc=(k&1)?C.grass:C.gras
     const bcol=[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d][Math.floor(r()*5)],m=makeVehicleMesh(type,bcol,0x888888,['limo','kombi','limo'][Math.floor(r()*3)]);m.userData.col=bcol;placeOnRoad(m,s,x,0.04);grp.add(m);
     const tri=new THREE.Group(),o=new THREE.Mesh(triGeo,triRed),i2=new THREE.Mesh(triGeo,triWhite);i2.scale.setScalar(0.55);i2.position.z=0.005;tri.add(o,i2);
     const tp=P3(s-28,7.6,0);tri.position.set(tp[0],0.38,tp[2]);tri.rotation.y=-Math.atan(dcx(s-28));grp.add(tri);
-    const bd={k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m,prob:['cool','fuel','rough','tire'][Math.min(3,Math.floor(r()*4))]};if(bd.prob==='tire'&&type!=='car')bd.prob='cool';/* Radwechsel nur bei PKW (Kofferraum) *//* je 1/4: Kühlwasser, Sprit, Motor, Reifen (Reifen nur mit Transporter im Job lösbar) */breakdowns.push(bd);
+    const bd={k,s,x,v:0,type,len:VT[type].len,w:VT[type].w,active:true,mesh:m,prob:['cool','fuel','rough','tire','batt'][Math.min(4,Math.floor(r()*5))]};if(bd.prob==='tire'&&type!=='car')bd.prob='cool';/* Radwechsel nur bei PKW (Kofferraum) *//* je 1/4: Kühlwasser, Sprit, Motor, Reifen (Reifen nur mit Transporter im Job lösbar) */breakdowns.push(bd);
     m.traverse(o=>{if(o.isMesh)o.userData={label:()=>bdLabel(bd),fn:()=>helpBd(bd)};});bdSetup(bd);
     // bei ca. 15 % steht ein Streifenwagen zwischen Warndreieck und Pannenauto und sichert mit Blaulicht ab
     if(r()<0.15){const pm=makePolice();placeOnRoad(pm,s-13,7.3,0.03);grp.add(pm);
@@ -1870,11 +1870,17 @@ const appList=()=>isJob()&&NET.mode==='drive'?[...APPS,['job','Pannenhilfe','#f2
 const JOB={offer:null,cur:null,nextT:15,offerT:0,mk:null,dT:0};
 function jobLvl(){const n=save.jobDone||0;return{l:1+Math.floor(n/5),n,need:5-(n%5)};}
 function jobPay(){return Math.round((140+Math.random()*160)*(1+0.15*(jobLvl().l-1)));}
-const jobDesc=b=>b.prob==='tire'?'🛞 Reifen platt – Radwechsel (Wagenheber, Akkuschrauber, Ersatzrad)':b.prob==='cool'?'🌡 Motor überhitzt – Kühlwasser leer':b.prob==='rough'?'⚙ Motor stottert – Hammer mitnehmen':'⛽ Liegen geblieben – Tank leer';
+/* Anrufer: pro Pannenauto fest (b.k) – Name, Lage, Lohn-Faktor, Dank */
+const PERS=[['Familie Becker','👨‍👩‍👧','zwei quengelnde Kinder auf dem Rücksitz',1.2,'„Die Kinder fanden Sie super! Hier, für Sie.“'],['Herr Krause','👴','Rentner, ganz entspannt',1.0,'„Früher hat man das selbst gemacht… danke, junger Mensch!“'],
+  ['Frau Yilmaz','💼','muss dringend zu einem Termin',1.3,'„Ich schaff meinen Termin noch! Das Trinkgeld haben Sie verdient.“'],['Lena & Tom','🎒','Studenten auf Roadtrip, knapp bei Kasse',0.8,'„Mehr haben wir leider nicht… aber tausend Dank!“'],
+  ['Dr. Albrecht','🎩','teurer Wagen, ziemlich ungeduldig',1.5,'„Na endlich. … Aber gute Arbeit, das muss man lassen.“'],['Kurierfahrer Sven','📦','hat noch 80 Pakete auszuliefern',1.1,'„Die Pakete kommen doch noch pünktlich an!“'],
+  ['Frau Schulz','🐕','mit Hund Bello im Auto',1.0,'„Bello bedankt sich auch!“ *wuff*']].map(([n,e,d,f,t])=>({n,e,d,f,t}));
+const pers=b=>PERS[(b.k*7+3)%PERS.length];
+const jobDesc=b=>(b.prob==='tire'?'🛞 Reifen platt – Radwechsel (Wagenheber, Akkuschrauber, Ersatzrad)':b.prob==='batt'?'🔋 Batterie leer – Starthilfe geben (Motorhauben auf, Kabel vom Kunden)':b.prob==='cool'?'🌡 Motor überhitzt – Kühlwasser leer':b.prob==='rough'?'⚙ Motor stottert – Hammer mitnehmen':'⛽ Liegen geblieben – Tank leer')+` · ${pers(b).e} ${pers(b).n}: ${pers(b).d}`;
 function jobCand(){return breakdowns.find(b=>b.bp&&(b.prob!=='tire'||(JCARS[jcar()]||{}).base==='van')&&!b.fixed&&b.thx==null&&b.s>P.s+300&&b.s<P.s+2600);}
 function ringJob(){phNote('📞 Neuer Notruf! Pannenhilfe-App öffnen');msg('📞 Neuer Pannen-Notruf – schau auf dein Handy (🦺 Pannenhilfe)!',3.5);
   if(AC){const t=AC.currentTime;for(let i=0;i<3;i++){tone(880,t+i*0.4,0.15,'sine',0.08,sfx);tone(1175,t+i*0.4+0.17,0.15,'sine',0.08,sfx);}}try{drawPhone();}catch(e){}}
-function jobAccept(){const b=JOB.offer;if(!b)return;JOB.cur=b;JOB.offer=null;const d=Math.max(0,b.s-P.s);
+function jobAccept(){const b=JOB.offer;if(!b)return;JOB.cur=b;JOB.offer=null;b.accT=performance.now();const d=Math.max(0,b.s-P.s);
   msg(`🦺 Einsatz angenommen: ${jobDesc(b)} – ${(d/1000).toFixed(1)} km voraus, Standstreifen rechts. Der gelben Markierung folgen!`,4);}
 function updateJob(dt){const on=isJob()&&NET.mode==='drive'&&state==='play';
   if(!JOB.mk){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xf2b705});const c=new THREE.Mesh(new THREE.ConeGeometry(0.45,0.9,4),m);c.rotation.x=Math.PI;g.add(c);
@@ -2183,7 +2189,7 @@ function updateCabin(dt){beltSendT-=dt;if(beltSendT<=0||myHand()!==lastHand)send
 // ================= AUSSTEIGEN, ZU FUSS, AUTO-TEILE =================
 var extClick,partsG=null,PT={},CS={door:[0,0,0,0],hood:0,trunk:0,cap:0,tri:0,triS:0,triX:0,cones:0,cp:[],bottles:6,lamp:1,can:1,ham:1,vests:2,cool:1,fuel:0.7,rough:0,scr:0,canF:1};
 var foot={on:false,x:0,z:0,seat:0,bob:0,vest:false},hold=null,pourT=-1,pourKind='',pourBd=null,hitT=-1,engPh=0;
-const HOLDN={flatT:'Plattes Rad',jack:'Wagenheber',drill:'Akkuschrauber',spare:'Ersatzrad',cone:'Pylone',tri:'Warndreieck',tri2:'2. Warndreieck',flash:'Blitzleuchte',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer',bag:'Einkaufstüte',food:'Essen',noz:'Zapfhahn',nozB:'Zapfhahn',crate:'Leerer Wasserkasten'};
+const HOLDN={jumper:'Starthilfekabel',flatT:'Plattes Rad',jack:'Wagenheber',drill:'Akkuschrauber',spare:'Ersatzrad',cone:'Pylone',tri:'Warndreieck',tri2:'2. Warndreieck',flash:'Blitzleuchte',bottle:'Wasserflasche',lamp:'Taschenlampe',can:'Benzinkanister',ham:'Hammer',bag:'Einkaufstüte',food:'Essen',noz:'Zapfhahn',nozB:'Zapfhahn',crate:'Leerer Wasserkasten'};
 function makeTri(){const g=new THREE.Group(),t=new THREE.Group();t.position.y=0.4;g.add(t);t.add(new THREE.Mesh(triGeo,triRed));const w=new THREE.Mesh(triGeo,triWhite);w.scale.setScalar(0.55);w.position.z=0.005;t.add(w);
   bx(g,0.5,0.03,0.25,0,0.015,0.1,lam(0x333333));return g;}
 const triW=makeTri();triW.visible=false;scene.add(triW);
@@ -2394,6 +2400,7 @@ carryM.crate=(()=>{const g=new THREE.Group(),cb=lam(0x2a6fb0);g.position.set(-0.
 carryM.jack=(()=>{const g=new THREE.Group(),r=lam(0xc81e1e);g.position.set(-0.05,-0.12,0);bx(g,0.28,0.025,0.08,0,0,0,r);for(const s of[-1,1]){const a=bx(g,0.17,0.02,0.05,s*0.06,0.06,0,r);a.rotation.z=s*0.6;}bx(g,0.08,0.02,0.07,0,0.12,0,r);return g;})();
 carryM.drill=(()=>{const g=new THREE.Group(),gr=lam(0x1f9e5a);bx(g,0.035,0.11,0.045,0,-0.06,0.02,gr);bx(g,0.045,0.05,0.15,0,0.01,-0.02,gr);bx(g,0.06,0.025,0.1,0,-0.12,0.02,lam(0x222222));const b=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.07,6),lam(0xb9bec4));b.rotation.x=Math.PI/2;b.position.set(0,0.01,-0.13);g.add(b);return g;})();
 carryM.spare=(()=>{const g=new THREE.Group();g.position.set(-0.1,-0.2,-0.05);const t=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.19,20),lam(0x1a1a1a));t.rotation.x=Math.PI/2;g.add(t);const r=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,0.2,14),lam(0x9aa0a8));r.rotation.x=Math.PI/2;g.add(r);return g;})();
+carryM.jumper=(()=>{const g=new THREE.Group();g.position.set(-0.05,-0.12,-0.05);for(const[c,dx]of[[0xd01818,-0.03],[0x151515,0.03]]){const t=new THREE.Mesh(new THREE.TorusGeometry(0.1,0.012,6,18),lam(c));t.position.x=dx;t.rotation.y=Math.PI/2;g.add(t);bx(g,0.03,0.025,0.06,dx,-0.1,-0.04,lam(c));}return g;})();
 carryM.flatT=(()=>{const g=new THREE.Group();g.position.set(-0.1,-0.2,-0.05);const t=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.19,20),lam(0x161616));t.rotation.x=Math.PI/2;t.scale.z=0.85;g.add(t);const r=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,0.2,14),lam(0x8a9098));r.rotation.x=Math.PI/2;g.add(r);return g;})();
 carryM.nozB=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d33));bx(g,0.04,0.04,0.35,0,0,0.25,lam(0x111214));return g;})();
 for(const k in carryM){carryG.add(carryM[k]);carryM[k].visible=false;}setLayer(carryG,2);
@@ -2402,7 +2409,7 @@ function setCarry(){for(const k in carryM)carryM[k].visible=hold===k;
   if(hold==='bottle'){const g=carryM.bottle,j=isJob()||(NET.mode==='ride'&&(NET.remotes.get(NET.ride)?.car||[])[3]==='job');if(!g.userData.jug){const u=new THREE.Group();bx(u,0.13,0.2,0.09,0,0,0,lam(0x1f9e5a));bx(u,0.035,0.035,0.035,0.035,0.115,0,lam(0xf2b705));setLayer(u,2);g.add(u);g.userData.jug=u;}
     g.children.forEach(c=>c.visible=c===g.userData.jug?j:!j);}if(hold==='cone'){const g=carryM.cone;if(!g.userData.st){g.userData.st=[1,2,3].map(i=>{const c=makeCone();c.position.y=i*0.14;setLayer(c,2);g.add(c);return c;});}g.userData.st.forEach((c,i)=>c.visible=i<coneN-1);}
   if(hold==='flash'){const g=carryM.flash;if(!g.userData.st){g.userData.st=[1,2].map(i=>{const c=makeFlash();c.position.set(0,0,-i*0.1);setLayer(c,2);g.add(c);return c;});}g.userData.st.forEach((c,i)=>c.visible=i<flashN-1);}if(hold==='food'&&carryM.food.userData.fi!==HOLDF){const g=carryM.food;g.clear();const m=makeFood(HOLDF);m.position.y=-0.05;setLayer(m,2);g.add(m);g.userData.fi=HOLDF;}carryG.rotation.set(0,0,0);}
-function take(it){if(!tkOpen())return;if(hold==='flatT'){msg('🛞 Das alte Rad gehört in den Kofferraum des Pannenautos.',2.5);return;}if(!hold&&handsFull())return;if(hold==='bag'){bagIn();return;}if(hold==='food'){cAct('bagIn',String(HOLDF));hold=null;setCarry();msg('↩ Zurück in die Tüte.',1.5);return;}if(hold==='noz'||hold==='nozB'){msg('Der Zapfhahn gehört nicht in den Kofferraum.');return;}if(hold===it){const n=it==='cone'?Math.max(1,coneN):it==='flash'?Math.max(1,flashN):1;for(let i=0;i<n;i++)cAct('back',it);coneN=0;flashN=0;hold=null;setCarry();if(n>1)msg('🧳 '+n+(it==='flash'?' Blitzleuchten':' Pylonen')+' zurück im Kofferraum.',1.8);return;}
+function take(it){if(!tkOpen())return;if(hold==='flatT'){msg('🛞 Das alte Rad gehört in den Kofferraum des Pannenautos.',2.5);return;}if(hold==='jumper'){msg('🔌 Die Starthilfekabel gehören dem Pannen-Kunden – nicht einpacken!',2.5);return;}if(!hold&&handsFull())return;if(hold==='bag'){bagIn();return;}if(hold==='food'){cAct('bagIn',String(HOLDF));hold=null;setCarry();msg('↩ Zurück in die Tüte.',1.5);return;}if(hold==='noz'||hold==='nozB'){msg('Der Zapfhahn gehört nicht in den Kofferraum.');return;}if(hold===it){const n=it==='cone'?Math.max(1,coneN):it==='flash'?Math.max(1,flashN):1;for(let i=0;i<n;i++)cAct('back',it);coneN=0;flashN=0;hold=null;setCarry();if(n>1)msg('🧳 '+n+(it==='flash'?' Blitzleuchten':' Pylonen')+' zurück im Kofferraum.',1.8);return;}
   if(hold){const h=hold,n=h==='cone'?Math.max(1,coneN):h==='flash'?Math.max(1,flashN):1;hold=null;coneN=0;flashN=0;setCarry();for(let i=0;i<n;i++)cAct('back',h);msg('↩ '+HOLDN[h]+' zurückgelegt.',1.5);return;}// anderes Teil angeklickt: Gehaltenes an seinen Platz
   if(it==='tri'&&CS.tri!==0){msg(CS.tri===3?'Leere Verpackung – dein Warndreieck liegt irgendwo auf der Autobahn. Im Shop (Zubehör → Kofferraum) gibt es ein neues.':'Nur noch die leere Verpackung – das Warndreieck ist schon draußen.',3);return;}
   if(it==='tri2'&&!CS.tri2){msg('Das 2. Warndreieck ist schon draußen.',2);return;}if(it==='flash'&&!(CS.flash>0)){msg('Keine Blitzleuchte mehr im Kofferraum.',2);return;}
@@ -2430,10 +2437,11 @@ function bdOpen(b,on){b.open=on;if(on&&!b.lid){const T=VT[b.type],g=new THREE.Gr
 function bdSetup(b){const T=VT[b.type],m=b.mesh,blk=lam(0x1d1f22),gray=lam(0x6a6f76),ud=(o,label,fn)=>o.traverse(c=>{if(c.isMesh)c.userData={label,fn:()=>{if(!foot.on||b.fixed||b.thx!=null)return;fn();}};});
   b.bp={};const topY=b.type==='sprinter'?1.12:0.92,zh=-T.len/2+1.35;
   if(b.prob==='tire')bdTire(b,ud);else
-  if(b.prob!=='fuel'){const rough=b.prob==='rough';if(rough)b.hits=2+(b.k%3);
+  if(b.prob!=='fuel'){const rough=b.prob==='rough',batt=b.prob==='batt';if(rough)b.hits=2+(b.k%3);
     const eng=new THREE.Group();m.add(eng);bx(eng,T.w*0.84,0.02,1.05,0,topY+0.005,zh-0.55,blk);bx(eng,0.56,0.16,0.42,-0.1,topY+0.09,zh-0.6,gray);bx(eng,0.5,0.05,0.38,-0.1,topY+0.19,zh-0.6,lam(0x8a1c1c));
     for(let i=0;i<4;i++)bx(eng,0.045,0.06,0.045,-0.28+i*0.12,topY+0.24,zh-0.6,blk);bx(eng,0.22,0.14,0.16,-0.55,topY+0.08,zh-0.25,blk);
-    if(!rough)ud(eng,'Motor – sieht gut aus. Es fehlt nur Kühlwasser.',()=>msg('🔧 Der Motor ist in Ordnung – es fehlt Kühlwasser.',2));
+    if(batt)ud(eng,'Motor – in Ordnung. Die Batterie ist leer.',()=>msg('🔋 Der Motor ist ok – die Batterie (schwarzer Kasten links) ist leer.',2.5));
+    else if(!rough)ud(eng,'Motor – sieht gut aus. Es fehlt nur Kühlwasser.',()=>msg('🔧 Der Motor ist in Ordnung – es fehlt Kühlwasser.',2));
     else ud(eng,()=>b.filled?'Motor läuft wieder rund ✔ – Motorhaube schließen':hold==='ham'?'🔨 Auf den Motor hauen':'⚙ Motor stottert – Hammer aus deinem Kofferraum holen',
       ()=>{if(b.filled){msg('Läuft wieder rund – jetzt Motorhaube schließen.',2);return;}if(hold!=='ham'){msg('⚙ Der Motor stottert… Vielleicht hilft ein Hammer aus deinem Kofferraum.',2.5);return;}
         b.hits--;if(AC){tone(900,AC.currentTime,0.08,'square',0.09,sfx);tone(1370,AC.currentTime,0.18,'triangle',0.06,sfx);}shake=Math.max(shake,0.15);
@@ -2441,11 +2449,16 @@ function bdSetup(b){const T=VT[b.type],m=b.mesh,blk=lam(0x1d1f22),gray=lam(0x6a6
     const res=new THREE.Group();res.position.set(T.w*0.3,topY+0.02,zh-0.3);eng.add(res);
     const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.065,0.16,14),new THREE.MeshLambertMaterial({color:0xf4f4f4,transparent:true,opacity:0.45,depthWrite:false}));sh.position.y=0.08;
     const liq=new THREE.Mesh(new THREE.CylinderGeometry(0.058,0.058,1,14),lam(0xff4fa0));const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.03,12),lam(0x1d4fa8));cap.position.y=0.175;res.add(liq,sh,cap);
-    if(rough)ud(res,'Kühlwasserbehälter (voll ✔)',()=>msg('💧 Kühlwasser ist voll – das Problem ist der stotternde Motor.',2.5));
+    if(rough||batt)ud(res,'Kühlwasserbehälter (voll ✔)',()=>msg(batt?'💧 Kühlwasser ist voll – das Problem ist die leere Batterie.':'💧 Kühlwasser ist voll – das Problem ist der stotternde Motor.',2.5));
+    if(batt){b.js=0;const bat=new THREE.Group();bat.position.set(-0.55,topY+0.08,zh-0.25);eng.add(bat);bx(bat,0.24,0.16,0.18,0,0,0,lam(0x15171a));bx(bat,0.25,0.02,0.19,0,0.085,0,lam(0x2a2d33));
+      bx(bat,0.03,0.03,0.03,0.07,0.1,0,lam(0xd01818));bx(bat,0.03,0.03,0.03,-0.07,0.1,0,lam(0x333333));
+      const clR=new THREE.Group(),clB=new THREE.Group();clR.position.set(0.07,0.13,0);clB.position.set(-0.07,0.13,0);bat.add(clR,clB);
+      for(const[g,c]of[[clR,0xe02020],[clB,0x111111]]){bx(g,0.05,0.035,0.06,0,0,0,lam(c));const w=bx(g,0.015,0.015,1.1,0,-0.25,-0.5,lam(c));w.rotation.x=0.45;g.visible=false;}
+      ud(bat,()=>bdBattLbl(b),()=>bdBatt(b));Object.assign(b.bp,{clR,clB});}
     else ud(res,()=>b.filled?'Kühlwasserbehälter (voll ✔)':hold==='bottle'?'💧 Wasser in den Kühlwasserbehälter schütten':'Kühlwasserbehälter leer – Wasserflasche aus deinem Kofferraum holen',
       ()=>{if(b.filled){msg('Der Behälter ist voll – jetzt Motorhaube schließen.');return;}if(hold!=='bottle'){msg('Dafür brauchst du eine Wasserflasche aus deinem Kofferraum.',2.5);return;}startPour('bdcool',b);});
     const hd=new THREE.Group();hd.position.set(0,topY+0.02,zh);m.add(hd);bx(hd,T.w*0.86,0.04,1.1,0,0.02,-0.55,lam(b.mesh.userData.col||0x9aa0a6));
-    ud(hd,()=>b.hood?(b.filled?'Motorhaube schließen':rough?'Motorhaube schließen (Motor stottert noch)':'Motorhaube schließen (Kühlwasser fehlt noch)'):'🔧 Motorhaube öffnen',()=>{b.hood=b.hood?0:1;AC&&tone(b.hood?180:240,AC.currentTime,0.12,'square',0.05,sfx);bdCheck(b);});
+    ud(hd,()=>b.hood?(b.filled?'Motorhaube schließen':batt?'Motorhaube schließen (Batterie noch leer)':rough?'Motorhaube schließen (Motor stottert noch)':'Motorhaube schließen (Kühlwasser fehlt noch)'):'🔧 Motorhaube öffnen',()=>{if(batt&&b.hood&&b.js>=1&&b.js<4){msg('🔌 Erst die Kabel abklemmen.',2);return;}b.hood=b.hood?0:1;AC&&tone(b.hood?180:240,AC.currentTime,0.12,'square',0.05,sfx);bdCheck(b);});
     Object.assign(b.bp,{eng,liq,hd});}
   else{const cy=b.type==='sprinter'?0.95:0.78,cz=T.len*0.3;
     const cg=new THREE.Group();cg.position.set(T.w/2+0.012,cy,cz);m.add(cg);bx(cg,0.02,0.14,0.15,0,0,0.075,lam(0x2a2d33));bx(m,0.01,0.1,0.1,T.w/2+0.004,cy,cz+0.08,blk);
@@ -2460,7 +2473,10 @@ function bdSetup(b){const T=VT[b.type],m=b.mesh,blk=lam(0x1d1f22),gray=lam(0x6a6
   // Besitzer zwischen Auto und Leitplanke
   const o=makeWalker([0x3b6ea5,0x8c3b3b,0x4a7a3a,0x6b4a8c,0x444444][b.k%5]);m.add(o);o.visible=true;if(o.userData.tag)o.userData.tag.visible=false;o.position.set(T.w/2+0.6,0,b.prob!=='fuel'?-T.len/2+0.9:T.len*0.1);o.rotation.y=Math.PI/2;
   const money=new THREE.Group();bx(money,0.1,0.012,0.06,0,0,0,lam(0x5aa55a));bx(money,0.1,0.012,0.06,0.01,0.012,0.01,lam(0x7cc27a));money.position.set(0,-0.66,-0.04);money.visible=false;o.userData.arms[1].add(money);
-  ud(o,()=>'🙋 Besitzer des Pannenautos',()=>msg(b.prob==='tire'?'🙋 „Reifen platt! Ich hab nicht mal einen Wagenheber dabei…“':b.prob==='cool'?'🙋 „Der Motor ist überhitzt – haben Sie vielleicht Wasser dabei?“':b.prob==='rough'?'🙋 „Der Motor stottert und ruckelt nur noch… Können Sie mal draufschauen?“':'🙋 „Mir ist der Sprit ausgegangen… Haben Sie einen Kanister?“',3));b.bp.own=o;b.bp.money=money;}
+  ud(o,()=>b.prob==='batt'&&(b.js|0)===0&&hold!=='jumper'?`🔌 ${pers(b).n}: Starthilfekabel nehmen`:b.prob==='batt'&&b.js===4?`🔌 Kabel an ${pers(b).n} zurückgeben`:`${pers(b).e} ${pers(b).n} (Besitzer)`,()=>{
+    if(b.prob==='batt'&&(b.js|0)===0&&hold!=='jumper'){if(hold){msg('Erst die Hände frei machen ('+HOLDN[hold]+' weglegen).',2.5);return;}hold='jumper';setCarry();msg(`🙋 ${pers(b).n}: „Kabel hab ich, nur kein zweites Auto. Ihre Motorhaube muss auch auf!“`,3.5);return;}
+    if(b.prob==='batt'&&b.js===4){if(hold==='jumper'){hold=null;setCarry();}b.js=5;msg(`🙋 ${pers(b).n}: „Danke, die Kabel nehm ich wieder.“ – jetzt noch die Motorhaube schließen.`,3);bdCheck(b);return;}
+    msg(`${pers(b).e} ${pers(b).n} – ${pers(b).d}: `+(b.prob==='batt'?'„Nichts geht mehr, nicht mal das Radio… Die Batterie ist wohl leer.“':b.prob==='tire'?'🙋 „Reifen platt! Ich hab nicht mal einen Wagenheber dabei…“':b.prob==='cool'?'🙋 „Der Motor ist überhitzt – haben Sie vielleicht Wasser dabei?“':b.prob==='rough'?'🙋 „Der Motor stottert und ruckelt nur noch… Können Sie mal draufschauen?“':'🙋 „Mir ist der Sprit ausgegangen… Haben Sie einen Kanister?“'),4);});b.bp.own=o;b.bp.money=money;}
 /* ---- Radwechsel-Einsatz: Wagenheber ansetzen → 5 Muttern lösen → Rad ab → Ersatzrad dran → 5 Muttern fest → Wagenheber runter ---- */
 const TIRE_STEP=['🔧 Wagenheber unter das platte Rad setzen','🪛 Radmuttern lösen (Akkuschrauber in die Hand, Rad anklicken)','🛞 Plattes Rad abnehmen (Hände frei)','🧳 Plattes Rad in den Kofferraum des Pannenautos legen','🛞 Ersatzrad aus dem Transporter anbringen','🪛 Radmuttern festziehen (Akkuschrauber in die Hand, Rad anklicken)','🔧 Wagenheber runterlassen und mitnehmen (Hände frei)','🧳 Kofferraum des Pannenautos schließen'];
 const TIRE_NEED=['jack','drill',null,'flatT','spare','drill',null,null];
@@ -2516,25 +2532,39 @@ function bdTire(b,ud){const m=b.mesh,ws=m.userData.wheels||[];let w=null;for(con
     if(b.ts===4){hold=null;setCarry();w.scale.x=b.tw0.sx;w.position.y=b.tw0.y;w.visible=true;nuts.visible=true;nuts.children.forEach(n=>n.visible=false);b.ts=5;AC&&tone(220,AC.currentTime,0.2,'triangle',0.06,sfx);msg('🛞 Ersatzrad sitzt. Jetzt mit dem Akkuschrauber die Muttern festziehen.',3);return;}
     if(b.ts===6){b.lift=0;jack.visible=false;hold='jack';setCarry();b.ts=7;msg(b.trunk?'🔧 Auto steht wieder. Wagenheber zurück in den Transporter – und den Kofferraum des Pannenautos schließen.':'🔧 Auto steht wieder. Wagenheber zurück in den Transporter legen.',3.5);bdCheck(b);}};
   for(const o of[hit,jack,w,nuts])ud(o,lbl,act);}
-function bdCheck(b){if(b.prob==='tire'){if(b.ts>=7&&!b.trunk&&b.thx==null){b.thx=0;msg('🙋 „Wahnsinn, vielen Dank! Das alte Rad pack ich selbst ein.“',2.5);}return;}if(b.filled&&b.thx==null&&(b.prob!=='fuel'?!b.hood:!b.cap&&!b.scr)){b.thx=0;msg('🙋 „Wahnsinn, vielen Dank!“',2.5);}}
+function bdCheck(b){if(b.prob==='tire'){if(b.ts>=7&&!b.trunk&&b.thx==null){b.thx=0;msg('🙋 „Wahnsinn, vielen Dank! Das alte Rad pack ich selbst ein.“',2.5);}return;}if(b.filled&&b.thx==null&&(b.prob!=='batt'||b.js>=5)&&(b.prob!=='fuel'?!b.hood:!b.cap&&!b.scr)){b.thx=0;msg('🙋 „Wahnsinn, vielen Dank!“',2.5);}}
+/* Starthilfe: Kabel vom Besitzer → Rot auf Plus, Schwarz auf Minus (eigenes Auto daneben, eigene Haube offen) → Kunde startet → abklemmen → Kabel zurück */
+function bdBattLbl(b){const j=b.js|0;return j===0?(hold==='jumper'?'🔴 Rote Klemme auf Plus (+) setzen':'🔋 Batterie leer – erst die Starthilfekabel vom Besitzer holen'):j===1?'⚫ Schwarze Klemme auf Minus (−) setzen':j===2?'🔋 Kunde startet…':j===3?'🔌 Kabel abklemmen (schwarz zuerst)':j===4?'Kabel dem Besitzer zurückgeben':'🔋 Batterie lädt ✔';}
+function bdBatt(b){const j=b.js|0,p=b.bp;
+  if(j===0){if(hold!=='jumper'){msg('🔋 Die Batterie ist leer. Der Besitzer hat Starthilfekabel – sprich ihn an.',2.5);return;}
+    if(Math.abs(P.s-b.s)>14||P.x<5){msg('🚗 Die Kabel sind zu kurz – park dein Auto direkt vor oder hinter dem Pannenauto auf dem Standstreifen.',3.5);return;}
+    if(!CS.hood){msg('🔧 Erst bei deinem eigenen Auto die Motorhaube öffnen – dort kommt das andere Kabelende dran.',3.5);return;}
+    b.js=1;p.clR.visible=true;click();msg('🔴 Rot auf Plus – bei beiden Autos. Jetzt Schwarz auf Minus.',2.5);return;}
+  if(j===1){b.js=2;p.clB.visible=true;click();msg('🙋 „Okay, ich versuch’s mal!“',2);
+    setTimeout(()=>{if(AC)for(let i=0;i<6;i++)tone(60+i*5,AC.currentTime+i*0.15,0.11,'sawtooth',0.06,sfx);},900);
+    setTimeout(()=>{b.filled=1;b.js=3;if(AC){tone(110,AC.currentTime,0.7,'sawtooth',0.07,sfx);tone(165,AC.currentTime+0.1,0.6,'square',0.04,sfx);}msg('🔋 Brumm! Der Motor läuft! Jetzt die Kabel abklemmen (schwarz zuerst).',3.5);},2300);return;}
+  if(j===2)return;
+  if(j===3){b.js=4;p.clR.visible=p.clB.visible=false;click();msg('🔌 Kabel ab. Gib sie dem Besitzer zurück und schließ die Motorhauben.',3);return;}
+  msg(j===4?'🔌 Die Kabel gehören dem Besitzer – gib sie ihm zurück.':'🔋 Batterie lädt wieder ✔',2);}
 const _bdv=new V3();
 function updateBdParts(dt){const t=performance.now()/1000;for(const b of breakdowns){const p=b.bp;if(!p||Math.abs(b.s-P.s)>250)continue;const k=Math.min(1,dt*5);
   if(b.prob==='tire'&&b.y0!=null){b.liftC+=(b.lift-b.liftC)*Math.min(1,dt*2.5);b.mesh.position.y=b.y0+b.liftC;if(p.jack)p.jack.position.y=-b.liftC;if(p.own)p.own.position.y=-b.liftC;if(p.lid)p.lid.rotation.x+=((b.trunk?-1.15:0)-p.lid.rotation.x)*k;}
   if(nutGui&&nutGui.b===b&&!foot.on)closeNutGui();
-  if(p.hd){p.hd.rotation.x+=((b.hood?0.95:0)-p.hd.rotation.x)*k;p.eng.visible=p.hd.rotation.x>0.15;const lv=b.filled||b.prob==='rough'?0.12:0.01;p.eng.position.x=b.prob==='rough'&&!b.filled?Math.sin(t*47)*0.006:0;p.liq.scale.y+=(lv-p.liq.scale.y)*k;p.liq.position.y=p.liq.scale.y/2;}
+  if(p.hd){p.hd.rotation.x+=((b.hood?0.95:0)-p.hd.rotation.x)*k;p.eng.visible=p.hd.rotation.x>0.15;const lv=b.filled||b.prob!=='cool'?0.12:0.01;p.eng.position.x=b.prob==='rough'&&!b.filled?Math.sin(t*47)*0.006:b.prob==='batt'&&b.filled?Math.sin(t*60)*0.002:0;p.liq.scale.y+=(lv-p.liq.scale.y)*k;p.liq.position.y=p.liq.scale.y/2;}
   if(p.cg){p.cg.rotation.y+=((b.cap?1.3:0)-p.cg.rotation.y)*k;const sg=p.sg;if(sg.userData.y0==null)sg.userData.y0=sg.position.y;sg.visible=b.cap||p.cg.rotation.y>0.2;
     sg.position.y+=((sg.userData.y0-(b.scr?0.11:0))-sg.position.y)*k;sg.rotation.x+=((b.scr?1.2:0)-sg.rotation.x)*k;}
   const o=p.own;if(!o||!o.visible)continue;const A=o.userData.arms;
   if(b.thx==null){o.rotation.y=Math.PI/2+Math.sin(t*0.6+b.k)*0.35;o.position.z+=Math.sin(t*0.9+b.k)*0.0015;A[0].rotation.x=Math.sin(t*1.3+b.k)*0.08;A[1].rotation.x=-Math.sin(t*1.1+b.k)*0.08;continue;}
   b.thx+=dt;camera.getWorldPosition(_bdv);b.mesh.worldToLocal(_bdv);const yaw=Math.atan2(-(_bdv.x-o.position.x),-(_bdv.z-o.position.z));o.rotation.y+=(yaw-o.rotation.y)*k;
   const up=b.thx>0.5&&b.thx<2.6;A[1].rotation.x+=((up?1.35:0)-A[1].rotation.x)*k;p.money.visible=b.thx>0.8&&b.thx<2.3;
-  if(b.thx>=2.3&&!b.paid){b.paid=1;if(b.prob==='tire'&&CS.spare&&hold!=='spare')cAct('back','spare');/* neues Ersatzrad liegt wieder im Transporter */const job=isJob()&&b===JOB.cur,n=job?jobPay():Math.round((90+Math.floor(Math.random()*411))*mult);save.points+=n;
-    if(job){const l0=jobLvl().l;save.jobDone=(save.jobDone||0)+1;JOB.cur=null;JOB.nextT=rnd(30,60);const l1=jobLvl().l;toast(`🦺 Einsatz erledigt! +${n} Münzen`);msg(`🦺 Einsatz abgeschlossen – der Kunde zahlt ${n} Münzen.`,3);
+  if(b.thx>=2.3&&!b.paid){b.paid=1;if(b.prob==='tire'&&CS.spare&&hold!=='spare')cAct('back','spare');/* neues Ersatzrad liegt wieder im Transporter */const job=isJob()&&b===JOB.cur,pp=pers(b),base=job?jobPay():Math.round((90+Math.floor(Math.random()*411))*mult),fast=job&&b.accT&&performance.now()-b.accT<240000,fb=fast?Math.round(base*0.2):0,n=Math.round(base*pp.f)+fb;save.points+=n;
+    if(job){const l0=jobLvl().l;save.jobDone=(save.jobDone||0)+1;JOB.cur=null;JOB.nextT=rnd(30,60);const l1=jobLvl().l;toast(`🦺 Einsatz erledigt! +${n} Münzen`+(fb?` (inkl. ⚡ ${fb} Schnell-Bonus)`:''));
+      msg(`${pp.e} ${pp.n}: ${pp.t} – Lohn ${Math.round(base*pp.f)}`+(pp.f>1?` (mit Trinkgeld)`:pp.f<1?' (knapp bei Kasse)':'')+(fb?` + ${fb} Schnell-Bonus`:'')+` = ${n} Münzen.`,4.5);
       if(l1>l0)setTimeout(()=>{toast(`⭐ Level ${l1}! Einsätze zahlen jetzt mehr.`,'#b38600');},2600);}
     else{toast(`🤝 „Danke!“ +${n} Münzen`);msg(`🤝 Pannenhilfe geleistet – der Fahrer gibt dir ${n} Münzen.`,3);}persist();
     if(AC)for(const d of[0,0.12])tone(1300+d*2000,AC.currentTime+d,0.08,'square',0.05,sfx);}
   if(b.thx>=3.6){o.visible=false;b.fixed=true;b.v=0;if(AC)for(const d of[0,0.22]){tone(392,AC.currentTime+d,0.13,'square',0.07,sfx);tone(494,AC.currentTime+d,0.13,'square',0.07,sfx);}}}}
-function bdLabel(b){if(b.fixed||b.thx!=null)return 'Läuft wieder – danke!';if(b.prob==='tire')return b.ts>=6?'Rad gewechselt ✔':'🛞 Panne: Reifen platt (hinten links) – '+(vanNow()&&isJob()?TIRE_STEP[b.ts|0]:'braucht Wagenheber, Akkuschrauber und Ersatzrad (Transporter im Pannendienst-Job)');if(b.prob==='rough')return b.filled?'⚙ Motor läuft wieder – Motorhaube schließen':'⚙ Panne: Motor stottert – Motorhaube öffnen, mit dem Hammer draufhauen';if(b.bp)return b.prob==='cool'?'🌡 Panne: Kühlwasser leer – vorne die Motorhaube öffnen':'⛽ Panne: Tank leer – hinten rechts den Tankdeckel öffnen';const need=b.prob==='cool'?'bottle':'can';if(!b.open)return b.prob==='cool'?'🌡 Panne: Motor überhitzt – Motorhaube öffnen':'⛽ Panne: Sprit leer – Tankdeckel öffnen';
+function bdLabel(b){if(b.fixed||b.thx!=null)return 'Läuft wieder – danke!';if(b.prob==='tire')return b.ts>=6?'Rad gewechselt ✔':'🛞 Panne: Reifen platt (hinten links) – '+(vanNow()&&isJob()?TIRE_STEP[b.ts|0]:'braucht Wagenheber, Akkuschrauber und Ersatzrad (Transporter im Pannendienst-Job)');if(b.prob==='batt')return b.filled?(b.js>=5?'🔋 Läuft wieder – Motorhaube schließen':'🔋 Motor läuft – Kabel abklemmen und zurückgeben'):'🔋 Panne: Batterie leer – Starthilfe: dein Auto davor, beide Motorhauben auf, Kabel vom Besitzer';if(b.prob==='rough')return b.filled?'⚙ Motor läuft wieder – Motorhaube schließen':'⚙ Panne: Motor stottert – Motorhaube öffnen, mit dem Hammer draufhauen';if(b.bp)return b.prob==='cool'?'🌡 Panne: Kühlwasser leer – vorne die Motorhaube öffnen':'⛽ Panne: Tank leer – hinten rechts den Tankdeckel öffnen';const need=b.prob==='cool'?'bottle':'can';if(!b.open)return b.prob==='cool'?'🌡 Panne: Motor überhitzt – Motorhaube öffnen':'⛽ Panne: Sprit leer – Tankdeckel öffnen';
   return (b.prob==='cool'?'🌡 Panne: Kühlwasser leer':'⛽ Panne: Sprit leer')+(hold===need?' – jetzt helfen!':b.prob==='cool'?' (Wasserflasche mitbringen)':' (Benzinkanister mitbringen)');}
 function helpBd(b){if(b.fixed||!foot.on)return;if(b.bp){msg(bdLabel(b),2.5);return;}if(!b.open){bdOpen(b,true);msg(b.prob==='cool'?'🔧 Motorhaube offen – jetzt Kühlwasser (Wasserflasche) einfüllen.':'⛽ Tankdeckel offen – jetzt mit dem Benzinkanister einfüllen.',3);return;}const need=b.prob==='cool'?'bottle':'can';if(hold!==need){msg('Dafür brauchst du '+(need==='can'?'einen Benzinkanister':'eine Wasserflasche')+' aus deinem Kofferraum.');return;}if(need==='can'&&!CS.canF){msg('⛽ Der Kanister ist leer – er wird an der Tankstelle mit aufgefüllt.',3);return;}startPour(need==='can'?'bdfuel':'bdcool',b);}
 function placeTri(){const lx=foot.x-Math.sin(look.y)*1.8,lz=foot.z-Math.cos(look.y)*1.8;hold=null;setCarry();cAct('place',P.s-lz,clamp(P.x+lx,RAIL_L+0.3,RAIL_R-0.3));msg('⚠ Warndreieck aufgestellt.',1.5);}
