@@ -189,9 +189,12 @@ setInterval(() => {
 const cleanCfg = c => (c && typeof c === 'object') ? { c: c.c !== false, p: fin(c.p) ? Math.max(0, Math.min(100, c.p)) : 10, q: c.q === '1' || c.q === '0' ? c.q : null } : { c: true, p: 10, q: null };
 
 const list = r =>[...r.players.values()].map(p => ({ id: p.id, name: p.name, mode: p.mode, ride: p.ride, seat: p.seat }));
+// Langsame/hängende Empfänger: nichts mehr nachschieben (sonst wächst der Speicher bis zum Absturz), bei Dauerstau trennen
 function bc(r, obj, except) {
   const s = JSON.stringify(obj);
-  for (const p of r.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s);
+  for (const p of r.players.values()) { if (p === except || p.ws.readyState !== 1) continue;
+    const b = p.ws.bufferedAmount; if (b > 8e6) { p.ws.terminate(); continue; } if (b > 1e6) continue;
+    try { p.ws.send(s); } catch {} }
 }
 const sendPlayers = r => bc(r, { t: 'players', list: list(r), host: r.host });
 function kickRiders(r, driverId) {
@@ -259,15 +262,24 @@ wss.on('connection', (ws, req) => {
       case 'traffic':
         break; // Verkehr kommt jetzt vom Server – Clients dürfen keinen eigenen schicken
       case 'tclr':
-        if (me.mode === 'drive' && fin(m.s)) room.world.clearNear(m.s);
+        // nur den Verkehr rund um die eigene Position räumen (nicht irgendwo bei anderen)
+        if (me.mode === 'drive' && fin(m.s) && me.st && Math.abs(m.s - me.st.s) < 300) room.world.clearNear(m.s);
         break;
       case 'st':
-        if (fin(m.s) && fin(m.x) && fin(m.v) && Math.abs(m.s) < 1e8 && Math.abs(m.x) < 500 && Math.abs(m.v) < 200) me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, t: Date.now() };
+        // ungültige Positionen/Autos werden gar nicht erst weitergeleitet; Name kommt vom Server (kein Fälschen)
+        if (!(fin(m.s) && fin(m.x) && fin(m.v) && Math.abs(m.s) < 1e8 && Math.abs(m.x) < 500 && Math.abs(m.v) < 200)) return;
+        if (!Array.isArray(m.car) || m.car.length > 8 || !m.car.every(x => typeof x === 'string' || fin(x))) return;
+        if (m.yaw != null && !fin(m.yaw)) return;
+        m.n = me.name;
+        me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, t: Date.now() };
         bc(room, m, me);
         break;
       case 'crash':
         if (fin(m.nudge)) room.world.nudge(m.nudge);
         if (fin(m.wreck)) room.world.wreck(m.wreck);
+        // Auto-bezogene Ereignisse gelten immer für das Auto, in dem der Absender wirklich sitzt
+        if ('car' in m) m.car = me.mode === 'ride' ? me.ride : me.id;
+        if ('n' in m) m.n = me.name;
         bc(room, m, me);
         break;
       case 'honk': case 'ph':
