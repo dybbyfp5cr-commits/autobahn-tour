@@ -2984,7 +2984,7 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
       if(Math.abs(P.yaw)>0.5){// falsch herum auf die Autobahn → Auto wird in Fahrtrichtung gedreht
         P.yaw-=Math.sign(P.yaw)*Math.min(Math.abs(P.yaw)-0.35,dt*2.5);if(P.v<0)P.v=0;P.v=Math.min(P.v,8);if(Math.abs(P.yaw)>1.6&&(!P.wrongT||performance.now()-P.wrongT>4000)){P.wrongT=performance.now();toast('↩ Falsche Richtung! Das Auto wird gedreht.','#b71c1c');}}
       else{let ty=(rampGuide()||0)+P.steer*clamp(9/Math.max(P.v,0.1),0.07,0.36);if(hb&&P.v>25)ty+=Math.sin(performance.now()/90)*0.025*(P.v/50);
-        P.yaw+=(ty-P.yaw)*Math.min(1,dt*10*grip);}}
+        P.yaw+=(ty-P.yaw)*Math.min(1,dt*(exterior&&exterior.userData.van?3.5:5)*grip);}}/* träger eindrehen: Heck zieht nach statt auszuschwenken */
     const pl=playerLane();if(pl!==P.lastLane){if(P.blink&&Math.sign(pl-P.lastLane)===P.blink)P.blinkOff=1.2;P.lastLane=pl;P.lcT=0;}P.lcT=(P.lcT||0)+dt;
     if(P.blinkOff>0){P.blinkOff-=dt;if(P.blinkOff<=0)P.blink=0;}P.brk=!!(br||hb);
     P.x+=(P.v*Math.sin(P.yaw)-ddcx(P.s)*P.v*P.v*0.6)*dt;
@@ -3052,7 +3052,7 @@ function drunkSway(){const D=Math.min(4,P.drunkV||0),F=P.alcFx||{};if(D<0.05&&!(
   camera.rotation.z+=Math.sin(t*0.8)*0.045*D*sw+(F.spin||0)*0.05*Math.sin(t*0.37);camera.rotation.y+=Math.sin(t*0.53)*0.035*D*sw;camera.rotation.x+=Math.sin(t*0.71+1)*0.012*D+(P.hicksK||0)*0.06
     -(F.tired||0)*0.05*Math.max(0,Math.sin(t*0.72))**6;}// müde: Kopf nickt kurz weg
 function render(dt){
-  {const L=1.25;/* Drehpunkt Hinterachse: nur die Vorderräder lenken, das Heck schwenkt nicht aus */placeOnRoad(rig,P.s+(Math.cos(P.yaw)-1)*L,P.x+Math.sin(P.yaw)*L,P.yaw);}steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
+  {const L=exterior&&exterior.userData.van?2.6:1.35;/* = Lage der Hinterachse (Transporter 2,6 m, PKW 1,35 m hinter der Mitte) *//* Drehpunkt Hinterachse: nur die Vorderräder lenken, das Heck schwenkt nicht aus */placeOnRoad(rig,P.s+(Math.cos(P.yaw)-1)*L,P.x+Math.sin(P.yaw)*L,P.yaw);}steerW.rotation.z=-P.steer*1.6;shake=Math.max(0,shake-dt*1.5);
   applyZoom();if(view==='ego'){const sh=shake*0.04;camera.position.set(EYE.x+rnd(-sh,sh),EYE.y+rnd(-sh,sh)+Math.sin(performance.now()/130)*0.002*(P.v/40),EYE.z);camera.rotation.set(look.p+drinkTilt,look.y*(1-drinkTilt*2),0);drunkSway();camFx();
     renderer.setRenderTarget(mirrorRT);renderer.render(scene,mirrorCam);
     frameNo++;const si=frameNo&1;renderer.setRenderTarget(sideRT[si]);renderer.render(scene,sideCams[si]);renderer.setRenderTarget(null);}
