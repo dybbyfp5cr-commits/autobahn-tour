@@ -23,6 +23,8 @@ const srv = http.createServer((req, res) => {
 // Limits gegen Überlastung: Nachrichtengröße, Verbindungen gesamt/pro IP, Anzahl Räume
 const MAX_CONN = 400, MAX_PER_IP = 10, MAX_ROOMS = 300;
 const wss = new WebSocketServer({ server: srv, maxPayload: 32 * 1024 });
+wss.on('error', e => console.error('wss error', e && e.message));
+srv.on('clientError', (e, sock) => { try { sock.destroy(); } catch {} }); // kaputte HTTP-Anfragen einfach verwerfen
 const rooms = new Map();
 const perIp = new Map();
 let nextId = 1;
@@ -205,19 +207,28 @@ wss.on('connection', (ws, req) => {
   let me = null, room = null;
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   if (wss.clients.size > MAX_CONN || (perIp.get(ip) || 0) >= MAX_PER_IP) { ws.close(1013, 'busy'); return; }
+  // fremde Webseiten dürfen sich nicht verbinden (eigene Seite, GitHub Pages und lokal bleiben erlaubt; ohne Origin = kein Browser)
+  { const o = String(req.headers.origin || ''); let h = ''; try { h = o ? new URL(o).hostname : ''; } catch {}
+    const own = String(req.headers.host || '').split(':')[0];
+    if (o && h !== own && !h.endsWith('.github.io') && h !== 'localhost' && h !== '127.0.0.1') { ws.close(1008, 'origin'); return; } }
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
   ws.isAlive = true;
   ws.on('pong', () => (ws.isAlive = true));
   ws.on('error', () => {});
   // Nachrichten-Bremse: normal ~20–40/s; Spitzen werden verworfen, Dauerflut trennt
-  let tok = 200, last = Date.now(), over = 0, overT = Date.now();
+  // + Datenmengen-Bremse: normal ~6–10 KB/s und < 1 KB je Nachricht; erlaubt 100 KB/s (Spitze 300 KB), damit niemand
+  //   mit großen Nachrichten (die an alle im Raum weitergehen) die Leitung des Servers verstopft
+  let tok = 200, last = Date.now(), over = 0, overT = Date.now(), tokB = 300000;
 
   ws.on('message', raw => {
-    const now = Date.now(); tok = Math.min(200, tok + (now - last) * 0.12); last = now;
+    const now = Date.now(); tok = Math.min(200, tok + (now - last) * 0.12); tokB = Math.min(300000, tokB + (now - last) * 100); last = now;
     if (now - overT > 10000) { over = 0; overT = now; }
-    if (tok < 1) { if (++over > 500) ws.terminate(); return; }
-    tok--;
+    const len = raw && raw.length || 0;
+    if (tok < 1 || len > tokB) { if (++over > 500) ws.terminate(); return; }
+    tok--; tokB -= len;
     let m; try { m = JSON.parse(raw); } catch { return; }
+    // Nachrichten, die an den ganzen Raum gehen, dürfen nicht riesig sein (normal < 1 KB)
+    if (len > 8192 && m && (m.t === 'st' || m.t === 'crash' || m.t === 'ph' || m.t === 'honk')) return;
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string') return;
     try { handle(m); } catch (e) { console.error('msg error', e && e.message); }
   });
