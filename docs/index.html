@@ -974,7 +974,7 @@ const egoBeam=new THREE.SpotLight(0xfff0d0,0,80,0.42,0.6,1);egoBeam.position.set
 // Lenkstockhebel wie im echten Auto: rechts Scheibenwischer, links Blinker (hoch = rechts, runter = links, Mitte = aus; Spitze = Lichthupe)
 function stalkIcon(draw){const t=canvasTex(64,64),c=t.ctx;c.fillStyle='#24262b';c.fillRect(0,0,64,64);c.fillStyle='#fff';c.strokeStyle='#fff';c.lineWidth=4;c.lineCap='round';draw(c);return new THREE.MeshBasicMaterial({map:t.tex});}
 /* Wischerhebel wie der Blinkerhebel: Ruhestellung = Aus, jede Stufe ein Stück höher (Automatik → Normal → Schnell) */
-var wiperStalk=(()=>{const g=new THREE.Group();g.position.set(-0.33,1.0,-0.44);interior.add(g);const arm=new THREE.Group();g.add(arm);
+var wiperStalk=(()=>{const g=new THREE.Group();g.position.set(-0.33,0.94,-0.44);/* tiefer als das Handy im Halter (y 1.09), damit es frei bleibt */interior.add(g);const arm=new THREE.Group();g.add(arm);
   const m=bx(arm,0.26,0.034,0.034,0.13,0,0,lam(0x5a5f68));
   const ic=new THREE.Mesh(new THREE.PlaneGeometry(0.05,0.05),stalkIcon(c=>{c.beginPath();c.moveTo(6,44);c.lineTo(12,14);c.lineTo(52,14);c.lineTo(58,44);c.closePath();c.stroke();/* Scheibe */
     c.beginPath();c.moveTo(32,44);c.lineTo(18,22);c.stroke();/* Wischerarm */c.fillStyle='#7fc8ff';for(const x of[24,32,40]){c.beginPath();c.arc(x,54,3,0,7);c.fill();}}));
@@ -984,7 +984,7 @@ var wiperStalk=(()=>{const g=new THREE.Group();g.position.set(-0.33,1.0,-0.44);i
     h.userData={label:()=>d>0?(WEA.mode<3?`⬆ Wischer höher: ${WIPN[WEA.mode+1]}`:'Wischer schon auf Schnell'):(WEA.mode>0?`⬇ Wischer tiefer: ${WIPN[WEA.mode-1]}`:'Wischer ist aus'),fn:()=>act('wiper',d)};clickables.push(h);};
   z(0.036,1);z(-0.036,-1);for(const o of[m,ic]){o.userData={label:lbl,fn:()=>act('wiper',0)};clickables.push(o);}
   return arm;})();
-function updateWiperStalk(dt){const t=[0,0.1,0.2,0.3][WEA.mode|0]||0;wiperStalk.rotation.z+=(t-wiperStalk.rotation.z)*Math.min(1,dt*14);}
+function updateWiperStalk(dt){const t=[0,0.06,0.12,0.18][WEA.mode|0]||0;wiperStalk.rotation.z+=(t-wiperStalk.rotation.z)*Math.min(1,dt*14);}
 var blinkStalk=(()=>{const g=new THREE.Group();g.position.set(-0.45,1.0,-0.44);interior.add(g);const arm=new THREE.Group();g.add(arm);
   const dark=lam(0x5a5f68),m=bx(arm,0.26,0.032,0.032,-0.13,0,0,dark);
   const ic=new THREE.Mesh(new THREE.PlaneGeometry(0.05,0.05),stalkIcon(c=>{c.font='bold 26px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#3fdc5a';c.fillText('⇧',18,18);c.fillText('⇩',18,46);c.fillStyle='#fff';c.font='bold 18px sans-serif';c.fillText('R',46,18);c.fillText('L',46,46);}));
