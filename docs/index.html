@@ -1825,7 +1825,7 @@ let zoom=1;
 cvs.addEventListener('wheel',e=>{if(view==='third')tp.dist=clamp(tp.dist+e.deltaY*0.01,4,18);else if(view==='ego')zoom=clamp(zoom*(e.deltaY>0?0.87:1.15),1,5);},{passive:true});
 function applyZoom(){const f=view==='ego'?72/zoom:72;if(Math.abs(camera.fov-f)>0.01){camera.fov+= (f-camera.fov)*0.25;camera.updateProjectionMatrix();}}
 const tpOffset=()=>new V3(Math.sin(tp.yaw)*Math.cos(tp.pitch)*tp.dist,1+Math.sin(tp.pitch)*tp.dist,Math.cos(tp.yaw)*Math.cos(tp.pitch)*tp.dist);
-document.addEventListener('pointerlockchange',()=>{if(!locked()&&state==='play'&&!PH.open&&!UIOPT)pause();if(locked()&&PH.open)closePhone(true);});
+document.addEventListener('pointerlockchange',()=>{if(!locked()&&state==='play'&&!PH.open&&!UIOPT&&!nutGui&&performance.now()-nutClosedT>800)pause();if(locked()&&PH.open)closePhone(true);});
 function updateTip(){const tip=$('tip');updateTouchUI();if(TOUCH){tip.style.display='none';return;}const show=state==='play'&&(view==='ego'||view==='foot')&&locked();$('cross').style.display=show?'block':'none';
   const o=show?pickCenter():null;if(o){const l=o.userData.label;tip.textContent=typeof l==='function'?l():l;tip.style.display='block';$('cross').style.background='#ffd75e';}else{tip.style.display='none';$('cross').style.background='#fffc';}
   if(state==='play'&&!locked()){tip.textContent='Klick ins Bild, um dich mit der Maus umzusehen';tip.style.display='block';}}
@@ -2482,8 +2482,8 @@ const TIRE_STEP=['🔧 Wagenheber unter das platte Rad setzen','🪛 Radmuttern 
 const TIRE_NEED=['jack','drill',null,'flatT','spare','drill',null,null];
 function drillSnd(){if(!AC)return;const n=AC.currentTime;tone(620,n,0.35,'sawtooth',0.035,sfx);tone(720,n+0.04,0.3,'sawtooth',0.025,sfx);}
 /* großes Radmuttern-Fenster: jede Mutter einzeln mit dem Akkuschrauber lösen bzw. festziehen */
-let nutGui=null;
-function closeNutGui(){if(nutGui){nutGui.el.remove();nutGui=null;}}
+var nutGui=null,nutClosedT=0;/* solange das Fenster offen ist (und kurz danach) kein Pausenmenü bei freier Maus */
+function closeNutGui(){if(nutGui){nutGui.el.remove();nutGui=null;nutClosedT=performance.now();}}
 function openNutGui(b,tight){closeNutGui();if(locked())document.exitPointerLock();
   const el=document.createElement('div');el.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;background:#1c1f24ee;border:2px solid #f2b705;border-radius:16px;padding:14px 18px;color:#fff;font:15px sans-serif;text-align:center;box-shadow:0 8px 30px #000a;user-select:none';
   const R=110,nuts=[0,1,2,3,4].map(i=>{const a=-Math.PI/2+i/5*Math.PI*2;return[150+Math.cos(a)*48,150+Math.sin(a)*48];});
@@ -2491,6 +2491,7 @@ function openNutGui(b,tight){closeNutGui();if(locked())document.exitPointerLock(
     <svg width="300" height="300" viewBox="0 0 300 300"><circle cx="150" cy="150" r="${R+30}" fill="#151515"/><circle cx="150" cy="150" r="${R+18}" fill="#222" stroke="#333" stroke-width="6" stroke-dasharray="10 8"/><circle cx="150" cy="150" r="${R-12}" fill="#9aa0a8"/><circle cx="150" cy="150" r="${R-30}" fill="#7d838b"/><circle cx="150" cy="150" r="20" fill="#5d636b"/>
     ${nuts.map(([x,y],i)=>`<g class="nut" data-i="${i}" style="cursor:pointer;transform-origin:${x}px ${y}px;transition:transform .55s ease,opacity .3s"><circle cx="${x}" cy="${y}" r="17" fill="transparent"/><polygon points="${[0,1,2,3,4,5].map(k=>{const a=k/6*Math.PI*2;return(x+Math.cos(a)*13).toFixed(1)+','+(y+Math.sin(a)*13).toFixed(1);}).join(' ')}" fill="${tight?'none':'#d8dde2'}" stroke="${tight?'#f2b705':'#555'}" stroke-width="${tight?2:1.5}" stroke-dasharray="${tight?'4 3':''}"/><circle cx="${x}" cy="${y}" r="4" fill="${tight?'#f2b705':'#888'}"/></g>`).join('')}</svg>
     <div><button id="ngX" style="margin-top:6px;padding:6px 16px;border-radius:8px;border:0;background:#444;color:#fff;font:bold 14px sans-serif;cursor:pointer">✕ Schließen</button></div>`;
+  for(const ev of['click','mousedown','mouseup','pointerdown'])el.addEventListener(ev,e=>e.stopPropagation());/* Klicks im Fenster nicht ans Spiel (Maus-Fang) weitergeben */
   document.body.appendChild(el);nutGui={el,b,tight,done:new Set(),busy:false};
   el.querySelector('#ngX').onclick=()=>closeNutGui();
   el.querySelectorAll('.nut').forEach(g=>g.onclick=()=>{const G=nutGui;if(!G||G.busy)return;const i=+g.dataset.i;if(G.done.has(i))return;
