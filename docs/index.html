@@ -1417,7 +1417,7 @@ function onNet(m){
       if(m.hvsay){if(m.car===carId()&&NET.mode!=='choose'){toast(m.hvsay,'#8a6d00');msg(m.hvsay,3);}break;}
       if(m.pen!=null){if(m.car===carId()&&NET.mode!=='choose'){if(m.pen===-1)penAt=-1;else flyPen(m.from_s,m.to_s,m.land);}break;}
       if(m.bseat!=null){if(m.car===carId()){seatBelts[m.bseat]=m.bon;seatHands[m.bseat]=m.hand||'';}const rr=NET.remotes.get(m.car);if(rr){rr.belts=rr.belts||{};rr.belts[m.bseat]=m.bon;rr.hands=rr.hands||{};rr.hands[m.bseat]=m.hand||'';}break;}
-      if(m.unbelt!=null){if(m.unbelt===NET.id&&P.belt&&!meOut){P.belt=false;P.beltT=0;sendBelt();AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
+      if(m.unbelt!=null){if(m.unbelt===NET.id&&m.car===carId()&&P.belt&&!meOut){P.belt=false;P.beltT=0;sendBelt();AC&&tone(440,AC.currentTime,0.08,'square',0.06,sfx);msg('😱 '+pname(m.from)+' hat dich abgeschnallt! (G = wieder anschnallen)',3);}break;}
       if(m.gl!=null){if(m.car===carId()){glassesBy=m.gl?m.from:null;glassesM.visible=!glassesOn&&!glassesBy;}break;}
       if(m.nudge!=null){if(SIMT()){const o=traffic.find(v=>v.active&&v.id===m.nudge);if(o)nudge(o,false);}break;}
       if(m.wreck!=null){if(SIMT()){const o=traffic.find(v=>v.active&&v.id===m.wreck);if(o)wreckVeh(o);}break;}
@@ -1436,7 +1436,7 @@ function remoteHorn(m){if(!AC)return;const old=NET.horns.get(m.from);if(old){hor
   const r=NET.remotes.get(m.from);let vol=0.16;if(!(NET.mode==='ride'&&NET.ride===m.from)){if(!r)return;vol=0.18*clamp(1-Math.abs(r.s-P.s)/200,0,1);if(vol<0.01)return;}
   NET.horns.set(m.from,hornOn(m.f||[400,500],vol,sfx));setTimeout(()=>{const h=NET.horns.get(m.from);if(h){hornOff(h);NET.horns.delete(m.from);}},4000);}
 function getRemote(id){let r=NET.remotes.get(id);if(!r){r={id,type:'car',len:4.6,w:1.85,active:true,s:0,x:0,xT:0,yaw:0,yawT:0,v:0,steer:0,es:0,al:1,win:[0,0,0,0],lock:0,heat:[0,0],ra:[1,0,0.35],key:'',mesh:null,fresh:true,last:0};NET.remotes.set(id,r);}return r;}
-function handleState(m){const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode!=='drive')return;const r=getRemote(m.from),key=(m.car||[]).join()+m.n;
+function handleState(m){if(!Array.isArray(m.car)||!Number.isFinite(m.s)||!Number.isFinite(m.x)||!Number.isFinite(m.v))return;/* kaputte Daten ignorieren */const p=NET.players.find(q=>q.id===m.from);if(!p||p.mode!=='drive')return;const r=getRemote(m.from),key=(m.car||[]).join()+m.n;
   if(key!==r.key){r.key=key;r.car=m.car;if(r.mesh)scene.remove(r.mesh);const rj=m.car[3]==='job',rc=rj?JOB_COL:(COLORS[m.car[1]]||COLORS.c_silber)[2];
     r.mesh=makeVehicleMesh('car',rc,(RIMS[m.car[2]]||RIMS.r_stahl)[2],m.car[0],undefined,true);if(rj)jobDeco(r.mesh,false);buildRemoteParts(r,m.car[0],rc);
     const tag=nameTag(m.n||'Fahrer',rj);tag.position.y=2.4;r.mesh.add(tag);scene.add(r.mesh);if(NET.mode==='ride'&&NET.ride===r.id)buildCarMesh(r.car);}
@@ -2730,7 +2730,7 @@ function prank(kind,seat){const now=performance.now(),cd=(prankCd[kind]||0)-now;
   prankCd[kind]=now+10000;send({t:'crash',prank:kind,to:id,car:carId()});
   msg(kind==='eyes'?'🙈 Du hältst '+pname(id)+' die Augen zu!':kind==='slap'?'👋 Du klatschst '+pname(id)+' eine!':'🫨 Du rüttelst am Sitz von '+pname(id)+'!',2);
   if(AC)noise(AC.currentTime,0.08,kind==='slap'?0.6:0.2,2500,sfx);}
-function onPrank(m){if(m.to!==NET.id)return;const n=pname(m.from);
+function onPrank(m){if(m.to!==NET.id||m.car!==carId())return;/* nur Streiche aus dem eigenen Auto */const n=pname(m.from);
   if(m.prank==='eyes'){P.eyesT=2;msg('🙈 '+n+' hält dir die Augen zu!',2);}
   else if(m.prank==='slap'){P.slapY=0.55;shake=Math.max(shake,0.6);P.hurtT=Math.max(P.hurtT||0,1.5);AC&&noise(AC.currentTime,0.1,0.7,2500,sfx);msg('👋 AUA! '+n+' hat dir eine geklatscht!',2.2);
     addNews(`Ohrfeige während der Fahrt: ${n} schlägt ${save.name||'den Fahrer'} auf den Kopf`,true);}
@@ -3224,7 +3224,7 @@ function updateCartHud(){let d=$('cartHud');if(!d){d=document.createElement('div
   d.innerHTML='<b>🛒 Korb</b><br>'+TK.cart.map(f=>`· ${esc(f[0])} <span style="opacity:.7">${f[1]}</span>`).join('<br>')+`<br><b>Summe ${sum}</b> · an der Kasse zahlen<br><span style="opacity:.7">I = Inventar (zurücklegen)</span>`;d.style.display='block';}
 function eatHeld(){if(eatT>=0)return;eatT=0;const fi=HOLDF;if(AC){const n=AC.currentTime;for(let i=0;i<4;i++)noise(n+i*0.22,0.1,0.08,1500,sfx);}
   send({t:'crash',eat:fi,car:carId(),n:save.name||'Jemand'});setTimeout(()=>{if(hold==='food'){hold=null;setCarry();}eatT=-1;carryG.position.set(0.28,-0.28,-0.55);eatFood(FOOD[fi]);},1100);}
-function onEat(m){const w=walkers.get(m.from);if(w){w.eatT=1.4;w.hf=m.eat;}if(m.car===carId()&&NET.mode!=='choose')msg(`😋 ${m.n} isst ${FOOD[m.eat][0]}.`,2.5);}
+function onEat(m){if(!FOOD[m.eat])return;const w=walkers.get(m.from);if(w){w.eatT=1.4;w.hf=m.eat;}if(m.car===carId()&&NET.mode!=='choose')msg(`😋 ${m.n} isst ${FOOD[m.eat][0]}.`,2.5);}
 function walkerFood(w){const a=w.g.userData.arms[1];if(!w.fm){w.fm=new THREE.Group();w.fm.position.set(0,-0.7,-0.06);a.add(w.fm);}const on=w.hf>=0&&w.hf!=null;w.fm.visible=on;if(on&&w.fm.userData.fi!==w.hf){w.fm.clear();w.fm.add(makeFood(w.hf));w.fm.userData.fi=w.hf;}
   if(w.eatT>0){w.eatT-=1/60;a.rotation.x=-2.4+Math.sin(performance.now()/90)*0.15;a.rotation.z=0.35;if(w.eatT<=0&&!w.keep)w.hf=-1;}else if(on){a.rotation.x=-0.6;a.rotation.z=0;}}
 // ================= TANKEN MIT ZAPFHAHN =================
