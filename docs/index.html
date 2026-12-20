@@ -1706,7 +1706,10 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
       for(const o of traffic)if(o.active&&Math.abs(o.x-c.x)<(o.w+c.w)/2&&o.s>c.s){const q=o.s-c.s-(o.len+c.len)/2;if(q<6){c.v=Math.min(c.v,o.v+q*0.5);c.lcT=0;}}
       c.v=Math.max(0,c.v);
       dn=Math.min(dn,Math.abs(d));if(Math.abs(d)>1200)c.s=P.s-300;}
-    c.s+=c.v*dt;c.yaw+=(clamp(Math.atan2((c.x-ox)/Math.max(dt,1e-3),Math.max(c.v,3)),-0.4,0.4)-c.yaw)*Math.min(1,dt*6);
+    const sb=c.s;c.s+=c.v*dt;
+    /* Sicherung: ein Verfolger fährt nie auf dich auf (Notbremsung) */
+    if(c.chase&&Math.abs(c.x-P.x)<2.2&&sb<P.s&&c.s>P.s-(P.len+c.len)/2-1.2){c.s=P.s-(P.len+c.len)/2-1.2;c.v=Math.min(c.v,Math.max(0,P.v));}
+    c.yaw+=(clamp(Math.atan2((c.x-ox)/Math.max(dt,1e-3),Math.max(c.v,3)),-0.4,0.4)-c.yaw)*Math.min(1,dt*6);
     placeOnRoad(c.mesh,c.s,c.x,c.yaw);setLights(c.mesh,c.brk,0);}
   if(POL.chase){polSiren(dt,dn);
     /* Anhalten → Kontrolle (bis 2 ★) bzw. Festnahme (ab 3 ★) */
