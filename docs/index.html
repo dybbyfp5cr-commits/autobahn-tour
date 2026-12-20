@@ -829,9 +829,12 @@ function makeVanBody(g,W,cm,dark,glass){const VZ=3.5,FY=0.5,TOP=2.36,inner=new T
     bx(g,0.025,1.0,0.025,mx,FY+0.76,3.28,wood);bx(g,0.025,0.03,0.12,mx,FY+1.27,3.28,clip);bx(g,0.02,0.34,0.25,mx,FY+0.19,3.28,lam(0x6e747c));
     for(const z of[2.95,3.28])bx(g,0.05,0.03,0.06,hw-0.07,FY+1.1,z,clip);}
   /* Hecktüren */
-  const dh=TOP-0.12-FY-0.02,wings=[-1,1].map(sd=>{const d=new THREE.Group();d.position.set(sd*(hw-0.08),0,VZ+0.01);g.add(d);
-    bx(d,hw-0.08,dh,0.04,-sd*(hw-0.08)/2,FY+0.02+dh/2,0,cm);bx(d,hw-0.3,0.45,0.045,-sd*(hw-0.08)/2,FY+dh-0.4,0,glass);bx(d,0.04,0.14,0.03,-sd*(hw-0.16),FY+0.9,0.03,lam(0x222222));
-    bx(d,hw-0.12,dh-0.1,0.02,-sd*(hw-0.08)/2,FY+0.02+dh/2,-0.03,inner);return d;});
+  /* Türblatt als Rahmen um ein echtes Fensterloch, Scheibe durchsichtig (man sieht in den Laderaum und die Heck-Warnleuchten dahinter) */
+  const dh=TOP-0.12-FY-0.02,hgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false}),
+    frame=(d,cx,w,y0,h,z,th,m,ww,wy,wh)=>{const y1=y0+h,sw=(w-ww)/2;bx(d,w,wy-wh/2-y0,th,cx,(y0+wy-wh/2)/2,z,m);bx(d,w,y1-(wy+wh/2),th,cx,(wy+wh/2+y1)/2,z,m);for(const s of[-1,1])bx(d,sw,wh,th,cx+s*(ww/2+sw/2),wy,z,m);},
+    wings=[-1,1].map(sd=>{const d=new THREE.Group();d.position.set(sd*(hw-0.08),0,VZ+0.01);g.add(d);const cx=-sd*(hw-0.08)/2,wwin=hw-0.3,wyc=FY+dh-0.4;
+    frame(d,cx,hw-0.08,FY+0.02,dh,0,0.04,cm,wwin,wyc,0.45);bx(d,wwin,0.45,0.01,cx,wyc,0,hgl);bx(d,0.04,0.14,0.03,-sd*(hw-0.16),FY+0.9,0.03,lam(0x222222));
+    frame(d,cx,hw-0.12,FY+0.07,dh-0.1,-0.03,0.02,inner,wwin,wyc,0.45);return d;});
   /* Schiebetür */
   const sl=new THREE.Group();sl.position.set(hw+0.012,0,(S0+S1)/2);g.add(sl);const sh=2.2-FY;
   bx(sl,0.04,sh,S1-S0,0,FY+sh/2,0,cm);bx(sl,0.045,0.5,S1-S0-0.3,0.003,1.75,0,glass);bx(sl,0.03,0.04,0.2,0.03,1.1,-(S1-S0)/2+0.15,lam(0x222222));bx(sl,0.02,sh-0.1,S1-S0-0.1,-0.03,FY+sh/2,0,inner);
@@ -1285,7 +1288,7 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
 function buildCarMesh(car){if(exterior)rig.remove(exterior);const job=car[3]==='job',col=job?JOB_COL:(COLORS[car[1]]||COLORS.c_silber)[2],rim=(RIMS[car[2]]||RIMS.r_stahl)[2];
   exterior=makeVehicleMesh('car',col,rim,car[0],undefined,true);if(job)jobDeco(exterior,true,car[5]);setLayer(exterior,2);rig.add(exterior);hood.material=lam(col);buildParts(car[0],col);syncJobBtns();}
 /* Warnlicht-Ausstattung der Job-Autos: Kombi 1 Platz (Dach), Transporter 2 (vorne/hinten) + je 2 Frontblitzer */
-const JLIGHTS={dome:['Rundumleuchte',0,'Klassische orange Drehleuchte'],dbl:['Doppel-Rundumleuchte',300,'Zwei Drehleuchten auf einer Leiste'],bar:['Warnbalken',450,'Breiter Balken, die Enden blinken abwechselnd'],led:['LED-Flachbalken',700,'Flach mit Lauflicht']},FB_P=250,RB_P=200;
+const JLIGHTS={dome:['Rundumleuchte',0,'Klassische orange Drehleuchte'],dbl:['Doppel-Rundumleuchte',300,'Zwei Drehleuchten auf einer Leiste'],bar:['Warnbalken',450,'Breiter Balken, die Enden blinken abwechselnd'],led:['LED-Flachbalken',700,'Flach, blitzt außen und innen im Wechsel']},FB_P=250,RB_P=200;
 const jlSlots=id=>(JCARS[id]||{}).base==='van'?[['f','vorne'],['b','hinten']]:[['r','Dach']];
 function jlGet(id){const d=(JCARS[id]||{}).base==='van'?{f:'bar',b:'bar',fb:0}:{r:'dome',fb:0};return Object.assign(d,(save.jl||{})[id]||{});}
 const jlOwn=t=>!JLIGHTS[t][1]||!!(save.jlOwn||{})[t]||(t==='bar'&&!!save.jown?.jvan);
@@ -1319,7 +1322,8 @@ function jobDeco(g,own,lcfg){if(!stripeTex){const c=document.createElement('canv
     for(const s of[-1,1]){const f=new THREE.Group();f.position.set(s*0.48,vn?0.7:0.5,zf);g.add(f);bx(f,0.14,0.05,0.03,0,0,0,fm);spr(f,0,0,0.9,{strobe:s});}}
   /* Heck-Warnleuchten: 2 gelbe Kreise hinten, blinken gemeinsam 0,5 s an / 0,3 s aus */
   let rm=null;if((vn?lc[3]:lc[2])==='1'){const zb=new THREE.Box3().setFromObject(g).max.z+0.012;rm=new THREE.MeshLambertMaterial({color:0xffc400,emissive:0xffb000,emissiveIntensity:0.15});
-    for(const s of[-1,1]){const f=new THREE.Group();f.position.set(s*(vn?0.6:0.36),vn?2.02:0.82,zb);g.add(f);const ring=new THREE.Mesh(new THREE.CircleGeometry(0.13,24),lam(0x1d1f22));f.add(ring);const d=new THREE.Mesh(new THREE.CircleGeometry(0.105,24),rm);d.position.z=0.003;f.add(d);spr(f,0,0,1.2,{rear:1}).position.z=0.05;}}
+    /* Transporter: innen im Laderaum hinter den Heckscheiben, an der Decke abgehängt – bleiben bei offenen Türen an ihrem Platz und warnen weiter nach hinten */
+    for(const s of[-1,1]){const f=new THREE.Group();f.position.set(s*(vn?0.42:0.36),vn?1.82:0.82,vn?3.36:zb);g.add(f);if(vn){bx(f,0.03,0.4,0.03,0,0.33,-0.03,lam(0x222428));bx(f,0.3,0.03,0.06,0,0.53,-0.03,lam(0x222428));}const ring=new THREE.Mesh(new THREE.CircleGeometry(0.13,24),lam(0x1d1f22));f.add(ring);const d=new THREE.Mesh(new THREE.CircleGeometry(0.105,24),rm);d.position.z=0.003;f.add(d);spr(f,0,0,1.2,{rear:1}).position.z=0.05;}}
   // Arbeitsscheinwerfer vorne am Dach
   const wlm=new THREE.MeshLambertMaterial({color:0xdddddd,emissive:0xffffff,emissiveIntensity:0});const wl=new THREE.Group();wl.position.set(0,vn?2.0:1.69,vn?-0.9:-0.78);g.add(wl);
   bx(wl,0.26,0.07,0.06,0,0,0,lam(0x222428));bx(wl,0.22,0.05,0.01,0,0,-0.032,wlm);
@@ -1327,8 +1331,10 @@ function jobDeco(g,own,lcfg){if(!stripeTex){const c=document.createElement('canv
   g.userData.job={dm,rots,beams,wlm,spot,rm};}
 function updateJobFx(dt){const t=performance.now()/1000;
   const fx=(g,cs)=>{const j=g&&g.userData.job;if(!j)return;const on=!!(cs&&cs.bc),w=!!(cs&&cs.wl);j.rots.forEach((r,i)=>r.rotation.y=t*7+i*1.3);const ph=Math.floor(t*5)%2===0,run=Math.floor(t*8)%4,sf=(t*1.6)%1,sOn=((sf*20)|0)%2===0;
+    /* LED-Balken symmetrisch (kein Richtungs-Lauflicht): außen doppelt blitzen, dann innen doppelt */
+    const lp=(t*1.6)%1,ledO=lp<0.07||(lp>0.13&&lp<0.2),ledI=(lp>0.5&&lp<0.57)||(lp>0.63&&lp<0.7);
     const rOn=on&&(t%0.8)<0.5;if(j.rm)j.rm.emissiveIntensity=rOn?1:0.15;
-    j.beams.forEach(b=>{const u=b.userData;b.visible=on&&(u.rear?rOn:u.run!=null?u.run===run:u.strobe?(u.strobe<0?sf<0.3:sf>=0.5&&sf<0.8)&&sOn:(!u.alt||(u.alt>0)===ph));});j.dm.emissiveIntensity=on?0.6+0.4*Math.abs(Math.sin(t*7)):0.1;
+    j.beams.forEach(b=>{const u=b.userData;b.visible=on&&(u.rear?rOn:u.run!=null?(u.run===0||u.run===3?ledO:ledI):u.strobe?(u.strobe<0?sf<0.3:sf>=0.5&&sf<0.8)&&sOn:(!u.alt||(u.alt>0)===ph));});j.dm.emissiveIntensity=on?0.6+0.4*Math.abs(Math.sin(t*7)):0.1;
     j.wlm.emissiveIntensity=w?1:0;if(j.spot)j.spot.intensity=w?60:0;};
   if(NET.mode!=='choose')fx(exterior,CS);for(const r of NET.remotes.values())if(r.mesh&&r.car&&r.car[3]==='job')fx(r.mesh,r.cs);
   for(const[b,k]of[[jobBtn.bc,'bc'],[jobBtn.wl,'wl']])if(b)b.material.emissive.setHex(CS[k]?(k==='bc'?0xff8a00:0xffffff):0);}
