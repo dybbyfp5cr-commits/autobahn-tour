@@ -228,7 +228,18 @@ if(SERVER_URL)fetch(SERVER_URL+'/health',{mode:'no-cors'}).catch(()=>{}); // Ser
 
 // ================= SPEICHERSTAND & SHOP-DATEN =================
 const KEY='autobahn_tour_v1';
-const CARS={kombi:{name:'Kombi „Familia“',price:0,vmax:190,acc:3.6},sport:{name:'Sportcoupé „Blitz“',price:2500,vmax:260,acc:6.2}};
+const CARS={kombi:{name:'Kombi „Familia“',price:0,vmax:190,acc:3.6,d:'Viel Platz, langer Dachabschluss'},
+  kompakt:{name:'Kleinwagen „Floh“',price:1200,vmax:170,acc:3.3,tf:0.8,d:'Kurzes Heck, Dach in Kontrastfarbe'},
+  sport:{name:'Sportcoupé „Blitz“',price:2500,vmax:260,acc:6.2,tf:1.5,d:'Flach und schnell'},
+  suv:{name:'SUV „Bergfex“',price:3200,vmax:200,acc:4.0,tf:1.2,d:'Hoch, große Räder, Dachreling, Reserverad hinten'},
+  cabrio:{name:'Cabrio „Sonnenschein“',price:4200,vmax:220,acc:4.8,tf:1.3,d:'Offen – kein Dach, Verdeck hinten eingeklappt'},
+  business:{name:'Limousine „Präsident“',price:5800,vmax:240,acc:5.0,tf:1.4,d:'Chromleisten, getönte Scheiben hinten'},
+  muscle:{name:'Muscle-Car „Donner“',price:6500,vmax:250,acc:6.8,tf:1.6,d:'Lufthutze, Rennstreifen, Heckspoiler, Doppelauspuff'}};
+/* Karosserieform je Modell: bh Gürtellinie, ch/cl/cz Glaskabine (Verkehr/Vorschau), hy Lichterhöhe, wr Radradius, open = Cabrio */
+const VSH={limo:{bh:0.62,ch:0.52,cl:0.45,cz:0.04,hy:0.68},kombi:{bh:0.62,ch:0.52,cl:0.6,cz:0.1,hy:0.68},van:{bh:0.62,ch:0.52,cl:0.6,cz:0.1,hy:0.68},sport:{bh:0.5,ch:0.42,cl:0.38,cz:0.06,hy:0.6},
+  kompakt:{bh:0.6,ch:0.55,cl:0.5,cz:0.1,hy:0.68,wr:0.31},suv:{bh:0.72,ch:0.5,cl:0.58,cz:0.08,hy:0.82,wr:0.4},cabrio:{bh:0.56,ch:0,cl:0.3,cz:0,hy:0.62,open:1},
+  business:{bh:0.64,ch:0.5,cl:0.44,cz:0.02,hy:0.7},muscle:{bh:0.56,ch:0.4,cl:0.36,cz:0.08,hy:0.64,wr:0.36}};
+const vsh=v=>VSH[v]||VSH.limo;var ROOFP=[];
 const COLORS={c_silber:['Silber',0,0xb8bcc2],c_weiss:['Weiß',0,0xf2f2f2],c_schwarz:['Schwarz',100,0x1a1a1a],c_rot:['Rot',200,0xc0161b],c_blau:['Blau',200,0x1f4fbf],c_gelb:['Gelb',300,0xf2c014],c_gruen:['Grün',300,0x1e7a3a],c_orange:['Orange',400,0xf07a10]};
 const RIMS={r_stahl:['Stahl',0,0x555555],r_silber:['Alu Silber',150,0xd8d8d8],r_schwarz:['Schwarz matt',150,0x111111],r_gold:['Gold',400,0xc9a227]};
 const HORNS={h_std:['Standard',0,[400,500]],h_doppel:['Doppelton',250,[330,440]],h_fanfare:['Fanfare',400,[523,659]],h_lkw:['LKW-Horn',500,[150,190]]};
@@ -245,7 +256,8 @@ const DEF={points:0,car:'kombi',horn:'h_std',name:'',room:'',owned:{kombi:1,c_si
   cfg:{kombi:{color:'c_silber',rim:'r_stahl',engine:0,brake:0},sport:{color:'c_weiss',rim:'r_stahl',engine:0,brake:0}}};
 function loadSave(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}const d=structuredClone(DEF);
   d.set=Object.assign({seatH:0,seatZ:0,sens:1,rvol:0.65},s&&s.set);
-  if(s){Object.assign(d,s);d.set=Object.assign({seatH:0,seatZ:0,sens:1,rvol:0.65},s.set);d.owned=Object.assign({},DEF.owned,s.owned);d.cfg={kombi:Object.assign({},DEF.cfg.kombi,s.cfg&&s.cfg.kombi),sport:Object.assign({},DEF.cfg.sport,s.cfg&&s.cfg.sport)};}
+  if(s){Object.assign(d,s);d.set=Object.assign({seatH:0,seatZ:0,sens:1,rvol:0.65},s.set);d.owned=Object.assign({},DEF.owned,s.owned);d.cfg={};for(const id in CARS)d.cfg[id]=Object.assign({color:'c_silber',rim:'r_stahl',engine:0,brake:0},DEF.cfg[id],s.cfg&&s.cfg[id]);}
+  for(const id in CARS)if(!d.cfg[id])d.cfg[id]={color:'c_silber',rim:'r_stahl',engine:0,brake:0};if(!CARS[d.car])d.car='kombi';
   if(d.set.music===undefined)d.set.music=true;d.trunkN=Object.assign({tri:1,cones:0},d.trunkN||(d.mode!=='job'&&d.trunk)||{});d.trunkJ=Object.assign({tri:1,tri2:0,cones:4,flash:0},d.trunkJ);
   if(d.mode!=='job')d.mode='normal';d.trunk=d.mode==='job'?d.trunkJ:d.trunkN;CONE_MAX=d.mode==='job'?6:4;return d;}
 let save=loadSave();
@@ -668,7 +680,7 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
     const c=new THREE.Mesh(crownGeo,crownMats[Math.floor(r()*3)]);c.position.set(p[0],6.5*sc,p[2]);c.scale.setScalar(sc);grp.add(t,c);}}
   // geparkte Autos (stehen quer in den Buchten) – man kann sie anfahren
   for(let u=361.5;u<540;u+=3)if(at(u))for(const x of[32,55.4])if(hash01(u*7.1+x)<0.33){const typ=hash01(u+x)<0.15?'sprinter':'car',col=[0xffffff,0x9aa0a6,0x8c1d1d,0x2b4f8c,0x3d3d3d,0x1f6b3a,0xc9a227][Math.floor(hash01(u*3.3+x)*7)];
-    const m=makeVehicleMesh(typ,col,0x888888,['limo','kombi','sport'][Math.floor(hash01(u*1.7+x)*3)]);placeOnRoad(m,S+u,x,x<40?Math.PI/2:-Math.PI/2);grp.add(m);
+    const m=makeVehicleMesh(typ,col,0x888888,['limo','kombi','sport','kompakt','suv','business','cabrio','limo'][Math.floor(hash01(u*1.7+x)*8)]);placeOnRoad(m,S+u,x,x<40?Math.PI/2:-Math.PI/2);grp.add(m);
     breakdowns.push({k,s:S+u,x,v:0,type:typ,len:VT[typ].w,w:VT[typ].len,active:true,mesh:m,parked:true,fixed:false});}
   if(ctrlAt(S))ctrlChunk(grp,S,at,k);}
 // ================= POLIZEIKONTROLLE (Einstellung „Gelegentliche Kontrollen“, 10 % der Rastplätze) =================
@@ -816,15 +828,37 @@ function bx(p,w,h,l,x,y,z,m){const o=new THREE.Mesh(BOX,m);o.scale.set(w,h,l);o.
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(0.25,'#fffbe0cc');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
 const glowMat=new THREE.SpriteMaterial({map:glowTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
 const VT={truck:{len:16.5,w:2.55,mass:12},camper:{len:7.2,w:2.3,mass:3},sprinter:{len:6,w:2.0,mass:2},car:{len:4.6,w:1.85,mass:1}};
-const TYPES=['truck','camper','sprinter','car'],VARIANTS=['limo','kombi','sport'];
+const TYPES=['truck','camper','sprinter','car'],VARIANTS=['limo','kombi','sport','kompakt','suv','cabrio','business','muscle'];/* neue Modelle nur hinten anhängen (Index geht übers Netz) */
 const CARCOL=[0xffffff,0x111111,0x9aa0a6,0x2b4f8c,0x8c1d1d,0x3d3d3d,0xd9d9d9,0x1f5e3a,0xc4b59a,0x6b7f99];
 const TRAIL=[0xffffff,0xdddddd,0x1d4e89,0xb22222,0x2e7d32,0xf0c000,0x8a8f96];
+/* Kontrastfarbe zum Lack (Streifen, Kleinwagen-Dach) */
+function ctOf(cm){const c=cm.color;return lam(0.3*c.r+0.59*c.g+0.11*c.b>0.5?0x1a1a1a:0xf2f2f2);}
+const CHROME=lam(0xd8dde2);
+/* Modell-Anbauteile an der Karosserie (beim eigenen Auto kommen Haube/Heckklappe-Teile aus hoodExtras/makeTailgate) */
+function vehExtras(g,v,W,L,bh,ch,cl,cz,cm,dark,own,wr,wz){const top=0.3+bh,rY=own?1.672:top+ch+0.045,rZ=own?0.3:cz,rL=own?2.3:cl*0.92;
+  if(v==='kompakt'){const ct=ctOf(cm);bx(g,W*0.85,0.02,rL,0,rY,rZ,ct);bx(g,W*0.8,0.035,0.16,0,rY+0.005,rZ+rL/2+0.06,ct);}
+  else if(v==='suv'){for(const z of wz)for(const sd of[-1,1])bx(g,0.06,0.1,wr*2.5,sd*(W/2+0.02),wr*2+0.02,z,dark);/* Radlauf-Verbreiterungen */
+    for(const sd of[-1,1]){bx(g,0.04,0.04,rL*0.9,sd*W*0.38,rY+0.07,rZ,CHROME);for(const dz of[-0.4,0.4])bx(g,0.05,0.06,0.06,sd*W*0.38,rY+0.03,rZ+dz*rL,dark);}/* Dachreling */
+    bx(g,W*0.6,0.06,0.25,0,0.33,-L/2+0.08,CHROME);bx(g,W*0.6,0.06,0.2,0,0.33,L/2-0.06,CHROME);/* Unterfahrschutz */
+    if(!own){const s=new THREE.Mesh(CYL,dark);s.scale.set(0.32,0.18,0.32);s.rotation.x=Math.PI/2;s.position.set(0,top-0.3,L/2+0.1);g.add(s);}}
+  else if(v==='cabrio'){if(!own){const ws=bx(g,W*0.84,0.4,0.025,0,top+0.17,-0.55,new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.35,depthWrite:false}));ws.rotation.x=0.6;
+      const fr=bx(g,W*0.86,0.04,0.06,0,top+0.34,-0.43,cm);bx(g,W*0.8,0.05,2.0,0,top-0.03,0.35,lam(0x2a2d33));
+      for(const z of[0.25,1.15])for(const sx of[-1,1])bx(g,0.42,0.42,0.1,sx*0.38,top+0.17,z,lam(0x30343c));
+      const h=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),lam(0xe0b090));h.position.set(-0.38,top+0.42,0.12);g.add(h);bx(g,0.4,0.3,0.22,-0.38,top+0.16,0.1,lam(0x2e6bd1));
+      bx(g,W*0.8,0.14,0.42,0,top+0.07,1.72,lam(0x1b1b1b));}}
+  else if(v==='muscle'){const ct=ctOf(cm);for(const sd of[-1,1]){bx(g,0.09,0.09,0.2,sd*0.45,0.28,L/2+0.03,CHROME);if(!own)bx(g,0.14,0.006,L-0.04,sd*0.13,top+0.003,0,ct);else bx(g,0.14,0.006,2.3,sd*0.13,rY+0.004,rZ,ct);}
+    if(!own){bx(g,0.5,0.09,0.6,0,top+0.045,-L/2+1.0,cm);bx(g,0.4,0.05,0.02,0,top+0.05,-L/2+0.69,dark);for(const sd of[-1,1])bx(g,0.05,0.1,0.05,sd*0.6,top+0.05,L/2-0.15,dark);bx(g,W-0.2,0.03,0.22,0,top+0.11,L/2-0.13,cm);}}
+  else if(v==='business'){bx(g,W*0.45,0.16,0.03,0,0.66,-L/2-0.025,CHROME);bx(g,0.012,0.28,0.012,0.3,rY+0.14,rZ+rL/2-0.15,dark);
+    if(!own)for(const sd of[-1,1])bx(g,0.02,0.03,L*0.9,sd*(W/2+0.01),top-0.03,0,CHROME);
+    else for(const sd of[-1,1])for(const[z,l]of[[-1.65,1.3],[1.9,0.8]])bx(g,0.02,0.03,l,sd*(W/2+0.01),top-0.03,z,CHROME);}}
+/* Motorhaube: Lufthutze + Streifen (Muscle-Car) */
+function hoodExtras(hd,v,cm){if(v!=='muscle')return;const ct=ctOf(cm);bx(hd,0.5,0.09,0.6,0,0.085,-0.6,cm);bx(hd,0.4,0.05,0.02,0,0.09,-0.91,lam(0x1b1b1b));for(const sd of[-1,1])bx(hd,0.14,0.006,1.28,sd*0.13,0.043,-0.65,ct);}
 function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
   const g=new THREE.Group(),cm=lam(col),dark=lam(0x1b1b1b),glass=lam(0x1c2a38),white=lam(0xf4f4f0);const d=VT[type],L=d.len,W=d.w;let wr=0.34,wz,hy=0.7;
   if(type==='truck'){wr=0.5;hy=0.8;bx(g,W-0.05,2.6,2.3,0,1.9,-L/2+1.15,cm);bx(g,W-0.15,0.9,0.05,0,2.55,-L/2-0.01,glass);bx(g,W,3.0,L-2.8,0,2.2,1.4,lam(col2??0xffffff));bx(g,W-0.4,0.45,L,0,0.7,0,dark);wz=[-L/2+1.2,L/2-1.3,L/2-2.7];}
   else if(type==='camper'){bx(g,W,2.4,L*0.72,0,1.75,L*0.14,white);bx(g,W,1.3,L*0.3,0,1.0,-L*0.35,white);bx(g,W,0.7,1.0,0,2.6,-L*0.36+0.3,white);bx(g,W-0.12,0.6,0.05,0,1.45,-L*0.5-0.01,glass);bx(g,W+0.02,0.22,L*0.72,0,1.55,L*0.14,cm);wz=[-L/2+1.0,L/2-1.6];hy=0.8;}
   else if(type==='sprinter'){bx(g,W,1.9,L*0.78,0,1.45,L*0.11,cm);bx(g,W,0.85,L*0.24,0,0.9,-L*0.38,cm);bx(g,W-0.1,0.75,0.05,0,1.8,L*0.11-L*0.39-0.01,glass);bx(g,W+0.01,0.5,1.0,0,1.8,-L*0.2,glass);wz=[-L/2+0.9,L/2-0.9];}
-  else{const sp=variant==='sport',kb=variant==='kombi'||variant==='van',bh=sp?0.5:0.62,ch=sp?0.42:0.52,cl=kb?L*0.6:sp?L*0.38:L*0.45,cz=kb?L*0.1:sp?L*0.06:L*0.04;
+  else{const VS=vsh(variant),op=!!VS.open,bh=VS.bh,ch=VS.ch,cl=L*VS.cl,cz=L*VS.cz;if(VS.wr)wr=VS.wr;
     if(own){// eigenes Auto: offener Motorraum vorne, Kofferraum hinten (Deckel kommen aus buildParts)
       // Kabine unten hohl (Boden, Spritzwand, Seitenteile vor/hinter den Türen) – die Türen selbst kommen aus buildParts, offen sieht man rein
       const yb=0.3+bh/2;bx(g,W-0.08,0.05,2.5,0,0.325,0.25,dark);bx(g,W,bh,0.06,0,yb,-0.98,cm);
@@ -834,12 +868,16 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
       bx(g,W,bh,0.08,0,yb,-L/2+0.04,cm);bx(g,W,0.2,0.1,0,0.4,L/2-0.04,cm);// hinten nur Stoßstange, der Rest ist Heckklappe
       // durchsichtige Scheiben, Kabine so hoch wie der Innenraum, damit man von außen hineinsieht
       const c2=1.62-0.3-bh,gl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});// nur Heck- und hintere Seitenscheiben fest – die Türscheiben hängen an den Türen
-      bx(g,W*0.86,c2,0.02,0,0.3+bh+c2/2,1.49,gl);for(const sd of[-1,1])bx(g,0.02,c2,0.24,sd*W*0.43,0.3+bh+c2/2,1.37,gl);
-      bx(g,W*0.84,0.05,2.3,0,1.645,0.3,cm);for(const z of[0.25,1.48])for(const sd of[-1,1])bx(g,0.06,c2,0.08,sd*W*0.43,0.3+bh+c2/2,z,cm);
+      /* Limousine: hintere Scheiben dunkel getönt; Cabrio: kein Dach, keine B-/C-Säulen, keine hinteren Scheiben – nur Frontscheibenrahmen */
+      const gr=variant==='business'?new THREE.MeshLambertMaterial({color:0x1a2026,transparent:true,opacity:0.7,depthWrite:false}):gl;
+      if(!op){bx(g,W*0.86,c2,0.02,0,0.3+bh+c2/2,1.49,gr);for(const sd of[-1,1])bx(g,0.02,c2,0.24,sd*W*0.43,0.3+bh+c2/2,1.37,gr);
+        bx(g,W*0.84,0.05,2.3,0,1.645,0.3,cm);for(const z of[0.25,1.48])for(const sd of[-1,1])bx(g,0.06,c2,0.08,sd*W*0.43,0.3+bh+c2/2,z,cm);}
+      else bx(g,W*0.86,0.05,0.08,0,1.63,-0.6,cm);
       // A-Säulen außen schräg wie die Frontscheibe
       for(const sd of[-1,1]){const a=bx(g,0.07,Math.hypot(c2,0.36)+0.04,0.08,sd*W*0.43,0.3+bh+c2/2,-0.8,cm);a.rotation.x=Math.atan2(0.36,c2);}}
     else bx(g,W,bh,L,0,0.3+bh/2,0,cm);
-    if(!own)bx(g,W*0.86,ch,cl,0,0.3+bh+ch/2,cz,glass);if(!own)bx(g,W*0.84,0.05,cl*0.92,0,0.3+bh+ch+0.02,cz,cm);wz=[-L/2+0.85,L/2-0.85];hy=sp?0.6:0.68;
+    if(!own&&!op){bx(g,W*0.86,ch,cl,0,0.3+bh+ch/2,cz,variant==='business'?lam(0x10151b):glass);bx(g,W*0.84,0.05,cl*0.92,0,0.3+bh+ch+0.02,cz,cm);}
+    wz=[-L/2+0.85,L/2-0.85];hy=VS.hy;vehExtras(g,variant,W,L,bh,ch,cl,cz,cm,dark,own,wr,wz);
     if(variant==='van')wz=[-1.45,2.6],g.userData.van=makeVanBody(g,W,cm,dark,glass);}
   const rm=lam(rim);
   const wheels=[];for(const z of wz)for(const sd of[-1,1]){const w=new THREE.Mesh(CYL,dark);w.scale.set(wr,0.26,wr);w.rotation.z=Math.PI/2;w.position.set(sd*(W/2-0.1),wr,z);g.add(w);w.userData.r=wr;wheels.push(w);
@@ -935,13 +973,13 @@ const rearWall=[bx(interior,1.76,0.6,0.05,0,0.6,1.49,M.trim),bx(interior,1.6,0.0
 const doorTrim=[[],[],[],[]];// Türverkleidung innen: verschwindet, wenn die Tür offen ist
 for(const sd of[-1,1]){const f=sd<0?0:1,r=sd<0?2:3;doorTrim[f].push(bx(interior,0.08,0.68,1.05,sd*0.88,0.62,0.0,M.trim),bx(interior,0.12,0.05,0.55,sd*0.81,0.86,0.0,M.plast));
   doorTrim[r].push(bx(interior,0.08,0.68,0.85,sd*0.88,0.62,1.1,M.trim),bx(interior,0.12,0.05,0.45,sd*0.81,0.86,1.1,M.plast));
-  bx(interior,0.08,0.35,0.6,sd*0.88,0.47,-0.8,M.trim);bx(interior,0.08,1.0,0.12,sd*0.86,1.1,1.43,M.trim);
+  bx(interior,0.08,0.35,0.6,sd*0.88,0.47,-0.8,M.trim);ROOFP.push(bx(interior,0.08,1.0,0.12,sd*0.86,1.1,1.43,M.trim));
   // Lücken neben dem Armaturenbrett schließen (Seitenverkleidung + kleines Dreiecksfenster)
   bx(interior,0.08,0.5,0.66,sd*0.88,0.86,-0.8,M.trim);bx(interior,0.1,0.06,0.66,sd*0.86,1.1,-0.8,M.plast);
   const qg=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.5),new THREE.MeshLambertMaterial({color:0x88aacc,transparent:true,opacity:0.18,depthWrite:false,side:THREE.DoubleSide}));qg.rotation.y=Math.PI/2;qg.position.set(sd*0.875,1.36,-0.8);interior.add(qg);
   // Türgriffe, Lautsprecher, Ablagefächer
   bx(interior,0.03,0.04,0.12,sd*0.835,0.95,-0.25,lam(0x8a919c));bx(interior,0.02,0.16,0.16,sd*0.835,0.45,-0.2,lam(0x1a1c20));bx(interior,0.07,0.06,0.35,sd*0.82,0.38,0.05,M.plast);bx(interior,0.07,0.06,0.3,sd*0.82,0.4,1.15,M.plast);}
-bx(interior,1.76,0.05,1.95,0,1.62,0.5,new THREE.MeshLambertMaterial({map:noiseTex('#cfc6b4',12)}));// Dachhimmel
+ROOFP.push(bx(interior,1.76,0.05,1.95,0,1.62,0.5,new THREE.MeshLambertMaterial({map:noiseTex('#cfc6b4',12)})));// Dachhimmel (beim Cabrio ausgeblendet)
 bx(interior,1.76,0.08,0.1,0,1.58,-0.56,M.plast);
 // A-Säulen: ovale, leicht konische Holme genau entlang der schrägen Frontscheibe (gleiche Neigung 0,588 rad), unten breiter
 {const ag=new THREE.CylinderGeometry(0.042,0.058,0.8,12);
@@ -949,10 +987,10 @@ for(const sd of[-1,1]){const a=new THREE.Mesh(ag,M.plast);a.scale.set(1.25,1,0.7
   a.position.set(sd*0.835,1.32,-0.77);interior.add(a);
   // Übergang Holm → Armaturenbrett und Holm → Dach
   bx(interior,0.12,0.06,0.16,sd*0.82,0.99,-0.93,M.plast);bx(interior,0.11,0.05,0.14,sd*0.81,1.6,-0.6,M.plast);}}
-for(const sd of[-1,1]){bx(interior,0.07,0.7,0.12,sd*0.86,1.27,0.55,M.plast);
+for(const sd of[-1,1]){ROOFP.push(bx(interior,0.07,0.7,0.12,sd*0.86,1.27,0.55,M.plast));
   // Sonnenblenden, Haltegriffe
-  const sv=bx(interior,0.36,0.015,0.17,sd*0.4,1.585,-0.43,lam(0x8d8a84));sv.rotation.x=0.1;bx(interior,0.03,0.03,0.18,sd*0.8,1.5,0.15,M.plast);}
-bx(interior,0.16,0.02,0.1,0,1.6,0.1,lam(0xe8e4d8)); // Innenlicht
+  const sv=bx(interior,0.36,0.015,0.17,sd*0.4,1.585,-0.43,lam(0x8d8a84));sv.rotation.x=0.1;ROOFP.push(bx(interior,0.03,0.03,0.18,sd*0.8,1.5,0.15,M.plast));}
+ROOFP.push(bx(interior,0.16,0.02,0.1,0,1.6,0.1,lam(0xe8e4d8))); // Innenlicht
 // Sitze mit Wangen, Mittelbahn, Kopfstützen-Stangen
 const seatMid=new THREE.MeshLambertMaterial({map:noiseTex('#2c3140',22,64,(c,n)=>{c.strokeStyle='#4a5266';c.lineWidth=1;for(let i=0;i<n;i+=6){c.beginPath();c.moveTo(0,i);c.lineTo(n,i);c.stroke();}c.fillStyle='#8a2b2b';c.fillRect(4,0,3,n);c.fillRect(n-7,0,3,n);})}),seatSeam=lam(0x8a7f70);
 for(const sx of[-0.38,0.38]){bx(interior,0.5,0.14,0.55,sx,0.5,0.25,M.seat);bx(interior,0.26,0.02,0.5,sx,0.575,0.25,seatMid);
@@ -1326,7 +1364,7 @@ function updateDrink(dt){if(drink.t<0){drinkTilt=0;return;}const s=drink.slot,g=
   if(T>=2.4){drink.t=-1;g.userData.hand.visible=false;g.position.copy(H);g.rotation.set(0,0,0);drinkTilt=0;}}
 
 function buildCarMesh(car){if(exterior)rig.remove(exterior);const job=car[3]==='job',col=job?JOB_COL:(COLORS[car[1]]||COLORS.c_silber)[2],rim=(RIMS[car[2]]||RIMS.r_stahl)[2];
-  exterior=makeVehicleMesh('car',col,rim,car[0],undefined,true);if(job)jobDeco(exterior,true,car[5]);setLayer(exterior,2);rig.add(exterior);hood.material=lam(col);buildParts(car[0],col);syncJobBtns();}
+  exterior=makeVehicleMesh('car',col,rim,car[0],undefined,true);if(job)jobDeco(exterior,true,car[5]);setLayer(exterior,2);rig.add(exterior);hood.material=lam(col);buildParts(car[0],col);for(const m of ROOFP)m.visible=!vsh(car[0]).open;syncJobBtns();}
 /* Warnlicht-Ausstattung der Job-Autos: Kombi 1 Platz (Dach), Transporter 2 (vorne/hinten) + je 2 Frontblitzer */
 const JLIGHTS={dome:['Rundumleuchte',0,'Klassische orange Drehleuchte'],dbl:['Doppel-Rundumleuchte',300,'Zwei Drehleuchten auf einer Leiste'],bar:['Warnbalken',450,'Breiter Balken, die Enden blinken abwechselnd'],led:['LED-Flachbalken',700,'Flach, blitzt außen und innen im Wechsel']},FB_P=250,RB_P=200;
 const jlSlots=id=>(JCARS[id]||{}).base==='van'?[['f','vorne'],['b','hinten']]:[['r','Dach']];
@@ -1562,7 +1600,7 @@ function zipSafe(l,v,end){if(!end)return laneSafe(l,v);if(!laneFree(l,v.s,v.len,
 function behindIn(l,s){let b=null;for(const o of traffic)if(o.active&&o.lane===l&&o.s<s&&(!b||o.s>b.s))b=o;return b;}
 function setVehicle(v,type,lane,s,spd,col){if(v.mesh)scene.remove(v.mesh);const col2=type==='truck'?pick(TRAIL):0;
   Object.assign(v,{id:++idc,type,lane,s,x:LANE_X[lane],v:spd,vt:spd,len:VT[type].len,w:VT[type].w,active:true,tail:false,ahead:s>P.s,flashT:0,es:0,pend:null,bl:0,brk:false,bT2:0,home:null,hT:undefined,zipHold:0,yieldHold:0,zipW:0,angryT:0,wreck:false,panicT:0,annoy:0,stur:Math.random()<0.25,need:1+Math.floor(Math.random()*3),
-    col:col??(type==='camper'?pick([0x2a5caa,0x8b3a3a,0x777777]):pick(CARCOL)),col2,variant:pick(['limo','kombi','limo','sport'])});
+    col:col??(type==='camper'?pick([0x2a5caa,0x8b3a3a,0x777777]):pick(CARCOL)),col2,variant:pick(['limo','kombi','limo','sport','limo','kombi','kompakt','kompakt','suv','suv','business','cabrio','muscle'])});
   v.mesh=makeVehicleMesh(type,v.col,0x888888,v.variant,col2);scene.add(v.mesh);}
 function spawn(v){if(!drivers.length)return;const init=!v.id;
   for(let tr=0;tr<12;tr++){const b=pick(drivers),lane=Math.random()<0.3?0:Math.random()<0.5?1:2,type=pickType(lane),spd=laneSpeed(type,lane)/3.6;let s;
@@ -2378,7 +2416,11 @@ function applyCS(a,x,y,z){const C=CS;
   AC&&tone(a==='door'||a==='hood'||a==='trunk'||a==='sl'?120:700,AC.currentTime,0.08,'square',0.05,sfx);}
 // Heckklappe mit Rückleuchten (Brems- und Blinklicht hängen an den Materialien des Fahrzeugs → leuchten wirklich)
 function makeTailgate(G,top,W,variant,cm,u){const tk=new THREE.Group();tk.position.set(0,top,1.5);bx(tk,W-0.02,0.04,0.8,0,0.02,0.4,cm);G.add(tk);
-  const ph=top-0.5,hy=(variant==='sport'?0.6:0.68)-top;bx(tk,W-0.02,ph,0.05,0,-ph/2+0.02,0.775,cm);
+  const ph=top-0.5,hy=vsh(variant).hy-top;bx(tk,W-0.02,ph,0.05,0,-ph/2+0.02,0.775,cm);
+  /* Modell-Teile an der Heckklappe (schwingen mit) */
+  if(variant==='suv'){const s=new THREE.Mesh(CYL,lam(0x1b1b1b));s.scale.set(0.32,0.18,0.32);s.rotation.x=Math.PI/2;s.position.set(0,-ph/2+0.04,0.9);tk.add(s);bx(tk,0.3,0.3,0.02,0,-ph/2+0.04,1.0,lam(0x3a3d42));}
+  else if(variant==='cabrio')bx(tk,W*0.8,0.14,0.42,0,0.11,0.22,lam(0x1b1b1b));/* eingeklapptes Verdeck */
+  else if(variant==='muscle'){const ct=ctOf(cm);for(const sd of[-1,1]){bx(tk,0.14,0.006,0.78,sd*0.13,0.043,0.4,ct);bx(tk,0.05,0.1,0.05,sd*0.6,0.09,0.68,lam(0x1b1b1b));}bx(tk,W-0.2,0.03,0.22,0,0.15,0.7,cm);}
   for(const sd of[-1,1]){bx(tk,0.3,0.12,0.03,sd*(W/2-0.3),hy,0.81,u&&u.tail||lam(0xb01818));bx(tk,0.14,0.11,0.03,sd*(W/2-0.08),hy,0.81,u&&u.blink?u.blink[sd<0?0:1]:lam(0xc87a00));}
   bx(tk,0.4,0.1,0.02,0,hy-0.1,0.805,lam(0xf2f2f2));return tk;}
 // Sicherheitsgurt als Dreieck (Schultergurt + Beckengurt) vor der Person auf Platz i
@@ -2404,12 +2446,13 @@ function poseHand(g,item){const u=g.userData;if(!u.arms)return;u.item=item;
   for(const k in u.it)u.it[k].visible=k===item;}
 const PCOL=[0x2e6bd1,0xc0392b,0x27ae60,0x8e44ad];
 // Autos der anderen Spieler: gleiche Bauweise wie das eigene – durchsichtige Scheiben, Innenraum, Insassen mit Gurt, bewegliche Türen/Hauben
-function buildRemoteParts(r,variant,col){const W=1.85,bh=variant==='sport'?0.5:0.62,top=0.3+bh,ch=1.62-top,cm=lam(col),G=new THREE.Group();r.mesh.add(G);
+function buildRemoteParts(r,variant,col){const W=1.85,bh=vsh(variant).bh,op=!!vsh(variant).open,top=0.3+bh,ch=1.62-top,cm=lam(col),G=new THREE.Group();r.mesh.add(G);
   const dgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false});
-  const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);G.add(hd);
+  const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);hoodExtras(hd,variant,cm);G.add(hd);
   const tk=makeTailgate(G,top,W,variant,cm,r.mesh.userData);if(variant==='van')tk.visible=false;
   const doors=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len])=>{const d=new THREE.Group();d.position.set(sd*(W/2+0.012),0,z0);
-    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.02,ch-0.08,len*0.86,-sd*0.12,top+ch/2,len/2,dgl);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);G.add(d);return d;});
+    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.02,(op?0.42:ch)-0.08,len*0.86,-sd*0.12,top+(op?0.42:ch)/2,len/2,dgl);if(!op)bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);
+    if(variant==='business')bx(d,0.02,0.03,len-0.04,sd*0.02,top-0.03,len/2,CHROME);G.add(d);return d;});
   const sm=lam(0x2b2f36);for(const e of SEATS){bx(G,0.46,0.1,0.5,e.x,0.66,e.z-0.05,sm);bx(G,0.46,0.62,0.1,e.x,0.98,e.z+0.24,sm);}
   bx(G,W-0.12,0.26,0.34,0,0.84,-0.78,lam(0x1d1f22));bx(G,0.6,0.3,0.45,0,0.65,-1.62,lam(0x6a6f76));bx(G,W-0.16,0.03,0.72,0,0.505,1.9,lam(0x26292e));
   const sw=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.022,8,20),lam(0x1d1f22));sw.position.set(-0.38,0.98,-0.42);sw.rotation.x=-0.35;G.add(sw);
@@ -2421,16 +2464,17 @@ function updateRemoteParts(r,dt){const R=r.parts;if(!R)return;const k=Math.min(1
   const occ=new Set();if(!r.ft)occ.add(0);for(const p of NET.players)if(p.mode==='ride'&&p.ride===r.id)occ.add(p.seat);for(const s of walkingSeats(r.id))occ.delete(s);
   R.ppl.forEach((q,i)=>{q.p.visible=occ.has(i);q.b.visible=occ.has(i)&&(i===0?!!r.bt:!!(r.belts&&r.belts[i]));const it=(r.hands&&r.hands[i])||'';if(q.p.userData.item!==it)poseHand(q.p,it);});}
 function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.Group();extClick=[];
-  const W=1.85,bh=variant==='sport'?0.5:0.62,top=0.3+bh,ch=1.62-top,cm=lam(col),dgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false}),G=partsG,gray=lam(0x6a6f76),blk=lam(0x1d1f22),sil=lam(0xb9bec4);
+  const W=1.85,bh=vsh(variant).bh,op=!!vsh(variant).open,top=0.3+bh,ch=1.62-top,cm=lam(col),dgl=new THREE.MeshLambertMaterial({color:0x8fb0c8,transparent:true,opacity:0.22,depthWrite:false}),G=partsG,gray=lam(0x6a6f76),blk=lam(0x1d1f22),sil=lam(0xb9bec4);
   const ck=(o,label,fn)=>o.traverse(c=>{if(c.isMesh){c.userData={label,fn};extClick.push(c);}});
-  const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);G.add(hd);ck(hd,()=>CS.hood?'Motorhaube schließen':'Motorhaube öffnen',()=>cAct('hood',CS.hood?0:1));
+  const hd=new THREE.Group();hd.position.set(0,top,-1.0);bx(hd,W-0.02,0.04,1.3,0,0.02,-0.65,cm);hoodExtras(hd,variant,cm);G.add(hd);ck(hd,()=>CS.hood?'Motorhaube schließen':'Motorhaube öffnen',()=>cAct('hood',CS.hood?0:1));
   // Heckklappe wie beim echten Kombi: Deckel + Rückwand bis zur Stoßstange schwingen zusammen nach oben
   const tk=makeTailgate(G,top,W,variant,cm,exterior&&exterior.userData);ck(tk,()=>CS.trunk?'Kofferraum schließen':'Kofferraum öffnen',()=>cAct('trunk',CS.trunk?0:1));
   const VN=variant==='van'&&exterior&&exterior.userData.van;if(VN){tk.visible=false;
     VN.wings.forEach(d=>ck(d,()=>CS.trunk?'Hecktüren schließen':'Hecktüren öffnen',()=>cAct('trunk',CS.trunk?0:1)));
     ck(VN.sl,()=>CS.sl?'Schiebetür schließen':'Schiebetür öffnen',()=>cAct('sl',CS.sl?0:1));}
   const doors=[[-1,-0.85,1.1],[1,-0.85,1.1],[-1,0.25,1.0],[1,0.25,1.0]].map(([sd,z0,len],i)=>{const d=new THREE.Group();d.position.set(sd*(W/2+0.012),0,z0);
-    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
+    bx(d,0.035,bh-0.06,len-0.02,0,0.3+bh/2,len/2,cm);if(!op)bx(d,0.03,0.04,len,-sd*0.12,1.6,len/2,cm);bx(d,0.03,0.035,0.16,sd*0.025,top-0.12,len*0.75,lam(0x222222));
+    if(variant==='business')bx(d,0.02,0.03,len-0.04,sd*0.02,top-0.03,len/2,CHROME);
     G.add(d);ck(d,()=>i===mySeat()&&CS.door[i]?'🚪 Einsteigen':(CS.door[i]?'Tür schließen':'Tür öffnen')+` (Platz ${i+1})`,()=>{if(i===mySeat()&&CS.door[i]){enterCar();return;}cAct('door',i,CS.door[i]?0:1);});return d;});
   // Motorraum: Block, Zündspulen, Ansaugbrücke, Kühler, Lüfter, Riementrieb, Batterie, Luftfilter, Kühlwasserbehälter
   const eng=new THREE.Group();G.add(eng);bx(eng,0.56,0.3,0.5,0,0.65,-1.62,gray);bx(eng,0.5,0.07,0.44,0,0.835,-1.62,lam(0x8a1c1c));
@@ -3389,11 +3433,11 @@ function renderShop(){const c=save.cfg[save.car],own=id=>save.owned[id];
   const buyB=(p,a,t='Kaufen')=>`<button class="btn small" data-a="${a}" ${save.points<p?'disabled':''}>${t} · ${fmt(p)} P</button>`,useB=(t,a)=>`<button class="btn small gray" data-a="${a}">${t}</button>`,sel='<span class="sel">✔ Aktiv</span>';
   const card=(pv,t,sub,ac,on)=>`<div class="scard${on?' act':''}"><div class="pv"><canvas data-pv="${pv}" width="168" height="96"></canvas></div><b>${t}</b><small>${sub}</small><div class="acts">${ac}</div></div>`;
   let h=`<div class="pts">💰 ${fmt(save.points)} Punkte</div>`,g='';
-  if(shopCat==='cars')g=Object.entries(CARS).map(([id,o])=>card('car:'+id,o.name,`${o.vmax} km/h · ${o.acc} m/s²`,own(id)?(save.car===id?sel:useB('Fahren','car:'+id)):buyB(o.price,'buy:'+id+':'+o.price),save.car===id)).join('');
+  if(shopCat==='cars')g=Object.entries(CARS).map(([id,o])=>card('car:'+id,o.name,`${o.vmax} km/h · ${o.acc} m/s²`+(o.d?'<br><small>'+o.d+'</small>':''),own(id)?(save.car===id?sel:useB('Fahren','car:'+id)):buyB(o.price,'buy:'+id+':'+o.price),save.car===id)).join('');
   else if(shopCat==='paint')g=Object.entries(COLORS).map(([id,[n,p]])=>card('col:'+id,n,(p?fmt(p)+' P':'gratis')+' · für '+CARS[save.car].name,own(id)?(c.color===id?sel:useB('Lackieren','col:'+id)):buyB(p,'buy:'+id+':'+p),c.color===id)).join('');
   else if(shopCat==='rims')g=Object.entries(RIMS).map(([id,[n,p]])=>card('rim:'+id,n,p?fmt(p)+' P':'gratis',own(id)?(c.rim===id?sel:useB('Montieren','rim:'+id)):buyB(p,'buy:'+id+':'+p),c.rim===id)).join('');
   else if(shopCat==='horn')g=Object.entries(HORNS).map(([id,[n,p]])=>card('emo:📯',n,p?fmt(p)+' P':'gratis',useB('▶','test:'+id)+(own(id)?(save.horn===id?sel:useB('Einbauen','horn:'+id)):buyB(p,'buy:'+id+':'+p)),save.horn===id)).join('');
-  else if(shopCat==='tune'){const f=save.car==='sport'?1.5:1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
+  else if(shopCat==='tune'){const f=(CARS[save.car]||{}).tf||1,ep=Math.round((ENGINE_P[c.engine]||0)*f),bp=Math.round((BRAKE_P[c.brake]||0)*f);
     g=card('emo:⚙️','Motor',`Stufe ${c.engine}/3 · +8 % Spitze, +15 % Beschleunigung`,c.engine<3?buyB(ep,'eng:'+ep):sel)+card('emo:🛑','Bremsen',`Stufe ${c.brake}/3 · stärker bremsen`,c.brake<3?buyB(bp,'brk:'+bp):sel);}
   const trunkCards=()=>{const T=save.trunk;return card('emo:⚠️','Warndreieck',T.tri?'liegt im Kofferraum':'❌ fehlt – nur noch die leere Verpackung',T.tri?'<span class="sel">✔ Im Kofferraum</span>':buyB(TRI_P,'tri:x','Nachkaufen'),!!T.tri)
       +card('emo:🚧','Pylone',`Verkehrshütchen zum Absperren · im Kofferraum: ${T.cones}/${CONE_MAX}`,T.cones<CONE_MAX?buyB(CONE_P,'cone:x'):'<span class="sel">✔ Kofferraum voll</span>',T.cones>0)
