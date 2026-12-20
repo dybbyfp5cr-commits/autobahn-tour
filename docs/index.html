@@ -121,6 +121,7 @@ body.cine::before,body.cine::after{height:11vh}
 <div id="modes" class="screen"><div class="panel" style="max-width:520px">
   <h2>Spielmodus wählen</h2>
   <button class="btn" data-mode="normal" style="width:100%;text-align:left">🚗 Normal<br><small style="opacity:.75">Freie Fahrt – alles wie gewohnt</small></button>
+  <button class="btn" data-mode="chase" style="width:100%;text-align:left;background:#1b4fb8;margin-top:8px">🚓 Police Chase<br><small style="opacity:.85">Du startest sofort mit 1 ★ und einem Streifenwagen am Heck. Häng ihn ab (15 s außer Sicht) – oder lass dich schnappen.</small></button>
   <h3 style="margin:14px 0 6px">💼 Jobs</h3>
   <button class="btn" data-mode="job" style="width:100%;text-align:left;background:#b38600">🦺 Pannenhilfe / Abschleppdienst<br><small style="opacity:.85">Gelbes Einsatzfahrzeug mit Rundumleuchte, Arbeitslicht, Kühlmittel, Werkzeugkiste, 4 Pylonen</small></button>
   <div style="opacity:.55;font-size:13px;margin:8px 0">Weitere Jobs folgen …</div>
@@ -692,7 +693,10 @@ function ctrlAt(S){let c=null;try{c=NET.online&&NET.cfg;}catch(e){}if(c){return 
 function detourX(u){if(u<280)return rampOut(u);if(u<540)return 35+2.5*smo((u-280)/22)-2.5*smo((u-518)/22);return rampIn(u);}
 // Verkehr: vor der Sperrung auf die rechte Spur, dann über den Platz (Spur x≈36,5), langsam an der Kontrolle vorbei
 function ctrlTX(v){const S=restNear(v.s);if(!ctrlAt(S))return null;const u=v.s-S;return u>=-10&&u<830?detourX(u):null;}
-function ctrlLim(v){const S=restNear(v.s);if(!ctrlAt(S))return null;const u=v.s-S;if(u<-320||u>830)return null;return u<-200?24:u<-120?20:u<0?16:u<260?14:u<540?8:15;}
+function ctrlLim(v){const S=restNear(v.s);if(!ctrlAt(S))return null;const u=v.s-S;if(u<-700||u>830)return null;return u<-450?20:u<0?14:u<260?14:u<540?8:15;}
+/* Stau vor der Vollsperrung: links und Mitte stehen (kein Spurwechsel, kein Reißverschluss), nur rechts rollt mit ca. 50 km/h */
+function ctrlQ(v){if(v.lane>1)return false;const S=restNear(v.s);if(!ctrlAt(S))return false;const u=v.s-S;return u>-900&&u<0;}
+function ctrlZone(s){const S=restNear(s);if(!ctrlAt(S))return false;const u=s-S;return u>-900&&u<110;}
 function ctrlObst(L){const seen=new Set();for(const d of drivers){const S=restNear(d.s+400);if(!ctrlAt(S)||seen.has(S))continue;seen.add(S);
   for(const[l,u0]of[[0,-240],[1,-120]])for(let u=u0;u<=105;u+=20)L.push({s:S+u,x:LANE_X[l],v:0,w:0.6,len:0.6});}return L;}
 function makeCop(){const g=makeWalker(0x2d4a8a);g.remove(g.userData.tag);bx(g,0.3,0.07,0.3,0,1.78,0,lam(0x1b2f5c));bx(g,0.32,0.02,0.18,0,1.75,-0.18,lam(0x111111));
@@ -1593,7 +1597,7 @@ function laneFree(l,s,len,margin=12){for(const o of traffic)if(o.active&&o.lane=
   for(const d of drivers)if(Math.abs(d.x-LANE_X[l])<2.2&&Math.abs(d.s-s)<(4.6+len)/2+margin)return false;return true;}
 // Spur l vor v durch Warndreieck/Pylone gesperrt?
 const obstIn=(l,s,ahead)=>OBST.find(o=>o.s>s-3&&o.s-s<ahead&&Math.abs(o.x-LANE_X[l])<1.6);
-function laneSafe(l,v){if(!laneFree(l,v.s,v.len,10)||obstIn(l,v.s,170))return false;
+function laneSafe(l,v){if(!laneFree(l,v.s,v.len,10)||obstIn(l,v.s,170))return false;if(l<2&&ctrlZone(v.s))return false;/* vor der Kontrolle niemand nach links/Mitte */
   for(const o of traffic)if(o.active&&o!==v&&o.lane===l&&o.s<v.s&&v.s-o.s<70&&o.v>v.v+2)return false;
   for(const d of drivers)if(Math.abs(d.x-LANE_X[l])<2.2&&d.s<v.s&&v.s-d.s<70&&d.v>v.v+2)return false;return true;}
 // Einfädeln erlaubt? Früh nur bei viel Platz, vorne am Hindernis (Reißverschluss) reicht eine kleine Lücke
@@ -1625,8 +1629,8 @@ function vehAI(v,dt){
   else{const safe=v.v*1.1+6;if(gap<safe)target=Math.min(target,lv-(safe-gap)*0.3);}
   if(v.panicT>0){v.panicT-=dt;target=Math.min(target,v.panicMin);}
   // Warndreieck/Pylone in der eigenen Spur: ausweichen (links bevorzugt), bei dichtem Verkehr bis vorne fahren und im Reißverschluss einfädeln
-  const ob=obstIn(v.lane,v.s+v.len/2,160);v.zipL=null;
-  if(ob&&v.pend==null){const cand=[v.lane-1,v.lane+1].filter(l=>l>=0&&l<=2&&!obstIn(l,ob.s-25,50));
+  const cq=ctrlQ(v),ob=obstIn(v.lane,v.s+v.len/2,160);v.zipL=null;if(cq){v.pend=null;v.home=null;v.bT2=0;}
+  if(ob&&v.pend==null&&!cq){const cand=[v.lane-1,v.lane+1].filter(l=>l>=0&&l<=2&&!obstIn(l,ob.s-25,50));
     if(cand.length){const l=cand[0];v.zipL=l;v.bdir=l<v.lane?-1:1;
       if(v.zipHold>0){v.zipHold-=dt;v.zipL=null;}// lässt gerade den anderen zuerst fahren
       else if(zipSafe(l,v,ob.s-v.s<45)){if(v.home==null)v.home=v.lane;v.lane=l;v.bT2=1.2;v.zipL=null;v.lcCd=4;v.zipW=0;const o=behindIn(l,v.s);if(o)o.yieldCd=12;}
@@ -1642,7 +1646,7 @@ function vehAI(v,dt){
   {const cl=ctrlLim(v);if(cl!=null)target=Math.min(target,cl);}
   v.brk=target<v.v-0.6;
   // Spurwechsel mit Blinker (überholen links, danach wieder rechts einordnen)
-  if(!v.tail&&v.type!=='truck'&&!ob){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
+  if(!v.tail&&v.type!=='truck'&&!ob&&!cq){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
     if(v.pend!=null){v.bT-=dt;if(v.bT<=0){if(laneSafe(v.pend,v)){v.lane=v.pend;v.bT2=1.2;}v.pend=null;v.lcCd=5;}}
     else if(v.lcCd<=0){v.lcCd=2.5;
       const stuck=gap<30&&lv<4;// Hindernis/Stau direkt vor ihm: notfalls auch rechts vorbei
@@ -1651,7 +1655,7 @@ function vehAI(v,dt){
       if(stuck)v.lcCd=1;}
     v.bl=v.pend!=null||v.bT2>0?v.bdir:0;}
   // nach dem Hindernis wieder zurück auf die vorherige Spur (mit Blinker), auch Lkw
-  if(v.home!=null&&!ob&&!v.tail){if(v.lane===v.home||v.home<0||v.home>2)v.home=null;
+  if(v.home!=null&&!ob&&!v.tail&&!cq){if(v.lane===v.home||v.home<0||v.home>2)v.home=null;
     else if(!obstIn(v.home,v.s-v.len-12,80)){v.hT=(v.hT??1.6)-dt;v.bl=v.home<v.lane?-1:1;
       if(v.hT<=0){if(laneSafe(v.home,v)){v.lane=v.home;v.home=null;v.bT2=1.2;v.bdir=v.bl;v.pend=null;v.lcCd=5;}v.hT=1.2;}}}
   if(target>v.v)v.v+=Math.min(2.4*dt,target-v.v);else v.v-=Math.min((v.panicT>0?7:9)*dt,v.v-target);v.v=Math.max(0,v.v);
@@ -1695,8 +1699,8 @@ const POL_LIM=130,POL_TRIG=160,POL_VMAX=290/3.6;
 function polPct(){return save.set.polP??20;}
 function polGrp(){if(!POL.grp){POL.grp=new THREE.Group();scene.add(POL.grp);}return POL.grp;}
 function polHud(){let d=POL.hud;if(!d){d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:30;font:bold 26px sans-serif;margin-top:34px;color:#ffd23f;text-shadow:0 2px 6px #000;pointer-events:none;letter-spacing:3px;display:none;text-align:center';document.body.appendChild(d);POL.hud=d;}
-  const k=state==='play'?POL.stars+'|'+(POL.ctrlT>=0?1:0):'x';if(k===POL.hudK)return;POL.hudK=k;d.style.display=POL.stars>0&&state==='play'?'block':'none';
-  if(POL.stars>0)d.innerHTML='🚓 '+'★'.repeat(POL.stars)+'<span style="opacity:.3">'+'★'.repeat(5-POL.stars)+'</span>'+(POL.ctrlT>=0?'<div style="font-size:15px;letter-spacing:0">👮 Kontrolle – nicht wegfahren!</div>':'');}
+  const lt=POL.lostT>2?Math.ceil(15-POL.lostT):0,k=state==='play'?POL.stars+'|'+(POL.ctrlT>=0?1:0)+'|'+lt:'x';if(k===POL.hudK)return;POL.hudK=k;d.style.display=POL.stars>0&&state==='play'?'block':'none';
+  if(POL.stars>0)d.innerHTML='🚓 '+'★'.repeat(POL.stars)+'<span style="opacity:.3">'+'★'.repeat(5-POL.stars)+'</span>'+(POL.ctrlT>=0?'<div style="font-size:15px;letter-spacing:0">👮 Kontrolle – nicht wegfahren!</div>':'')+(lt?'<div style="font-size:15px;letter-spacing:0;color:#8f8">👀 Außer Sicht – noch '+lt+' s bis entkommen</div>':'');}
 /* Streifenwagen: Blaulicht aus, bis er dich verfolgt */
 function polMake(s,x,v,chase){const m=makePolice(),L=polLights[polLights.length-1];L.off=!chase;polGrp().add(m);
   const c={type:'car',s,x,v,vt:v,len:4.6,w:1.85,active:true,mesh:m,cop:1,chase:!!chase,lights:L,yaw:0,brk:false};placeOnRoad(m,s,x,0);POL.cars.push(c);return c;}
@@ -1704,8 +1708,11 @@ function polDrop(c){POL.grp&&POL.grp.remove(c.mesh);const i=POL.cars.indexOf(c);
 function polRbDrop(){if(!POL.rb)return;for(const c of POL.rb.cars)POL.grp.remove(c.mesh);POL.rb=null;}
 function polReset(){for(const c of POL.cars.slice())polDrop(c);polRbDrop();Object.assign(POL,{stars:0,chase:false,lvlT:0,stopT:0,ctrlT:-1,graceT:0,spawnT:20});polHud();}
 function polStart(c,kmh){POL.chase=true;POL.stars=1;POL.lvlT=0;POL.stopT=0;POL.ctrlT=-1;POL.maxKmh=kmh;c.chase=true;c.lights.off=false;
-  toast('🚨 Polizei! '+kmh+' km/h bei erlaubten 130 – rechts ranfahren und anhalten!','#1b4fb8');msg('🚨 Blaulicht hinter dir: Blinker rechts, auf den Standstreifen und anhalten. Wer flieht, bekommt mehr Polizei.',5);}
-function polEnd(){POL.chase=false;POL.stars=0;POL.ctrlT=-1;POL.stopT=0;POL.lvlT=0;POL.graceT=45;for(const c of POL.cars){c.chase=false;c.leave=1;c.lights.off=true;c.vt=rnd(120,135)/3.6;}polHud();}
+  toast(POL.mode?'🚨 Police Chase – ★':'🚨 Polizei! '+kmh+' km/h bei erlaubten 130 – rechts ranfahren und anhalten!','#1b4fb8');msg('🚨 Blaulicht hinter dir: Blinker rechts, auf den Standstreifen und anhalten. Wer flieht, bekommt mehr Polizei.',5);}
+/* Abgehängt: 15 s lang kein Verfolger näher als 300 m */
+function polEscape(){const st=POL.stars,rw=POL.mode?100*st:0;if(rw){save.points+=rw;persist();}toast('😎 Entkommen!'+(rw?' +'+rw+' Münzen':''),'#1e7a3a');
+  msg('😎 Du hast die Polizei abgehängt ('+st+' ★).'+(POL.mode?' Die nächste Streife ist schon unterwegs …':''),4);polEnd();}
+function polEnd(){POL.chase=false;POL.stars=0;POL.ctrlT=-1;POL.stopT=0;POL.lvlT=0;POL.lostT=0;POL.graceT=POL.mode?20:45;for(const c of POL.cars){c.chase=false;c.leave=1;c.lights.off=true;c.vt=rnd(120,135)/3.6;}polHud();}
 function polFine(){const ex=Math.max(0,POL.maxKmh-POL_LIM),base=ex<=30?35:ex<=40?50:Math.round(50+(ex-40)*1.5),fine=Math.round(base*(1+0.6*(POL.stars-1)))+40*(POL.stars-1);
   save.points=Math.max(0,save.points-fine);persist();toast('👮 Bußgeld: −'+fine+' Münzen','#1b4fb8');
   msg(`👮 „Allgemeine Verkehrskontrolle. Sie hatten ${POL.maxKmh} km/h drauf, erlaubt sind 130.“ – ${fine} Münzen Bußgeld`+(POL.stars>1?' (mit Zuschlag, weil du erst nicht angehalten hast)':'')+'. Gute Fahrt!',5);polEnd();}
@@ -1720,6 +1727,9 @@ function polSiren(dt,d){POL.sirenT-=dt;if(POL.sirenT>0||!AC||d>260)return;POL.si
 function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
   if(!me){if(POL.cars.length||POL.rb)polReset();return;}
   const kmh=Math.round(P.v*3.6),onHw=Math.abs(P.x)<9;if(POL.graceT>0)POL.graceT-=dt;
+  /* Spielmodus Police Chase: sofort (und nach jeder Kontrolle/Flucht wieder) 1 ★ mit einem Verfolger direkt hinter dir */
+  if(POL.mode&&!POL.chase&&POL.graceT<=0&&onHw){const c=polMake(P.s-110,clamp(P.x,-3.75,3.75),Math.max(P.v,15),true);polStart(c,kmh);
+    msg('🚓 POLICE CHASE: Blaulicht im Rückspiegel! Häng sie ab (15 s außer Sicht) – oder halte an und zahl.',5);}
   /* seltene Streife einsetzen */
   POL.spawnT-=dt;if(POL.spawnT<=0){POL.spawnT=60;if(!POL.chase&&!POL.cars.length&&onHw&&Math.random()*100<polPct()){const l=1+(Math.random()<0.5?1:0),ahead=P.v>25||Math.random()<0.5,s=ahead?P.s+rnd(380,620):P.s-rnd(220,320);
       if(laneFree(l,s,4.6,25))polMake(s,LANE_X[l],rnd(110,125)/3.6,false);}}
@@ -1737,7 +1747,7 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
       if(!c.leave&&!POL.chase&&POL.graceT<=0&&Math.abs(d)<160&&kmh>POL_TRIG&&onHw)polStart(c,kmh);
       if(Math.abs(d)>900){polDrop(c);continue;}}
     else{/* Verfolgung: hinter dich setzen (mehrere Wagen versetzt) */const want=P.s-9-i*10,err=want-c.s;i++;
-      if(err>450){c.s=P.s-300-i*12;c.v=P.v;}/* zurückgefallen: holt auf (außer Sicht hinter dir neu eingesetzt) */
+      if(err>1500){c.s=P.s-600-i*12;c.v=P.v;}/* weit zurückgefallen: außer Sicht hinter dir neu eingesetzt (Abhängen bleibt möglich) */
       /* Wunschtempo mit Bremsweg (6 m/s²), damit er nicht auf dich auffährt */
       const tv=clamp(P.v+Math.sign(err)*Math.min(Math.abs(err)*1.2,Math.sqrt(12*Math.max(0,Math.abs(err)-0.5))),err<0?Math.max(0,P.v-10):0,POL_VMAX);c.v+=clamp(tv-c.v,-11*dt,7*dt);c.brk=tv<c.v-0.5;
       /* nah dahinter: direkt hinter dich (2./3. Wagen auf die Nachbarspuren); sonst freieste Spur (vor dir nie in deine Spur) */
@@ -1747,13 +1757,15 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
       /* nicht durch andere Autos durchfahren: hinter dem Vordermann bleiben */
       for(const o of traffic)if(o.active&&Math.abs(o.x-c.x)<(o.w+c.w)/2&&o.s>c.s){const q=o.s-c.s-(o.len+c.len)/2;if(q<6){c.v=Math.min(c.v,o.v+q*0.5);c.lcT=0;}}
       c.v=Math.max(0,c.v);
-      dn=Math.min(dn,Math.abs(d));if(Math.abs(d)>1200)c.s=P.s-300;}
+      dn=Math.min(dn,Math.abs(d));}
     const sb=c.s;c.s+=c.v*dt;
     /* Sicherung: ein Verfolger fährt nie auf dich auf (Notbremsung) */
     if(c.chase&&Math.abs(c.x-P.x)<2.2&&sb<P.s&&c.s>P.s-(P.len+c.len)/2-1.2){c.s=P.s-(P.len+c.len)/2-1.2;c.v=Math.min(c.v,Math.max(0,P.v));}
     c.yaw+=(clamp(Math.atan2((c.x-ox)/Math.max(dt,1e-3),Math.max(c.v,3)),-0.4,0.4)-c.yaw)*Math.min(1,dt*6);
     placeOnRoad(c.mesh,c.s,c.x,c.yaw);setLights(c.mesh,c.brk,0);}
   if(POL.chase){polSiren(dt,dn);
+    /* abhängen: 15 s lang kein Verfolger näher als 300 m (nicht während der Kontrolle) */
+    if(dn>300&&POL.ctrlT<0){POL.lostT=(POL.lostT||0)+dt;if(POL.lostT>15){polEscape();polHud();return;}}else POL.lostT=0;
     /* Anhalten → Kontrolle (bis 2 ★) bzw. Festnahme (ab 3 ★) */
     if(Math.abs(P.v)<0.6)POL.stopT+=dt;else if(Math.abs(P.v)>2||POL.ctrlT<0){POL.stopT=0;if(POL.ctrlT>=0){POL.ctrlT=-1;POL.stars=Math.min(5,POL.stars+1);POL.lvlT=0;msg('🚨 Du bist aus der Kontrolle geflüchtet! Jetzt wird es teuer.',3.5);}}
     if(rb&&rb.clearT<0&&P.s>rb.s-30&&Math.abs(P.v)<4){polArrest();polHud();return;}
@@ -3417,7 +3429,7 @@ function resume(){state='play';show(null);AC&&AC.resume();lockMouse();}
 $('bPlay').onclick=()=>{click();state='modes';show('modes');};$('bModeBack').onclick=toMenu;
 document.querySelectorAll('#modes [data-mode]').forEach(b=>b.onclick=()=>{click();setMode(b.dataset.mode);onPlay();});
 // Modus wechseln: eigener Kofferraum je Modus, Einsatzfahrzeug neu aufbauen
-function setMode(m){const was=save.mode;save.mode=m==='job'?'job':'normal';CONE_MAX=isJob()?6:4;save.trunk=isJob()?save.trunkJ:save.trunkN;bindCar();persist();
+function setMode(m){const was=save.mode;save.mode=m==='job'?'job':'normal';POL.mode=m==='chase';POL.graceT=0;CONE_MAX=isJob()?6:4;save.trunk=isJob()?save.trunkJ:save.trunkN;bindCar();persist();
   if(was!==save.mode&&P.inited&&NET.mode==='drive'){respawn();newRound();buildCarMesh(myCar());}
   if(isJob())setTimeout(()=>msg('🦺 Job Pannenhilfe – Notrufe kommen aufs Handy',3.5),1500);}$('bResume').onclick=resume;$('bMenu').onclick=toMenu;
 $('bOffline').onclick=()=>{if(conAbort)conAbort();state='menu';NET.mode='drive';enterDrive(false);};
