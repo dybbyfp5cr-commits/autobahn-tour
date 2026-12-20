@@ -1652,7 +1652,7 @@ var POL={cars:[],stars:0,chase:false,lvlT:0,stopT:0,ctrlT:-1,rb:null,spawnT:20,m
 const POL_LIM=130,POL_TRIG=160,POL_VMAX=290/3.6;
 function polPct(){return save.set.polP??20;}
 function polGrp(){if(!POL.grp){POL.grp=new THREE.Group();scene.add(POL.grp);}return POL.grp;}
-function polHud(){let d=POL.hud;if(!d){d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:30;font:bold 26px sans-serif;color:#ffd23f;text-shadow:0 2px 6px #000;pointer-events:none;letter-spacing:3px;display:none;text-align:center';document.body.appendChild(d);POL.hud=d;}
+function polHud(){let d=POL.hud;if(!d){d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:30;font:bold 26px sans-serif;margin-top:34px;color:#ffd23f;text-shadow:0 2px 6px #000;pointer-events:none;letter-spacing:3px;display:none;text-align:center';document.body.appendChild(d);POL.hud=d;}
   const k=state==='play'?POL.stars+'|'+(POL.ctrlT>=0?1:0):'x';if(k===POL.hudK)return;POL.hudK=k;d.style.display=POL.stars>0&&state==='play'?'block':'none';
   if(POL.stars>0)d.innerHTML='🚓 '+'★'.repeat(POL.stars)+'<span style="opacity:.3">'+'★'.repeat(5-POL.stars)+'</span>'+(POL.ctrlT>=0?'<div style="font-size:15px;letter-spacing:0">👮 Kontrolle – nicht wegfahren!</div>':'');}
 /* Streifenwagen: Blaulicht aus, bis er dich verfolgt */
