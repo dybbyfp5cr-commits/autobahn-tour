@@ -566,20 +566,29 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
     const red=new THREE.Mesh(new THREE.CircleGeometry(0.5,3),new THREE.MeshBasicMaterial({color:0xd01818,side:THREE.DoubleSide}));red.rotation.z=-Math.PI/2;red.position.set(0,2.2,0.01);m.position.set(0,2.2,0.02);sg.add(red,m);placeOnRoad(sg,S+835,rampIn(835)+RW/2+0.8,Math.PI);grp.add(sg);}// Vorfahrt achten
   // Tankstelle: Dach, Zapfsäulen (Anordnung je Station), nachts geschlossen → abgedeckt
   if(at(300)){const G=new THREE.Group(),wht=lam(0xeeeeea),brand=lam(L.c1),dk=lam(0x26292e),grime=new THREE.MeshBasicMaterial({color:0x3a3326,transparent:true,opacity:0.3,depthWrite:false});
-    bx(G,16,0.7,22,0,5.3,0,wht);bx(G,16.1,0.3,22.1,0,4.95,0,brand);bx(G,16.12,0.12,22.12,0,5.12,0,grime);
-    for(const sx of[-6,6])for(const sz of[-8,8]){bx(G,0.45,5,0.45,sx,2.5,sz,wht);bx(G,0.52,0.7,0.52,sx,0.35,sz,lam(0xd8c000));bx(G,0.47,1.4,0.47,sx,0.75,sz,grime);}
-    const pumps=L.pump===0?[[-4,-2.3],[-4,2.3],[4,-2.3],[4,2.3]]:L.pump===1?[[0,-6],[0,-2],[0,2],[0,6]]:[[-5,0],[0,0],[5,0]];
-    const isl=L.pump===0?[[-4,9],[4,9]]:L.pump===1?[[0,16]]:[[-5,3],[0,3],[5,3]];for(const[ix,len]of isl){bx(G,1.1,0.22,len,ix,0.11,0,lam(0x9aa0a6));bx(G,1.12,0.05,len+0.02,ix,0.2,0,grime);}
+    /* kompakter: Dach 13 x 14 m, Säulen enger beieinander */bx(G,13,0.7,14,0,5.3,0,wht);bx(G,13.1,0.3,14.1,0,4.95,0,brand);bx(G,13.12,0.12,14.12,0,5.12,0,grime);
+    for(const sx of[-6,6])for(const sz of[-6.5,6.5]){bx(G,0.45,5,0.45,sx,2.5,sz,wht);bx(G,0.52,0.7,0.52,sx,0.35,sz,lam(0xd8c000));bx(G,0.47,1.4,0.47,sx,0.75,sz,grime);}
+    const pumps=L.pump===0?[[-2.8,-1.6],[-2.8,1.6],[2.8,-1.6],[2.8,1.6]]:L.pump===1?[[0,-4.2],[0,-1.4],[0,1.4],[0,4.2]]:[[-3.4,0],[0,0],[3.4,0]];
+    const isl=L.pump===0?[[-2.8,5.6],[2.8,5.6]]:L.pump===1?[[0,11]]:[[-3.4,2.6],[0,2.6],[3.4,2.6]];for(const[ix,len]of isl){bx(G,1.1,0.22,len,ix,0.11,0,lam(0x9aa0a6));bx(G,1.12,0.05,len+0.02,ix,0.2,0,grime);}
     const offM=new THREE.MeshBasicMaterial({map:signTex('AUSSER BETRIEB','#c01010','#fff'),side:THREE.DoubleSide});
     const pumpM=[];for(const[ix,iz]of pumps){const pm=[bx(G,0.7,1.7,1.0,ix,1.07,iz,wht),bx(G,0.74,0.32,1.04,ix,2.05,iz,brand)];pumpM.push([pm,ix,iz]);
+      /* echtes Display auf beiden Seiten: Literpreis, getankte Liter und Betrag (live beim Tanken) */
+      {const dt=canvasTex(256,160),dm=new THREE.MeshBasicMaterial({map:dt.tex});for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.31),dm);p.position.set(ix+sd*0.371,1.62,iz);p.rotation.y=sd*Math.PI/2;G.add(p);pm.push(p);}
+        const d={S,ix,iz,c:dt.ctx,tex:dt.tex,key:null};PUMPD.push(d);pumpDraw(d,0,0);}
       for(const sd of[-1,1]){pm.push(bx(G,0.02,0.32,0.55,ix+sd*0.36,1.45,iz,dk),bx(G,0.05,0.5,0.05,ix+sd*0.38,1.0,iz+0.35,lam(0x111111)),bx(G,0.09,0.2,0.12,ix+sd*0.4,1.2,iz+0.35,lam(0x2a2d33)));}
       const cv=new THREE.Group();bx(cv,0.82,1.2,1.12,0,0,0,lam(0x4a4e52));for(const sd of[-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.4),offM);p.position.set(sd*0.42,0.15,0);p.rotation.y=sd*Math.PI/2;cv.add(p);}
       cv.position.set(ix,1.45,iz);G.add(cv);cv.visible=false;D.closed.push(cv);}
-    for(let i=0;i<4;i++){const pm=new THREE.MeshBasicMaterial({color:0xfffbe8});bx(G,3,0.05,0.6,(i%2?4:-4),4.92,(i<2?-5:5),pm);D.lit.push({m:pm,day:0xfffbe8,on:0xfff3c8,off:0x262626,shop:true});}
+    for(let i=0;i<4;i++){const pm=new THREE.MeshBasicMaterial({color:0xfffbe8});bx(G,3,0.05,0.6,(i%2?3:-3),4.92,(i<2?-4:4),pm);D.lit.push({m:pm,day:0xfffbe8,on:0xfff3c8,off:0x262626,shop:true});}
     G.traverse(o=>{if(o.isMesh)o.userData={label:()=>restClosed(S)?'⛽ Geschlossen – Zapfsäulen außer Betrieb':'⛽ Tankstelle',fn:()=>msg(restClosed(S)?'⛽ Geschlossen.':'⛽ Zu Fuß an eine Zapfsäule gehen und den Zapfhahn nehmen.',2.5)};});
     for(const[pm,ix,iz]of pumpM)for(const m of pm)m.userData={label:()=>restClosed(S)?'⛽ Außer Betrieb':hold==='noz'?'⛽ Zapfhahn zurückhängen':NZ.on?'⛽ Zapfsäule':'⛽ Zapfhahn nehmen',fn:()=>pumpClick(S,ix,iz)};
+    /* Luftstation neben dem Dach: Säule mit Display + Schlauch, Reifendruck prüfen und auffüllen */
+    {const A=new THREE.Group();A.position.set(8.4,0,-3);G.add(A);bx(A,0.6,0.15,0.6,0,0.075,0,lam(0x9aa0a6));bx(A,0.4,1.3,0.32,0,0.8,0,lam(0x1d5fb4));bx(A,0.42,0.22,0.34,0,1.56,0,lam(0xf2f2f2));
+      const at=canvasTex(256,192),am=new THREE.MeshBasicMaterial({map:at.tex});const ap=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.26),am);ap.position.set(-0.205,1.12,0);ap.rotation.y=-Math.PI/2;A.add(ap);
+      for(let i=0;i<14;i++)bx(A,0.035,0.035,0.08,-0.22-Math.sin(i*0.45)*0.12,0.95-i*0.06,0.1+Math.cos(i*0.45)*0.1,lam(0x111111));bx(A,0.05,0.12,0.05,-0.3,0.25,0.12,lam(0x333333));
+      const sg=new THREE.Mesh(new THREE.PlaneGeometry(0.4,0.2),new THREE.MeshBasicMaterial({map:signTex('LUFT','#1d5fb4','#fff'),side:THREE.DoubleSide}));sg.position.set(0,1.56,0.175);A.add(sg);
+      const ad={S,c:at.ctx,tex:at.tex,key:null};AIRD.push(ad);airDraw(ad,null);A.traverse(o=>{if(o.isMesh)o.userData={label:()=>airLabel(S),fn:()=>airClick(S)};});}
     placeOnRoad(G,S+300,44,0);grp.add(G);addRestClick(k,grp,S+300,G);
-    for(const[px,pz]of[[-4,-5],[4,-5],[-4,5],[4,5]])pool(300-pz,44+px,4.4,0xffe9b0,0.15,D.open);}
+    for(const[px,pz]of[[-3,-4],[3,-4],[-3,4],[3,4]])pool(300-pz,44+px,4.0,0xffe9b0,0.15,D.open);}
   if(at(270)){const pr=[1.69,1.77,1.59].map(p=>(p+hash01(S*0.21+p)*0.12).toFixed(2).replace('.',','));
     const m=blueSign(1.6,2.6,(c,W,H)=>{c.fillStyle='#'+L.c1.toString(16).padStart(6,'0');c.fillRect(0,0,W,H);c.fillStyle='#fff';c.font=`bold ${H*0.1}px sans-serif`;c.fillText(L.name,W/2,H*0.13);
       c.font=`bold ${H*0.075}px sans-serif`;c.textAlign='left';c.fillText('Super E10',W*0.1,H*0.4);c.fillText('Super',W*0.1,H*0.58);c.fillText('Diesel',W*0.1,H*0.76);c.textAlign='right';c.fillStyle='#ffd23f';
@@ -756,6 +765,32 @@ function updateCtrl(dt){if(CT.wantWin&&CT.st==='talk'&&(P.win[0]||0)>0.6){CT.wan
   if(CT.st==='talk')P.v=0;}
 // Rastplatz-Look, Öffnungszeiten (nachts zu 25 % geschlossen, wechselt jede Nacht) und Tag/Nacht-Umschaltung
 const BRANDS=[{name:'TANKE',c1:0xd2231e},{name:'BLITZ',c1:0x1957a6},{name:'ÖLKÖNIG',c1:0x1f6b3a},{name:'SPRITZO',c1:0xe07800},{name:'RASTI',c1:0x7a1fa2}];
+/* ---- Zapfsäulen-Displays + Luftstation + Reifendruck ---- */
+var PUMPD=[],AIRD=[];const TPN=['VL','VR','HL','HR'],AIR_P=15;
+function pumpDraw(d,L,cost){const key=L.toFixed(2)+'|'+cost.toFixed(2);if(d.key===key)return;d.key=key;const c=d.c,W=256,H=160;c.fillStyle='#0d1410';c.fillRect(0,0,W,H);c.strokeStyle='#555';c.lineWidth=6;c.strokeRect(3,3,W-6,H-6);
+  c.fillStyle='#ffcf33';c.font='bold 18px monospace';c.textAlign='left';c.fillText('SUPER E10',14,30);c.textAlign='right';c.fillText('1,20 /L',W-14,30);
+  c.font='bold 16px monospace';c.textAlign='left';c.fillText('BETRAG',14,84);c.fillText('LITER',14,138);c.fillStyle='#7dff7a';c.textAlign='right';c.font='bold 44px monospace';c.fillText(cost.toFixed(2).replace('.',','),W-14,86);
+  c.font='bold 34px monospace';c.fillText(L.toFixed(2).replace('.',','),W-14,140);d.tex.needsUpdate=true;}
+function tpA(){if(!save.tp||save.tp.length!==4)save.tp=[2.5,2.5,2.5,2.5];return save.tp;}
+function tpMin(){const a=tpA();let i=0;for(let k=1;k<4;k++)if(a[k]<a[i])i=k;return i;}
+function tpLow(){return tpA()[tpMin()]<2.0;}
+/* Druck fällt langsam (≈0,1 bar je 60 km); selten (≈ alle 400 km) verliert ein Reifen schleichend Luft (0,12 bar je km) */
+function tpLoss(ds){if(!(ds>0)||NET.mode!=='drive')return;const a=tpA();for(let i=0;i<4;i++)a[i]=Math.max(0.6,a[i]-ds*1.6e-6);
+  if(save.tpLeak==null&&Math.random()<ds/400000)save.tpLeak=Math.floor(Math.random()*4);if(save.tpLeak!=null)a[save.tpLeak]=Math.max(0.6,a[save.tpLeak]-ds*1.2e-4);
+  const lo=tpLow();if(lo&&!P.tpWarned){P.tpWarned=1;toast('🛞 Reifendruck zu niedrig ('+TPN[tpMin()]+') – an der Tankstelle Luft auffüllen','#b36b00');}if(!lo)P.tpWarned=0;}
+function airNear(S){return Math.abs(P.s-(S+303))<9&&Math.abs(P.x-52.4)<7;}
+function airDraw(d,a){const key=a?a.map(v=>v.toFixed(1)).join():'-';if(d.key===key)return;d.key=key;const c=d.c,W=256,H=192;c.fillStyle='#0b1220';c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle='#8fd3ff';c.font='bold 20px sans-serif';c.fillText('REIFENDRUCK',W/2,28);
+  if(!a){c.font='16px sans-serif';c.fillStyle='#aaa';c.fillText('Auto daneben parken',W/2,100);c.fillText('Soll: 2,5 bar',W/2,130);}
+  else a.forEach((v,i)=>{const x=i%2?190:66,y=i<2?88:160;c.font='14px sans-serif';c.fillStyle='#8fd3ff';c.fillText(TPN[i],x,y-32);c.fillStyle=v<2?'#ff5a3c':'#7dff7a';c.font='bold 30px monospace';c.fillText(v.toFixed(1).replace('.',','),x,y);});d.tex.needsUpdate=true;}
+function airLabel(S){return restClosed(S)?'🛞 Luftstation – außer Betrieb':airNear(S)?`🛞 Reifendruck auffüllen (${AIR_P} Münzen)`:'🛞 Luftstation – Auto daneben parken';}
+function airClick(S){if(restClosed(S)){msg('🛞 Die Luftstation ist nachts außer Betrieb.',2.5);return;}if(!foot.on){msg('🛞 Erst aussteigen.',2);return;}
+  if(!airNear(S)){msg('🛞 Park dein Auto direkt neben der Luftstation – der Schlauch reicht nur ein paar Meter.',3);return;}
+  const a=tpA();if(Math.min(...a)>=2.45&&save.tpLeak==null){msg('🛞 Alle Reifen haben 2,5 bar – passt!',2.5);return;}if(save.points<AIR_P){msg('🛞 Nicht genug Münzen ('+AIR_P+').',2);return;}
+  save.points-=AIR_P;const leak=save.tpLeak!=null;for(let i=0;i<4;i++)a[i]=2.5;save.tpLeak=null;P.tpWarned=0;persist();if(AC)noise(AC.currentTime,1.2,0.12,2500,sfx);
+  toast('🛞 Reifen auf 2,5 bar aufgefüllt (−'+AIR_P+' Münzen)');if(leak)msg('🔧 Ein Ventil war undicht – gleich mit nachgezogen.',3.5);}
+function updatePumpDisp(){if(PUMPD.length>40)PUMPD=PUMPD.filter(d=>Math.abs(d.S-P.s)<3000);if(AIRD.length>12)AIRD=AIRD.filter(d=>Math.abs(d.S-P.s)<3000);
+  for(const d of PUMPD){if(Math.abs(d.S+300-P.s)>200)continue;const act=NZ.on&&NZ.S===d.S&&Math.abs(NZ.ps-(d.S+300-d.iz))<0.05&&Math.abs(NZ.px-(44+d.ix))<0.5;pumpDraw(d,act?NZ.L||0:0,act?NZ.cost||0:0);}
+  for(const d of AIRD)if(Math.abs(d.S+300-P.s)<200)airDraw(d,airNear(d.S)?tpA():null);}
 const restDyn=[],SHOP_U=315,SHOP_X=63,CAN_G=new THREE.CylinderGeometry(0.033,0.033,0.12,8),BOT_G=new THREE.CylinderGeometry(0.035,0.035,0.25,8),_sigT={};
 function signTex(t,bg,fg){const key=t+bg;if(_sigT[key])return _sigT[key];const ct=canvasTex(256,96),c=ct.ctx;c.fillStyle=bg;c.fillRect(0,0,256,96);c.fillStyle=fg;c.font='bold 34px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(t,128,50);return _sigT[key]=ct.tex;}
 function restLook(S){const h=x=>hash01(S*0.0137+x);return{...BRANDS[Math.floor(h(1.1)*BRANDS.length)],wall:[0xe7dcc4,0xd9d4c7,0xc9b79c,0xe3e3dc,0xbfc6c9][Math.floor(h(2.3)*5)],pump:Math.floor(h(3.7)*3),
@@ -1356,7 +1391,7 @@ const bodyVel=new V3(),bodySpin=new V3();
 function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,256,96);c.textAlign='center';c.fillStyle='#e8f4ff';c.font='bold 40px sans-serif';c.fillText(Math.round(Math.abs(P.v)*3.6),128,50);
   c.font='12px sans-serif';c.fillStyle='#8ab';c.fillText('km/h',128,66);c.fillStyle='#222';c.fillRect(20,78,216,8);c.fillStyle=rpm>5000?'#f44':'#4cf';c.fillRect(20,78,216*clamp(rpm/6500,0,1),8);
   // Kontrollleuchten
-  const bo=blinkOn();const ic=[[P.blink===-1&&bo,'#33ff55','◀'],[P.blink===1&&bo,'#33ff55','▶'],[P.flashT>0,'#3d8bff','≣D'],[!!hornHold,'#ffd400','📯'],[!P.belt&&performance.now()%1000<600,'#ff3333','GURT'],[(!!keys.Space||!!P.hbLock)&&NET.mode==='drive','#ff3333','(P)'],[P.childLock,'#ff8800','🔒'],[P.heat[0]>0,'#ff5a1f','♨'],[!CS.cool,'#ff3333','🌡'],[CS.fuel<0.12&&bo,'#ffaa00','⛽'],[CS.rough>0,'#ffaa00','⚙']];
+  const bo=blinkOn();const ic=[[P.blink===-1&&bo,'#33ff55','◀'],[P.blink===1&&bo,'#33ff55','▶'],[P.flashT>0,'#3d8bff','≣D'],[!!hornHold,'#ffd400','📯'],[!P.belt&&performance.now()%1000<600,'#ff3333','GURT'],[(!!keys.Space||!!P.hbLock)&&NET.mode==='drive','#ff3333','(P)'],[P.childLock,'#ff8800','🔒'],[P.heat[0]>0,'#ff5a1f','♨'],[!CS.cool,'#ff3333','🌡'],[CS.fuel<0.12&&bo,'#ffaa00','⛽'],[CS.rough>0,'#ffaa00','⚙'],[tpLow(),'#ffaa00','(!)']];
   c.font='bold 13px sans-serif';c.textAlign='left';let ix=8;for(const[on,col,t]of ic){c.fillStyle=on?col:'#1c232c';c.fillText(t,ix,18);ix+=c.measureText(t).width+9;}
   c.textAlign='right';c.fillStyle='#8ab';c.font='12px sans-serif';c.fillText((P.dist/1000).toFixed(1)+' km',248,36);cl.tex.needsUpdate=true;}
 function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256,144);c.fillStyle='#cfe3ff';c.font='bold 18px sans-serif';c.textAlign='left';
@@ -1370,7 +1405,7 @@ function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256
   else if(P.myT>41){c.fillStyle='#ff7a3a';c.font='bold 16px sans-serif';c.fillText('🥵 Sitz zu heiß – du schwitzt!',10,108);}
   else{c.fillStyle='#7f9bbf';c.fillText('Dein Sitz: '+P.myT.toFixed(0)+' °C',10,108);}
   c.fillStyle='#7f9bbf';c.font='12px sans-serif';c.textAlign='right';c.fillText('⛽ '+Math.round(CS.fuel*100)+' %',246,52);c.textAlign='left';
-  const warn=!CS.cool?'🌡 KÜHLWASSER NIEDRIG – ANHALTEN!':CS.fuel<0.12?(CS.fuel<=0?'⛽ TANK LEER!':'⛽ TANK FAST LEER – TANKEN!'):CS.rough>0?'⚙ MOTORSTÖRUNG':null;
+  const warn=!CS.cool?'🌡 KÜHLWASSER NIEDRIG – ANHALTEN!':CS.fuel<0.12?(CS.fuel<=0?'⛽ TANK LEER!':'⛽ TANK FAST LEER – TANKEN!'):CS.rough>0?'⚙ MOTORSTÖRUNG':tpLow()?'🛞 REIFENDRUCK NIEDRIG ('+TPN[tpMin()]+' '+tpA()[tpMin()].toFixed(1).replace('.',',')+' bar) – TANKSTELLE':null;
   if(warn){c.fillStyle=Math.floor(performance.now()/500)%2?'#ff4040':'#802020';c.font='bold 14px sans-serif';c.fillText(warn,8,134);}
   else{c.fillStyle='#7f9bbf';c.font='12px sans-serif';c.fillText('Autobahn Tour · Bordcomputer',10,134);}disp.tex.needsUpdate=true;}
 function drawRadio(){const c=rad.ctx;c.fillStyle='#120c02';c.fillRect(0,0,256,64);c.fillStyle='#ffb33a';c.font='bold 20px monospace';c.textAlign='center';
@@ -2665,6 +2700,8 @@ function resetCar(){if(!foot)return;foot.on=false;hold=null;pourT=-1;Object.assi
 const SHOP_SOLID=[[4.3,4.5,-8,8],[-4.5,4.5,-8,-7.8],[-4.5,4.5,7.8,8],[-4.6,-4.4,-8,-1.3],[-4.6,-4.4,1.3,8],[1.9,2.9,2.2,6.2],[-1.5,1.7,-2.55,-2.05],[-1.5,1.7,-5.45,-4.95],[3.6,4.3,-5,-2],[-3.4,-1.4,4.38,4.82],[-3.7,0.1,7.3,7.8]];
 function shopBlocked(ws,wx){const S=restNear(ws);if(S==null)return false;const lz=-(ws-(S+SHOP_U)),lx=wx-SHOP_X;if(Math.abs(lx)>5.2||Math.abs(lz)>8.7)return false;
   if((restClosed(S)||(SHOPDOOR.get(S)??1)<0.75)&&lx>-4.9&&lx<-4.1&&Math.abs(lz)<1.2)return true;return SHOP_SOLID.some(([a,b,c,d])=>lx>a-0.3&&lx<b+0.3&&lz>c-0.3&&lz<d+0.3);}
+/* auto-lokale Fußposition → Straßen-Koordinaten [s,x] (gleiche Rechnung wie das Platzieren des Autos: Drehung um die Hinterachse) */
+function footWorld(fx,fz){const L=exterior&&exterior.userData.van?2.6:1.35,c=Math.cos(P.yaw),sn=Math.sin(P.yaw),rs=P.s+(c-1)*L,rx=P.x+sn*L;return[rs-fx*sn-fz*c,rx+fx*c-fz*sn];}
 function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;let mx=0,mz=0;
   if(ctl){if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;}
   const ox=foot.x,oz=foot.z;
@@ -2676,8 +2713,10 @@ function updateFoot(dt){if(!foot.on)return;const ctl=state==='play'&&!PH.open;le
     else if(!ok(foot.x,foot.z)&&!ok(ox,oz)){const px=Math.abs(foot.x)-1.175;if(!(Math.abs(foot.x)<0.8&&foot.z>1.5))foot.x=Math.sign(foot.x||1)*1.18;}}
   else{const px=Math.abs(foot.x)-1.175,pz=Math.abs(foot.z)-2.55;if(px<0&&pz<0){if(px>pz)foot.x=Math.sign(foot.x||1)*1.175;else foot.z=Math.sign(foot.z||1)*2.55;}}
   {const inC=vanNow()&&Math.abs(foot.x)<0.85&&foot.z>1.6&&foot.z<3.5;foot.fy=(foot.fy||0)+((inC?0.5:0)-(foot.fy||0))*Math.min(1,dt*10);}
-  {const[fl,fr]=sideBounds(P.s-foot.z,P.x+foot.x,0.3,true);foot.x=clamp(foot.x,fl-P.x,fr-P.x);}foot.z=clamp(foot.z,-120,120);
-  if(shopBlocked(P.s-foot.z,P.x+foot.x)){if(!shopBlocked(P.s-oz,P.x+foot.x))foot.z=oz;else if(!shopBlocked(P.s-foot.z,P.x+ox))foot.x=ox;else{foot.x=ox;foot.z=oz;}}
+  {const w=footWorld(foot.x,foot.z),[fl,fr]=sideBounds(w[0],w[1],0.3,true);if(w[1]<fl||w[1]>fr){const w0=footWorld(ox,oz);if(w0[1]>=fl&&w0[1]<=fr){foot.x=ox;foot.z=oz;}else if(Math.abs(P.yaw)<0.05)foot.x=clamp(foot.x,fl-P.x,fr-P.x);}}foot.z=clamp(foot.z,-120,120);
+  /* Shop-Wände/Regale: Fußposition ist relativ zum (evtl. schräg/quer geparkten) Auto → wie die Kamera mit Drehung + Hinterachs-Drehpunkt in Welt-s/x umrechnen */
+  {const bl=(x,z)=>{const w=footWorld(x,z);return shopBlocked(w[0],w[1]);};
+    if(bl(foot.x,foot.z)){if(!bl(foot.x,oz))foot.z=oz;else if(!bl(ox,foot.z))foot.x=ox;else{foot.x=ox;foot.z=oz;}}}
   if(pourT>=0){pourT+=dt;carryG.rotation.z=Math.min(1.9,pourT*3);if(pourT>(pourKind.includes('fuel')?2.4:1.6)){pourT=-1;carryG.rotation.z=0;finishPour();}}
   if(hitT>=0){hitT+=dt;carryG.rotation.x=-Math.sin(Math.min(1,hitT/0.35)*Math.PI)*1.3;if(hitT>0.35){hitT=-1;carryG.rotation.x=0;}}
   const fs=P.s-foot.z,fx=P.x+foot.x,own=NET.mode==='ride'?NET.remotes.get(NET.ride):null;
@@ -3114,7 +3153,7 @@ function rideUpdate(){const r=NET.remotes.get(NET.ride);if(!r)return;
   if(P.predT>0)P.predT-=1/60;else{P.blink=r.bl||0;P.hbLock=!!r.hb;mirTw=r.mr||0;phPw=r.pp||'on';phBat=r.pb??1;cab=r.cb||0;if(gloveOpen!==!!r.gl){gloveOpen=!!r.gl;manualM.visible=gloveOpen;}P.childLock=!!r.lock;P.heat=r.heat||P.heat;if(r.ac!=null)P.acT=r.ac;if(r.wp!=null)WEA.mode=r.wp;}
   if(r.ra&&!(P.predT>0)){const ch=radio.on!==!!r.ra[0]||radio.st!==r.ra[1]||radio.vol!==r.ra[2];radio.on=!!r.ra[0];radio.st=r.ra[1];radio.vol=r.ra[2];if(ch)drawRadio();}
   if(lastRideS!==null){const ds=P.s-lastRideS;if(ds>0&&ds<50)addDist(ds);}lastRideS=P.s;rpm=1200+((P.v*3.6)%45)/45*3800;P.thr=false;}
-function addDist(ds){P.dist+=ds;P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
+function addDist(ds){P.dist+=ds;tpLoss(ds);P.clean+=ds;mult=Math.min(3,1+Math.floor(P.clean/1000)*0.5)*(P.belt?1:1.5);save.points+=ds/1000*10*mult;}
 function update(dt){
   computeDrivers();const ps0=P.s;
   if(NET.mode==='drive')driveUpdate(dt);else if(NET.mode==='ride')rideUpdate();
@@ -3123,7 +3162,7 @@ function update(dt){
   if(meOut){P.ejectT+=dt;bodyVel.y-=9.81*dt;body.position.addScaledVector(bodyVel,dt);body.rotation.x+=bodySpin.x*dt;body.rotation.y+=bodySpin.y*dt;body.rotation.z+=bodySpin.z*dt;
     if(body.position.y<0.3){body.position.y=0.3;bodyVel.y=-bodyVel.y*0.3;bodyVel.x*=0.6;bodyVel.z*=0.6;bodySpin.multiplyScalar(0.6);}}
   if(!P.over)P.runT+=dt;else if(P.overT>0){P.overT-=dt;if(P.overT<=0){if(state==='play')showOver();else P.overT=0.001;}}
-  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);updateLeaks();updateTK(dt);updateRestDyn();updateHelper(dt);npcUpdate(dt);updateCtrl(dt);updateNZ(dt);updateShopAnim();updateFresh(dt);
+  updateDrink(dt);updateTrash(dt);updateWeather(dt);updateCabin(dt);updateFoot(dt);updateParts(dt);updateFx(dt);updatePen(dt);updateLeaks();updateTK(dt);updateRestDyn();updateHelper(dt);npcUpdate(dt);updateCtrl(dt);updateNZ(dt);updatePumpDisp();updateShopAnim();updateFresh(dt);
   // Spiegel dreht sich zur Seite (Spiegelbild dreht doppelt so weit mit) und kippt leicht nach unten
   mirG.rotation.y+=(mirTw-mirG.rotation.y)*Math.min(1,dt*8);mirG.rotation.x=-Math.abs(mirG.rotation.y)*0.35;mirrorCam.rotation.set(-Math.abs(mirG.rotation.y)*0.5,Math.PI-2*mirG.rotation.y,0,'YXZ');hbG.rotation.x+=((P.hbLock||(keys.Space&&state==='play'&&NET.mode==='drive'&&!foot.on)?0.4:0)-hbG.rotation.x)*Math.min(1,dt*12);// Leertaste zieht den Hebel sichtbar hoch
   if(!P.belt&&P.v>7&&!meOut){P.beltT+=dt;if(P.beltT<20){beltBeepT-=dt;if(beltBeepT<=0){beep();beltBeepT=1;}}}
