@@ -928,7 +928,10 @@ function setLights(m,brk,bl){if(!m||!m.userData.tail)return;const u=m.userData,o
 const setLayer=(o,n)=>o.traverse(c=>c.layers.set(n));
 /* Verkehr zeigt in seine echte Fahrtrichtung (Auf-/Abfahrt, Spurwechsel) statt stur geradeaus; Sprünge (Neu-Spawn) werden ignoriert */
 function vehYaw(v,dt){const ps=v._ps,px=v._px;v._ps=v.s;v._px=v.x;if(ps==null)return v.yaw=0;const ds=v.s-ps,dx=v.x-px;
-  if(ds>0.005&&ds<8&&Math.abs(dx)<3){const ty=clamp(Math.atan2(dx,ds),-0.6,0.6);v.yaw=(v.yaw||0)+(ty-(v.yaw||0))*Math.min(1,dt*8);}else if(ds<-1||ds>=8||Math.abs(dx)>=3)v.yaw=0;return v.yaw||0;}
+  /* langsam/stehend: Seitenschub (Stau, Anschieben) dreht das Fahrzeug nicht quer – Richtung mit mind. 8 m/s gerechnet; lange Fahrzeuge (Lkw) drehen kaum */
+  const mx=(v.len||4.6)>8?0.18:0.5;
+  if(ds>-0.01&&ds<8&&Math.abs(dx)<3&&dt>0){const ty=clamp(Math.atan2(dx,Math.max(ds,dt*8)),-mx,mx);v.yaw=(v.yaw||0)+(ty-(v.yaw||0))*Math.min(1,dt*8);}else if(ds<-1||ds>=8||Math.abs(dx)>=3)v.yaw=0;
+  return clamp(v.yaw||0,-mx,mx);}
 function placeOnRoad(o,s,x,yaw=0){o.position.set(cx(s)+x,0,-s);o.rotation.y=-Math.atan(dcx(s))-yaw;}
 function nameTag(text,job){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle=job?'#f2b705':'#000a';x.fillRect(0,8,256,48);x.fillStyle=job?'#111':'#fff';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText(text,128,43);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false}));s.scale.set(3,0.75,1);return s;}
@@ -1663,7 +1666,8 @@ function trafficCollide(){const L=[...traffic.filter(v=>v.active),...localVeh,..
     if(os/(a.len+b.len)<ox/(a.w+b.w)){if(!fixB)back.s=front.s-(a.len+b.len)/2-0.05;
       if(rel>7&&ctrlLim(back)==null&&ctrlLim(front)==null){if(!fixB&&traffic.includes(back))wreckVeh(back);if(!fixF&&traffic.includes(front))wreckVeh(front);}
       else{const m=(back.v+front.v)/2;if(!fixB)back.v=m-0.5;if(!fixF)front.v=m+0.5;}}
-    else{const sg=Math.sign(b.x-a.x)||1;if(!breakdowns.includes(a)&&!a.wreck)a.x-=sg*ox/2;if(!breakdowns.includes(b)&&!b.wreck)b.x+=sg*ox/2;}}}}
+    else{const sg=Math.sign(b.x-a.x)||1;if(!breakdowns.includes(a)&&!a.wreck)a.x-=sg*ox/2;if(!breakdowns.includes(b)&&!b.wreck)b.x+=sg*ox/2;
+      /* nie über die Leitplanke hinaus schieben */for(const o of[a,b])if(Number.isFinite(o.x)&&o.w)o.x=clamp(o.x,RAIL_L+o.w/2+0.1,RAIL_R-o.w/2-0.1);}}}}
 // Seltene Notbremsung vor einem Fahrer (gut an den Bremslichtern zu erkennen)
 let panicCd=rnd(70,140);
 function wreckVeh(o){o.v=0;o.vt=0;o.wreck=true;o.bl=2;o.tail=false;o.pend=null;if(TG.v===o)TG.v=null;}
