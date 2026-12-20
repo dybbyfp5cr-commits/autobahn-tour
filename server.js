@@ -34,7 +34,7 @@ const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').t
 // Alle im Raum sehen denselben Verkehr. Portiert aus docs/index.html (vehAI, spawn, …) – bei Änderungen dort hier mitziehen.
 const LANE_X = [-3.75, 0, 3.75], CH = 200;
 const VT = { truck: { len: 16.5, w: 2.55 }, camper: { len: 7.2, w: 2.3 }, sprinter: { len: 6, w: 2.0 }, car: { len: 4.6, w: 1.85 } };
-const TYPES = ['truck', 'camper', 'sprinter', 'car'], VARIANTS = ['limo', 'kombi', 'sport'];
+const TYPES = ['truck', 'camper', 'sprinter', 'car'], VARIANTS = ['limo', 'kombi', 'sport', 'kompakt', 'suv', 'cabrio', 'business', 'muscle']; // nur hinten anhängen (Index geht an die Clients)
 const CARCOL = [0xffffff, 0x111111, 0x9aa0a6, 0x2b4f8c, 0x8c1d1d, 0x3d3d3d, 0xd9d9d9, 0x1f5e3a, 0xc4b59a, 0x6b7f99];
 const TRAIL = [0xffffff, 0xdddddd, 0x1d4e89, 0xb22222, 0x2e7d32, 0xf0c000, 0x8a8f96];
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -54,7 +54,10 @@ function makeWorld(cfg) {
   const T = []; let D = [], OBST = [], idc = 0, panicCd = rnd(70, 140);
   const ctrlAt = S => S != null && (cfg.q != null ? cfg.q === '1' : cfg.c !== false && hash01(S * 0.517 + 3.3) < (cfg.p ?? 10) / 100);
   const ctrlTX = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; return u >= -10 && u < 830 ? detourX(u) : null; };
-  const ctrlLim = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; if (u < -320 || u > 830) return null; return u < -200 ? 24 : u < -120 ? 20 : u < 0 ? 16 : u < 260 ? 14 : u < 540 ? 8 : 15; };
+  const ctrlLim = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; if (u < -700 || u > 830) return null; return u < -450 ? 20 : u < 0 ? 14 : u < 260 ? 14 : u < 540 ? 8 : 15; };
+  // Stau vor der Vollsperrung: links und Mitte stehen (kein Spurwechsel/Reißverschluss), nur rechts rollt mit ca. 50 km/h
+  const ctrlQ = v => { if (v.lane > 1) return false; const S = restNear(v.s); if (!ctrlAt(S)) return false; const u = v.s - S; return u > -900 && u < 0; };
+  const ctrlZone = s => { const S = restNear(s); if (!ctrlAt(S)) return false; const u = s - S; return u > -900 && u < 110; };
   const nearD = s => { let n = 1e9; for (const d of D) n = Math.min(n, Math.abs(s - d.s)); return n; };
   function laneFree(l, s, len, margin = 12) {
     for (const o of T) if (o.active && o.lane === l && Math.abs(o.s - s) < (o.len + len) / 2 + margin) return false;
@@ -62,7 +65,7 @@ function makeWorld(cfg) {
   }
   const obstIn = (l, s, ahead) => OBST.find(o => o.s > s - 3 && o.s - s < ahead && Math.abs(o.x - LANE_X[l]) < 1.6);
   function laneSafe(l, v) {
-    if (!laneFree(l, v.s, v.len, 10) || obstIn(l, v.s, 170)) return false;
+    if (!laneFree(l, v.s, v.len, 10) || obstIn(l, v.s, 170)) return false; if (l < 2 && ctrlZone(v.s)) return false;
     for (const o of T) if (o.active && o !== v && o.lane === l && o.s < v.s && v.s - o.s < 70 && o.v > v.v + 2) return false;
     for (const d of D) if (Math.abs(d.x - LANE_X[l]) < 2.2 && d.s < v.s && v.s - d.s < 70 && d.v > v.v + 2) return false; return true;
   }
@@ -75,7 +78,7 @@ function makeWorld(cfg) {
   function setVehicle(v, type, lane, s, spd) {
     for (const k in v) delete v[k];
     Object.assign(v, { id: ++idc, type, lane, s, x: LANE_X[lane], v: spd, vt: spd, len: VT[type].len, w: VT[type].w, active: true, pend: null, bl: 0, brk: false, bT2: 0, home: null, zipHold: 0, yieldHold: 0, zipW: 0, wreck: false, panicT: 0, annoy: 0, stur: Math.random() < 0.25, need: 1 + Math.floor(Math.random() * 3),
-      col: type === 'camper' ? pick([0x2a5caa, 0x8b3a3a, 0x777777]) : pick(CARCOL), col2: type === 'truck' ? pick(TRAIL) : 0, variant: pick(['limo', 'kombi', 'limo', 'sport']) });
+      col: type === 'camper' ? pick([0x2a5caa, 0x8b3a3a, 0x777777]) : pick(CARCOL), col2: type === 'truck' ? pick(TRAIL) : 0, variant: pick(['limo', 'kombi', 'limo', 'sport', 'limo', 'kombi', 'kompakt', 'kompakt', 'suv', 'suv', 'business', 'cabrio', 'muscle']) });
   }
   function spawn(v) {
     if (!D.length) { v.active = false; return; } const init = !v.id;
@@ -106,8 +109,8 @@ function makeWorld(cfg) {
     let target = v.vt;
     { const safe = v.v * 1.1 + 6; if (gap < safe) target = Math.min(target, lv - (safe - gap) * 0.3); }
     if (v.panicT > 0) { v.panicT -= dt; target = Math.min(target, v.panicMin); }
-    const ob = obstIn(v.lane, v.s + v.len / 2, 160); v.zipL = null;
-    if (ob && v.pend == null) {
+    const cq = ctrlQ(v), ob = obstIn(v.lane, v.s + v.len / 2, 160); v.zipL = null; if (cq) { v.pend = null; v.home = null; v.bT2 = 0; }
+    if (ob && v.pend == null && !cq) {
       const cand = [v.lane - 1, v.lane + 1].filter(l => l >= 0 && l <= 2 && !obstIn(l, ob.s - 25, 50));
       if (cand.length) { const l = cand[0]; v.zipL = l; v.bdir = l < v.lane ? -1 : 1;
         if (v.zipHold > 0) { v.zipHold -= dt; v.zipL = null; }
@@ -121,7 +124,7 @@ function makeWorld(cfg) {
     if (v.yieldHold > 0) { v.yieldHold -= dt; target = 0; }
     { const cl = ctrlLim(v); if (cl != null) target = Math.min(target, cl); }
     v.brk = target < v.v - 0.6;
-    if (v.type !== 'truck' && !ob) {
+    if (v.type !== 'truck' && !ob && !cq) {
       v.lcCd = (v.lcCd ?? rnd(2, 6)) - dt; if (v.bT2 > 0) v.bT2 -= dt;
       if (v.pend != null) { v.bT -= dt; if (v.bT <= 0) { if (laneSafe(v.pend, v)) { v.lane = v.pend; v.bT2 = 1.2; } v.pend = null; v.lcCd = 5; } }
       else if (v.lcCd <= 0) { v.lcCd = 2.5;
@@ -131,7 +134,7 @@ function makeWorld(cfg) {
         if (stuck) v.lcCd = 1; }
       v.bl = v.pend != null || v.bT2 > 0 ? v.bdir : 0;
     }
-    if (v.home != null && !ob) { if (v.lane === v.home || v.home < 0 || v.home > 2) v.home = null;
+    if (v.home != null && !ob && !cq) { if (v.lane === v.home || v.home < 0 || v.home > 2) v.home = null;
       else if (!obstIn(v.home, v.s - v.len - 12, 80)) { v.hT = (v.hT ?? 1.6) - dt; v.bl = v.home < v.lane ? -1 : 1;
         if (v.hT <= 0) { if (laneSafe(v.home, v)) { v.lane = v.home; v.home = null; v.bT2 = 1.2; v.bdir = v.bl; v.pend = null; v.lcCd = 5; } v.hT = 1.2; } } }
     if (target > v.v) v.v += Math.min(2.4 * dt, target - v.v); else v.v -= Math.min((v.panicT > 0 ? 7 : 9) * dt, v.v - target); v.v = Math.max(0, v.v);
@@ -150,7 +153,8 @@ function makeWorld(cfg) {
         // an Sperrungen (Pylonen, Dreiecke) kein Totalschaden – dort wird nur gebremst/geschoben, sonst landen alle als Wrack auf dem Standstreifen
         if (rel > 7 && ctrlLim(back) == null && ctrlLim(front) == null && !OBST.some(q => Math.abs(q.s - back.s) < 250)) { if (!back.wreck) wreck(back); if (!front.wreck) wreck(front); }
         else { const m = (back.v + front.v) / 2; if (!back.wreck) back.v = m - 0.5; if (!front.wreck) front.v = m + 0.5; } }
-      else { const sg = Math.sign(b.x - a.x) || 1; if (!a.wreck) a.x -= sg * ox / 2; if (!b.wreck) b.x += sg * ox / 2; } } }
+      else { const sg = Math.sign(b.x - a.x) || 1; if (!a.wreck) a.x -= sg * ox / 2; if (!b.wreck) b.x += sg * ox / 2;
+        for (const o of [a, b]) if (Number.isFinite(o.x)) o.x = Math.max(-6.3 + o.w / 2 + 0.1, Math.min(9.3 - o.w / 2 - 0.1, o.x)); } } } // nie über die Leitplanke
   }
   return {
     step(dt, drivers) {
