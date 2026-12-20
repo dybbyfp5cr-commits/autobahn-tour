@@ -1696,7 +1696,8 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
       if(Math.abs(d)>900){polDrop(c);continue;}}
     else{/* Verfolgung: hinter dich setzen (mehrere Wagen versetzt) */const want=P.s-9-i*10,err=want-c.s;i++;
       if(err>450){c.s=P.s-300-i*12;c.v=P.v;}/* zurückgefallen: holt auf (außer Sicht hinter dir neu eingesetzt) */
-      const tv=clamp(P.v+err*0.9,err<0?Math.max(0,P.v-10):0,POL_VMAX);c.v+=clamp(tv-c.v,-11*dt,7*dt);c.brk=tv<c.v-0.5;
+      /* Wunschtempo mit Bremsweg (6 m/s²), damit er nicht auf dich auffährt */
+      const tv=clamp(P.v+Math.sign(err)*Math.min(Math.abs(err)*1.2,Math.sqrt(12*Math.max(0,Math.abs(err)-0.5))),err<0?Math.max(0,P.v-10):0,POL_VMAX);c.v+=clamp(tv-c.v,-11*dt,7*dt);c.brk=tv<c.v-0.5;
       /* nah dahinter: direkt hinter dich (2./3. Wagen auf die Nachbarspuren); sonst freieste Spur (vor dir nie in deine Spur) */
       c.lcT=(c.lcT||0)-dt;if(err>-4&&err<40){const sd=P.x>0?-1:1;c.tx=i===2?P.x+sd*3.75:i===3?P.x-sd*3.75:P.x;}
       else if(c.lcT<=0||c.tx==null){c.lcT=1;let best=c.tx??c.x,bg=-1;for(const x of[-3.75,0,3.75,7.6]){let g=400;for(const o of traffic)if(o.active&&o.s>c.s-3&&Math.abs(o.x-x)<2.2)g=Math.min(g,o.s-c.s);const sc=g+(Math.abs(x-c.x)<1.5?15:0)-(c.s>P.s-8&&Math.abs(x-P.x)<2.2?500:0);if(sc>bg){bg=sc;best=x;}}c.tx=best;}
@@ -1709,7 +1710,7 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
     placeOnRoad(c.mesh,c.s,c.x,c.yaw);setLights(c.mesh,c.brk,0);}
   if(POL.chase){polSiren(dt,dn);
     /* Anhalten → Kontrolle (bis 2 ★) bzw. Festnahme (ab 3 ★) */
-    if(Math.abs(P.v)<0.6)POL.stopT+=dt;else{POL.stopT=0;if(POL.ctrlT>=0){POL.ctrlT=-1;POL.stars=Math.min(5,POL.stars+1);POL.lvlT=0;msg('🚨 Du bist aus der Kontrolle geflüchtet! Jetzt wird es teuer.',3.5);}}
+    if(Math.abs(P.v)<0.6)POL.stopT+=dt;else if(Math.abs(P.v)>2||POL.ctrlT<0){POL.stopT=0;if(POL.ctrlT>=0){POL.ctrlT=-1;POL.stars=Math.min(5,POL.stars+1);POL.lvlT=0;msg('🚨 Du bist aus der Kontrolle geflüchtet! Jetzt wird es teuer.',3.5);}}
     if(rb&&rb.clearT<0&&P.s>rb.s-30&&Math.abs(P.v)<4){polArrest();polHud();return;}
     if(POL.stopT>1.5&&dn<50&&POL.ctrlT<0){if(POL.stars>=3){polArrest();polHud();return;}POL.ctrlT=0;msg('👮 Der Beamte kommt zu deinem Fenster… nicht wegfahren.',3);}
     if(POL.ctrlT>=0){POL.ctrlT+=dt;if(POL.ctrlT>3.5){polFine();polHud();return;}}
