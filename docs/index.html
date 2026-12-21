@@ -2214,6 +2214,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(state!=='
   // Q/E = Blinker links/rechts, F = Hupe, R = Lichthupe
   if(drv&&(e.code==='KeyQ'||e.code==='KeyE')){const d=e.code==='KeyQ'?-1:1;P.blink=P.blink===d?0:d;P.blinkOff=0;}
   if(e.code==='KeyR'&&drv&&P.alive&&!foot.on)playerFlash();
+  if(e.code==='KeyR'&&foot.on&&(hold==='bake'||hold==='zaun')){placeRot=(placeRot+(e.shiftKey?7:1))&7;setCarry();msg('↻ Ausrichtung: '+['quer zur Fahrbahn','schräg','längs','schräg','quer (gedreht)','schräg','längs (gedreht)','schräg'][placeRot]+' – R dreht weiter',1.5);}
   if(e.code==='KeyF'&&drv&&!foot.on&&AC&&!hornHold){hornHold=hornOn(HORNS[save.horn][2]);send({t:'honk',on:1,f:HORNS[save.horn][2]});nudgeAhead();}});
 function hornRelease(){if(hornHold){hornOff(hornHold);hornHold=null;send({t:'honk',on:0});}}
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF')hornRelease();});
@@ -2690,10 +2691,31 @@ function makeBake(){if(!bakeMat){const tx=rwTex(true);bakeMat=new THREE.MeshLamb
   for(const sz of[1,-1]){const r=new THREE.Mesh(ringG,hs);r.rotation.x=Math.PI/2;r.position.set(0,1.41,sz*0.042);g.add(r);
     const l=new THREE.Mesh(lensG,flashLens);l.rotation.x=sz*Math.PI/2;l.scale.y=0.45;l.position.set(0,1.41,sz*0.046);g.add(l);}
   return g;}
-function makeZaun(){if(!zaunMat)makeBake();const g=new THREE.Group(),wh=lam(0xf4f4f4),W=1.6;
-  for(const sx of[-1,1]){bx(g,0.05,1.0,0.05,sx*W/2,0.55,0,wh);bx(g,0.5,0.1,0.22,sx*W/2,0.05,0,lam(0x55585e));}/* Pfosten + Betonfüße */
-  bx(g,W,0.04,0.04,0,1.03,0,wh);bx(g,W,0.04,0.04,0,0.12,0,wh);bx(g,W,0.46,0.02,0,0.6,0,wh);/* Rahmen + Mittelfeld */
-  bx(g,W-0.06,0.2,0.025,0,0.9,0,zaunMat);bx(g,W-0.06,0.1,0.025,0,0.22,0,zaunMat);/* rot-weiße Bänder */return g;}
+/* rot-weiße Reflexfolie für die Zaunbänder: 45°-Streifen, 12,5 cm breit, gleiches Maß in x und y */
+function bandTex(wm,hm){const k=550,t=canvasTex(Math.round(wm*k),Math.round(hm*k)),c=t.ctx,W=t.cv.width,H=t.cv.height,P=0.25*k;c.fillStyle='#f6f6f2';c.fillRect(0,0,W,H);c.fillStyle='#c8102e';
+  for(let x0=-H;x0<W+H;x0+=P){c.beginPath();c.moveTo(x0,H);c.lineTo(x0+H,0);c.lineTo(x0+H+P/2,0);c.lineTo(x0+P/2,H);c.closePath();c.fill();}
+  c.globalAlpha=0.06;c.fillStyle='#000';for(let y=0;y<H;y+=6)for(let x=(y/6)%2*3;x<W;x+=6)c.fillRect(x,y,2,2);c.globalAlpha=1;c.strokeStyle='rgba(0,0,0,0.3)';c.lineWidth=3;c.strokeRect(1.5,1.5,W-3,H-3);t.tex.anisotropy=4;return t.tex;}
+let zaunM=null;
+/* mobiler Bauzaun / Absperrschranke 2 m: weißer Kunststoffrahmen, oben und unten rot-weiße Reflexbänder, gerippte Mittelfüllung, Griffmulden, Kupplungen, graue Betonfüße */
+function makeZaun(){if(!zaunM){const a=bandTex(1.86,0.25),b=bandTex(1.86,0.14),mk=t=>new THREE.MeshLambertMaterial({map:t,emissive:0x2a2a2a,emissiveMap:t});zaunM={top:mk(a),bot:mk(b)};}
+  const g=new THREE.Group(),wh=lam(0xf1f1ec),wh2=lam(0xdcdcd6),con=lam(0x8b8e90),con2=lam(0x75787b),dk=lam(0x222326),W=2.0;
+  for(const sx of[-1,1]){const fx=sx*0.8;/* Betonfuß mit Fase und Steckloch */
+    bx(g,0.7,0.08,0.36,fx,0.04,0,con);bx(g,0.6,0.05,0.28,fx,0.105,0,con2);bx(g,0.5,0.02,0.2,fx,0.14,0,con);bx(g,0.08,0.012,0.08,fx,0.152,0,dk);
+    for(const sz of[-1,1])bx(g,0.12,0.03,0.02,fx,0.05,sz*0.18,lam(0x5f6264));/* Griffmulden */
+    bx(g,0.045,0.06,0.045,fx,0.17,0,wh2);/* Steckbein */}
+  /* Rahmen */
+  for(const sx of[-1,1])bx(g,0.07,1.0,0.055,sx*(W/2-0.035),0.65,0,wh);
+  bx(g,W,0.07,0.055,0,1.115,0,wh);bx(g,W,0.06,0.055,0,0.18,0,wh);bx(g,W-0.1,0.05,0.05,0,0.73,0,wh);bx(g,W-0.1,0.04,0.05,0,0.37,0,wh);
+  for(const sx of[-1,1])bx(g,0.22,0.035,0.058,sx*0.5,1.115,0,lam(0x3a3c40));/* Griffmulden oben */
+  /* Reflexbänder vorn + hinten, seitlich weiße Kante */
+  const tb=new THREE.Mesh(BOX,[wh2,wh2,wh2,wh2,zaunM.top,zaunM.top]);tb.scale.set(1.86,0.25,0.03);tb.position.set(0,0.94,0);g.add(tb);
+  const bb=new THREE.Mesh(BOX,[wh2,wh2,wh2,wh2,zaunM.bot,zaunM.bot]);bb.scale.set(1.86,0.14,0.03);bb.position.set(0,0.27,0);g.add(bb);
+  /* gerippte Mittelfüllung */
+  bx(g,1.86,0.31,0.014,0,0.55,0,wh2);for(let i=-5;i<=5;i++)bx(g,0.025,0.31,0.034,i*0.16,0.55,0,wh);
+  /* Kupplungen an den Enden, rote Rückstrahler oben */
+  for(const sx of[-1,1]){for(const y of[0.3,0.95])bx(g,0.05,0.07,0.07,sx*(W/2+0.015),y,0,dk);
+    for(const sz of[-1,1]){const r=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.008,12),lam(0xb00010));r.rotation.x=Math.PI/2;r.position.set(sx*(W/2-0.035),1.115,sz*0.03);g.add(r);}}
+  return g;}
 // Straßen-Gegenstand: Pylone (Standard), 'f' Blitzleuchte, 't' 2. Warndreieck, 'b' Leitbake, 'z' Bauzaun
 const RI_K=['f','t','b','z'];
 function makeRoadItem(){const g=new THREE.Group(),c=makeCone(),f=makeFlash(),t=makeTri(),b=makeBake(),z=makeZaun();g.add(c,f,t,b,z);b.visible=z.visible=false;g.userData.kids={'':c,f,t,b,z};return g;}
@@ -2702,11 +2724,12 @@ function syncCones(pool,list,own){while(pool.length<list.length){const m=makeRoa
     if(own)m.traverse(o=>{if(o.isMesh)o.userData={label:RI_LBL[''],fn:()=>pickCone(i)};});pool.push(m);}
   pool.forEach((m,i)=>{const c=list[i];m.visible=!!c;if(!c)return;const k=RI_K.includes(c[3])?c[3]:'';
     if(m.userData.k!==k){m.userData.k=k;for(const q in m.userData.kids)m.userData.kids[q].visible=q===k;if(own)m.traverse(o=>{if(o.isMesh)o.userData.label=RI_LBL[k];});}
-    placeOnRoad(m,c[0],c[1]);m.rotation.z=c[2]?1.4:0;m.position.y=c[2]?0.17:0;});}
+    placeOnRoad(m,c[0],c[1],(c[4]|0)*Math.PI/4);m.rotation.z=c[2]?1.4:0;m.position.y=c[2]?0.17:0;});}
+var placeRot=0;// Drehung für Leitbake/Bauzaun in 45°-Schritten (Taste R)
 var flashN=0;// so viele Blitzleuchten trägst du gestapelt (max. 3) – wie bei den Pylonen
 function pickItem(i,k){if(k==='f'&&hold==='flash'){if(flashN>=3){msg('Mehr als 3 Blitzleuchten kannst du nicht tragen.',2);return;}flashN++;setCarry();cAct('cpick',i);msg('🔶 '+flashN+' Blitzleuchten gestapelt in der Hand.',1.5);return;}
-  if(hold||handsFull()){msg('Hände voll!');return;}hold={f:'flash',t:'tri2',b:'bake',z:'zaun'}[k];if(k==='f')flashN=1;setCarry();cAct('cpick',i);}
-function placeItem(){const k={flash:'f',tri2:'t',bake:'b',zaun:'z'}[hold]||'t',lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(look.y)*1.6;if(k==='f'){flashN=Math.max(0,(flashN||1)-1);if(!flashN)hold=null;}else hold=null;setCarry();cAct('cplace',P.s-lz,clamp(P.x+lx,RAIL_L+(k==='z'?0.9:0.3),RAIL_R-(k==='z'?0.9:0.3)),k);
+  if(hold||handsFull()){msg('Hände voll!');return;}hold={f:'flash',t:'tri2',b:'bake',z:'zaun'}[k];if(k==='b'||k==='z')placeRot=CS.cp[i][4]|0;if(k==='f')flashN=1;setCarry();cAct('cpick',i);}
+function placeItem(){const k={flash:'f',tri2:'t',bake:'b',zaun:'z'}[hold]||'t',lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(look.y)*1.6;if(k==='f'){flashN=Math.max(0,(flashN||1)-1);if(!flashN)hold=null;}else hold=null;setCarry();const ro=k==='b'||k==='z'?placeRot&7:0,hx=k==='z'?Math.abs(Math.cos(ro*Math.PI/4))*1.0+0.2:0.3;cAct('cplace',P.s-lz,clamp(P.x+lx,RAIL_L+hx,RAIL_R-hx),ro?k+':'+ro:k);
   msg(k==='f'?'🔶 Blitzleuchte aufgestellt – sie blinkt.'+(flashN?' (noch '+flashN+' in der Hand)':''):k==='b'?'🚧 Leitbake aufgestellt – die Leuchte blinkt.':k==='z'?'🚧 Bauzaun quer aufgestellt.':'⚠ 2. Warndreieck aufgestellt.',1.5);}
 var coneN=0;// so viele Pylonen trägst du gerade gestapelt (max. 4)
 function pickCone(i){if(!CS.cp[i])return;const ki=CS.cp[i][3];if(RI_K.includes(ki)){pickItem(i,ki);return;}if(hold==='cone'){if(coneN>=CONE_MAX){msg('Mehr als '+CONE_MAX+' Pylonen kannst du nicht tragen.',2);return;}coneN++;}else if(hold){msg('Hände voll!');return;}else{if(handsFull())return;hold='cone';coneN=1;}
@@ -2714,7 +2737,7 @@ function pickCone(i){if(!CS.cp[i])return;const ki=CS.cp[i][3];if(RI_K.includes(k
 function placeCone(){const lx=foot.x-Math.sin(look.y)*1.6,lz=foot.z-Math.cos(look.y)*1.6;coneN=Math.max(0,(coneN||1)-1);if(!coneN)hold=null;setCarry();cAct('cplace',P.s-lz,clamp(P.x+lx,RAIL_L+0.3,RAIL_R-0.3));msg('🚧 Pylone aufgestellt.'+(coneN?' (noch '+coneN+' in der Hand)':''),1.5);}
 // alle Hindernisse auf der Straße (Warndreiecke + Pylonen aller Autos) für die Verkehrs-KI
 let OBST=[];
-function roadObst(){const L=[],add=c=>{if(!c)return;if(c.tri===2)L.push({s:c.triS,x:c.triX,v:0,w:0.6,len:0.5});for(const k of c.cp||[])L.push({s:k[0],x:k[1],v:0,w:k[3]==='z'&&!k[2]?1.7:0.5,len:0.5});};
+function roadObst(){const L=[],add=c=>{if(!c)return;if(c.tri===2)L.push({s:c.triS,x:c.triX,v:0,w:0.6,len:0.5});for(const k of c.cp||[])L.push({s:k[0],x:k[1],v:0,w:k[3]==='z'&&!k[2]?Math.max(0.5,Math.abs(Math.cos((k[4]|0)*Math.PI/4))*2.1):0.5,len:k[3]==='z'&&!k[2]?Math.max(0.5,Math.abs(Math.sin((k[4]|0)*Math.PI/4))*2.0):0.5});};
   if(NET.mode==='drive')add(CS);for(const r of NET.remotes.values())add(r.cs);for(const b of breakdowns)if(b.fixed&&b.mesh&&!b.police&&!b.parked&&b.x<6.3)L.push({s:b.s,x:b.x,v:b.v,w:b.w,len:b.len,me:b});return ctrlObst(L.concat(hvObst()));}
 function cAct(a,x,y,z){act('cs',[a,x,y,z]);}
 function applyCS(a,x,y,z){const C=CS;
@@ -2723,7 +2746,7 @@ function applyCS(a,x,y,z){const C=CS;
   if(a==='trash'){if(Array.isArray(x)&&DRINKS[x[1]]&&NET.mode!=='ride'){if(!save.trash.some(e=>e[0]===x[0])){save.trash.push([x[0],x[1],x[2]?1:0]);if(save.trash.length>60)save.trash.shift();persist();}}return;}
   if(a==='untrash'){if(NET.mode!=='ride'){const k=save.trash.findIndex(e=>e[0]===x);if(k>=0){save.trash.splice(k,1);persist();}}return;}
   if(a==='door')C.door[x]=y;else if(a==='hood')C.hood=x;else if(a==='trunk')C.trunk=x;else if(a==='sl')C.sl=x;else if(a==='flat')C.flat=x|0;else if(a==='cap')C.cap=x;else if(a==='bc')C.bc=x?1:0;else if(a==='wl')C.wl=x?1:0;else if(a==='scr')C.scr=x;else if(a==='canF')C.canF=x;
-  else if(a==='cplace'){C.cp=C.cp||[];if(Number.isFinite(+x)&&Number.isFinite(+y))C.cp.push(RI_K.includes(z)?[+(+x).toFixed(1),+(+y).toFixed(2),0,z]:[+(+x).toFixed(1),+(+y).toFixed(2),0]);}else if(a==='cpick'){if(C.cp&&C.cp[x])C.cp.splice(x,1);}
+  else if(a==='cplace'){C.cp=C.cp||[];if(Number.isFinite(+x)&&Number.isFinite(+y)){const zk=String(z||'').split(':'),zr=(+zk[1]|0)&7;C.cp.push(RI_K.includes(zk[0])?(zr?[+(+x).toFixed(1),+(+y).toFixed(2),0,zk[0],zr]:[+(+x).toFixed(1),+(+y).toFixed(2),0,zk[0]]):[+(+x).toFixed(1),+(+y).toFixed(2),0]);}}else if(a==='cpick'){if(C.cp&&C.cp[x])C.cp.splice(x,1);}
   else if(a==='crate'){C.crate=x;}
   else if(a==='take'){if(x==='jack'||x==='drill'||x==='spare'||x==='jcab')C[x]=1;if(x==='tri'&&C.tri===0)C.tri=1;if(x==='cone')C.cones=Math.max(0,C.cones-1);if(x==='bottle'){C.bottles=Math.max(0,C.bottles-1);trunkSave();}if(x==='lamp')C.lamp=0;if(x==='can')C.can=0;if(x==='ham')C.ham=0;if(x==='vest')C.vests=Math.max(0,C.vests-1);if(x==='tri2')C.tri2=0;if(x==='flash')C.flash=Math.max(0,(C.flash|0)-1);if(x==='bake')C.bk=Math.max(0,(C.bk|0)-1);if(x==='zaun')C.bz=Math.max(0,(C.bz|0)-1);}
   else if(a==='back'){if(x==='jack'||x==='drill'||x==='spare'||x==='jcab')C[x]=0;if(x==='tri')C.tri=0;if(x==='cone')C.cones++;if(x==='bottle'){C.bottles=Math.min(6,C.bottles+1);trunkSave();}if(x==='lamp')C.lamp=1;if(x==='can')C.can=1;if(x==='ham')C.ham=1;if(x==='vest')C.vests=Math.min(2,C.vests+1);if(x==='tri2')C.tri2=1;if(x==='flash')C.flash=Math.min(3,(C.flash|0)+1);if(x==='bake')C.bk=Math.min(4,(C.bk|0)+1);if(x==='zaun')C.bz=Math.min(2,(C.bz|0)+1);}
@@ -2904,7 +2927,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
     vanTools={jack,drill,tire};
     /* Leitbaken (4, liegend gestapelt hinten Mitte) und Bauzäune (2, aufrecht an der rechten Wand hinter der Schiebetür) */
     bakeT=[0,1,2,3].map(i=>{const b=makeBake();b.rotation.x=Math.PI/2;b.scale.setScalar(0.85);b.position.set(i%2?0.42:-0.12,FL+0.13+(i>>1)*0.27,2.32);G.add(b);ck(b,()=>hold==='bake'?'🚧 Leitbake zurücklegen':`🚧 Leitbake nehmen (${CS.bk|0} da)`,()=>take('bake'));return b;});
-    zaunT=[0,1].map(i=>{const z=makeZaun();z.rotation.y=Math.PI/2;z.scale.setScalar(0.88);z.position.set(0.74+i*0.07,FL,2.8);G.add(z);ck(z,()=>hold==='zaun'?'🚧 Bauzaun zurückstellen':`🚧 Bauzaun nehmen (${CS.bz|0} da)`,()=>take('zaun'));return z;});
+    zaunT=[0,1].map(i=>{const z=makeZaun();z.rotation.y=Math.PI/2;z.scale.setScalar(0.8);z.position.set(0.62+i*0.09,FL,2.8);G.add(z);ck(z,()=>hold==='zaun'?'🚧 Bauzaun zurückstellen':`🚧 Bauzaun nehmen (${CS.bz|0} da)`,()=>take('zaun'));return z;});
     loose=[{o:tire,hx:0.1,hz:0.32,vx:0,vz:0,roll:1},{o:box,hx:0.25,hz:0.18,vx:0,vz:0}];}
   setLayer(G,2);rig.add(G);PT={jcab,loose,vanTools,flashT,tri2T,bakeT,zaunT,crate,hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
 // Gegenstand in der Hand (nur zu Fuß sichtbar)
@@ -2920,7 +2943,7 @@ carryM.food=new THREE.Group();
 carryM.tri2=(()=>{const g=makeTri();g.scale.setScalar(0.45);g.position.y=-0.15;return g;})();
 carryM.flash=(()=>{const g=makeFlash();g.scale.setScalar(0.7);g.position.y=-0.2;return g;})();
 carryM.bake=(()=>{const g=makeBake();g.scale.setScalar(0.5);g.position.set(0.05,-0.55,-0.1);return g;})();
-carryM.zaun=(()=>{const g=makeZaun();g.scale.setScalar(0.4);g.position.set(-0.1,-0.45,-0.25);g.rotation.y=0.5;return g;})();
+carryM.zaun=(()=>{const g=makeZaun();g.scale.setScalar(0.33);g.position.set(-0.1,-0.45,-0.25);g.rotation.y=0.5;return g;})();
 carryM.noz=(()=>{const g=new THREE.Group();bx(g,0.07,0.1,0.22,0,0,0,lam(0x2a2d33));bx(g,0.04,0.12,0.05,0,-0.09,0.06,lam(0x111111));bx(g,0.025,0.025,0.16,0,0.02,-0.18,lam(0x888c90));return g;})();
 carryM.crate=(()=>{const g=new THREE.Group(),cb=lam(0x2a6fb0);g.position.set(-0.15,-0.1,0.05);bx(g,0.42,0.03,0.3,0,-0.1,0,cb);for(const sx of[-1,1]){bx(g,0.02,0.2,0.3,sx*0.2,0,0,cb);bx(g,0.42,0.2,0.02,0,0,sx*0.14,cb);}return g;})();
 /* Radwechsel-Werkzeug (Transporter) */
@@ -2941,6 +2964,7 @@ setLayer(carryG,2);
 function pfandShow(){pfandHand.children.forEach((b,i)=>b.visible=PFAND.n>i);}
 const lampLight=new THREE.SpotLight(0xfff2d0,0,30,0.45,0.5,1);lampLight.position.set(0.2,-0.2,0);camera.add(lampLight);lampLight.target.position.set(0,-0.5,-6);camera.add(lampLight.target);
 function setCarry(){for(const k in carryM)carryM[k].visible=hold===k;
+  if(carryM.bake)carryM.bake.rotation.y=placeRot*Math.PI/4;if(carryM.zaun)carryM.zaun.rotation.y=0.5+placeRot*Math.PI/4;
   if(hold==='bottle'){const g=carryM.bottle,j=isJob()||(NET.mode==='ride'&&(NET.remotes.get(NET.ride)?.car||[])[3]==='job');if(!g.userData.jug){const u=new THREE.Group();bx(u,0.13,0.2,0.09,0,0,0,lam(0x1f9e5a));bx(u,0.035,0.035,0.035,0.035,0.115,0,lam(0xf2b705));setLayer(u,2);g.add(u);g.userData.jug=u;}
     g.children.forEach(c=>c.visible=c===g.userData.jug?j:!j);}if(hold==='cone'){const g=carryM.cone;if(!g.userData.st){g.userData.st=[1,2,3].map(i=>{const c=makeCone();c.position.y=i*0.14;setLayer(c,2);g.add(c);return c;});}g.userData.st.forEach((c,i)=>c.visible=i<coneN-1);}
   if(hold==='flash'){const g=carryM.flash;if(!g.userData.st){g.userData.st=[1,2].map(i=>{const c=makeFlash();c.position.set(0,0,-i*0.1);setLayer(c,2);g.add(c);return c;});}g.userData.st.forEach((c,i)=>c.visible=i<flashN-1);}if(hold==='food'&&carryM.food.userData.fi!==HOLDF){const g=carryM.food;g.clear();const m=makeFood(HOLDF);m.position.y=-0.05;setLayer(m,2);g.add(m);g.userData.fi=HOLDF;}carryG.rotation.set(0,0,0);}
