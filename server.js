@@ -134,6 +134,10 @@ function makeWorld(cfg) {
     for (const c of PC) { if (!c.blue) continue; const ds = c.s - v.s;
       if (ds > -4 && ds < 45 && Math.abs(c.x - v.x) < 6) target = Math.min(target, Math.max(0, c.v - 1));
       if (ds < 0 && ds > -80 && Math.abs(c.x - v.x) < 2.4 && v.pend == null && !cq && !ob && v.type !== 'truck' && v.lane < 2 && laneSafe(v.lane + 1, v)) { v.pend = v.lane + 1; v.bT = 0.5; v.bdir = 1; } }
+    // Heck-Warnleuchten: wer dahinter in derselben Spur fährt, geht vom Gas, bremst und wechselt wenn möglich die Spur
+    if (!v.wreck) for (const d of D) { if (!d.rw) continue; const ds = d.s - v.s; if (ds <= 0 || ds > 420 || Math.abs(d.x - v.x) > 2.4) continue;
+      target = Math.min(target, Math.max((d.v || 0) + 1, 6 + ds * 0.075));
+      if (v.pend == null && !cq && v.type !== 'truck' && ds < 250) { const l = v.lane > 0 && laneSafe(v.lane - 1, v) ? v.lane - 1 : v.lane < 2 && laneSafe(v.lane + 1, v) ? v.lane + 1 : null; if (l != null) { v.pend = l; v.bT = 0.8; v.bdir = l < v.lane ? -1 : 1; } } }
     v.brk = target < v.v - 0.6;
     if (v.type !== 'truck' && !ob && !cq) {
       v.lcCd = (v.lcCd ?? rnd(2, 6)) - dt; if (v.bT2 > 0) v.bT2 -= dt;
@@ -196,7 +200,7 @@ function roomDrivers(r, now) {
   const D = [];
   for (const p of r.players.values()) { const st = p.st; if (p.mode !== 'drive' || !st || now - st.t > 4000) continue;
     const k = Math.min(0.5, (now - st.t) / 1000);
-    D.push({ s: st.s + st.v * k, x: st.x, v: st.v, cs: st.cs });
+    D.push({ s: st.s + st.v * k, x: st.x, v: st.v, cs: st.cs, rw: st.rw === 1 });
     for (const q of st.pc || []) D.push({ s: q.s + q.v * k, x: q.x, v: q.v, blue: q.blue, pol: 1 });
     if (st.sk) D.push({ s: st.sk.s, free: st.sk.free, spk: 1 }); }
   return D;
@@ -316,7 +320,8 @@ wss.on('connection', (ws, req) => {
         // geprüfte Kurzform an die anderen Spieler weitergeben, damit sie die Verfolgung sehen
         if (pc.length) m.pc = pc.map(q => [Math.round(q.s * 10) / 10, Math.round(q.x * 100) / 100, Math.round(q.v * 10) / 10, q.blue]);
         if (sk) m.sk = [Math.round(sk.s * 10) / 10, sk.free];
-        me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, pc, sk, t: Date.now() };
+        m.rw = m.rw === 1 ? 1 : 0; // Heck-Warnleuchten an
+        me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, pc, sk, rw: m.rw, t: Date.now() };
         bc(room, m, me);
         break;
       case 'crash':
