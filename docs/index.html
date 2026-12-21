@@ -117,7 +117,7 @@ body.cine::before,body.cine::after{height:11vh}
 <body>
 <div id="loader" class="screen show"><div class="sign">AUTOBAHN TOUR</div><div class="bar"><div id="loadbar"></div></div><div id="err"></div></div>
 
-<div id="guide" class="screen"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><h2>❓ Hilfe</h2><button class="btn small gray" id="bGuideBack">Zurück</button></div><div id="guideBody" class="man"></div></div></div>
+<div id="guide" class="screen"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><h2 id="guideTitle">❓ Hilfe</h2><button class="btn small gray" id="bGuideBack">Zurück</button></div><div id="guideBody" class="man"></div></div></div>
 <div id="modes" class="screen"><div class="panel" style="max-width:520px">
   <h2>Spielmodus wählen</h2>
   <button class="btn" data-mode="normal" style="width:100%;text-align:left">🚗 Normal<br><small style="opacity:.75">Freie Fahrt – alles wie gewohnt</small></button>
@@ -3624,8 +3624,8 @@ function manualHTML(){const st=a=>'<div class="steps">'+a.map(x=>`<span>${x}</sp
   sec('🚫 Auto fährt nicht los','Gas geben bewirkt nichts.',['🚪 alle Türen zu','🔧 Motorhaube zu','🧳 Kofferraum zu','🔵 Tankdeckel zu'],'Erst wenn alles geschlossen ist, startet das Auto.')+
   sec('🤝 Anderen helfen','Pannenfahrzeuge auf dem Standstreifen haben kein Kühlwasser, keinen Sprit oder einen stotternden Motor – frag den Fahrer an der Leitplanke.',['🛑 dahinter anhalten','🧳 Wasser, Kanister oder Hammer holen','⛽ Tankdeckel/🔧 Motorhaube am Pannenauto öffnen','auffüllen bzw. 🔨 auf den Motor hauen','alles wieder schließen'],'Genau wie beim eigenen Auto. Danach bedankt sich der Fahrer (er steht hinter der Leitplanke), gibt dir Geld und fährt los.');}
 function toggleManual(){const m=$('manual'),on=!m.classList.contains('open');if(on)m.innerHTML='<h2 style="margin:0 0 6px">📖 Bordhandbuch – Pannenhilfe</h2>'+manualHTML()+'<p style="color:#777;font-style:italic">(Klick = Handbuch schließen)</p>';m.classList.toggle('open',on);click();}
-$('bGuide').onclick=()=>{click();$('guideBody').innerHTML=helpHTML();show('guide');};
-$('bAch').onclick=()=>{click();$('guideBody').innerHTML=ACH.html();show('guide');};
+$('bGuide').onclick=()=>{click();$('guideTitle').textContent='❓ Hilfe';$('guideBody').innerHTML=helpHTML();show('guide');};
+$('bAch').onclick=()=>{click();$('guideTitle').textContent='🏆 Erfolge';$('guideBody').innerHTML=ACH.html().replace(/^<h2>[^<]*<\/h2>/,m=>m.replace('<h2>','<p style="color:#ffd75a">').replace('</h2>','</p>'));show('guide');};
 // Hilfe im Hauptmenü: Überthemen zum Aufklappen
 function helpHTML(){const ds='margin:0 0 8px;background:#ffffff10;border-radius:10px;padding:8px 12px',ss='cursor:pointer;font-weight:bold;font-size:16px',
     box=(t,body,open)=>`<details style="${ds}"${open?' open':''}><summary style="${ss}">${t}</summary><div style="margin-top:8px">${body}</div></details>`,
