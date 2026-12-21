@@ -2666,13 +2666,30 @@ function makeFlash(){const g=new THREE.Group();bx(g,0.26,0.03,0.2,0,0.015,0,lam(
   const l=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.06,14),flashLens);l.rotation.x=Math.PI/2;l.position.set(0,0.33,0);g.add(l);bx(g,0.03,0.06,0.03,0,0.28,0,lam(0x222222));return g;}
 /* Leitbake (rot-weiß schräg gestreift, Fuß, Blitzleuchte oben) und mobiler Bauzaun (weißer Rahmen, rot-weiße Bänder, Füße) – nur im Job-Transporter */
 let bakeMat=null,zaunMat=null;
-function rwTex(diag){const t=canvasTex(128,diag?512:64),c=t.ctx,W=t.cv.width,H=t.cv.height;c.fillStyle='#f4f4f4';c.fillRect(0,0,W,H);c.fillStyle='#d40000';
-  if(diag){for(let i=-6;i<12;i++){c.beginPath();c.moveTo(0,i*80);c.lineTo(W,i*80-W*0.9);c.lineTo(W,i*80-W*0.9+40);c.lineTo(0,i*80+40);c.closePath();c.fill();}}else for(let i=0;i<8;i+=2)c.fillRect(i*W/8,0,W/8,H);return t.tex;}
-function makeBake(){if(!bakeMat){bakeMat=new THREE.MeshLambertMaterial({map:rwTex(true)});zaunMat=new THREE.MeshLambertMaterial({map:rwTex(false)});}
-  const g=new THREE.Group(),dk=lam(0x26282c);bx(g,0.42,0.1,0.3,0,0.05,0,dk);bx(g,0.3,0.06,0.2,0,0.13,0,dk);/* Gummifuß */
-  bx(g,0.25,1.0,0.03,0,0.66,0,bakeMat);bx(g,0.27,1.02,0.02,0,0.66,-0.02,lam(0xf4f4f4));/* Tafel */
-  bx(g,0.04,0.12,0.04,0,1.21,0,dk);bx(g,0.12,0.12,0.06,0,1.3,0,lam(0x222222));/* Halter + Leuchtengehäuse */
-  const l=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.05,16),flashLens);l.rotation.x=Math.PI/2;l.position.set(0,1.3,0.04);g.add(l);return g;}
+/* Leitbake wie Zeichen 605: 25×100 cm, rot-weiße Streifen exakt 45°, je 12,5 cm hoch (4 rote), Reflexfolie mit feinem Prismenraster, schmaler Folienrand, unten leicht verschmutzt */
+function rwTex(diag){const t=canvasTex(diag?256:128,diag?1024:64),c=t.ctx,W=t.cv.width,H=t.cv.height;c.fillStyle='#f6f6f2';c.fillRect(0,0,W,H);c.fillStyle='#c8102e';
+  if(diag){const P=256,S=128;for(let y0=-W;y0<H+W;y0+=P){c.beginPath();c.moveTo(0,y0);c.lineTo(W,y0-W);c.lineTo(W,y0-W+S);c.lineTo(0,y0+S);c.closePath();c.fill();}
+    c.globalAlpha=0.06;c.fillStyle='#000';for(let y=0;y<H;y+=6)for(let x=(y/6)%2*3;x<W;x+=6)c.fillRect(x,y,2,2);/* Mikroprismen */
+    c.globalAlpha=1;c.strokeStyle='rgba(0,0,0,0.35)';c.lineWidth=4;c.strokeRect(2,2,W-4,H-4);
+    const gr=c.createLinearGradient(0,H*0.82,0,H);gr.addColorStop(0,'rgba(70,60,45,0)');gr.addColorStop(1,'rgba(70,60,45,0.35)');c.fillStyle=gr;c.fillRect(0,H*0.82,W,H*0.18);}
+  else for(let i=0;i<8;i+=2)c.fillRect(i*W/8,0,W/8,H);t.tex.anisotropy=4;return t.tex;}
+function makeBake(){if(!bakeMat){const tx=rwTex(true);bakeMat=new THREE.MeshLambertMaterial({map:tx,emissive:0x2a2a2a,emissiveMap:tx});zaunMat=new THREE.MeshLambertMaterial({map:rwTex(false)});}
+  const g=new THREE.Group(),dk=lam(0x1e2023),dk2=lam(0x2c2f33),wh=lam(0xe9e9e4),hs=lam(0x18191b);
+  /* Fußplatte aus Recycling-Gummi: abgeschrägt, Griffmulden, Steckschacht */
+  bx(g,0.62,0.045,0.36,0,0.0225,0,dk);bx(g,0.56,0.035,0.3,0,0.062,0,dk);bx(g,0.5,0.02,0.25,0,0.089,0,dk2);
+  for(const sx of[-1,1])bx(g,0.08,0.012,0.12,sx*0.21,0.1,0,lam(0x0e0f10));
+  bx(g,0.3,0.075,0.09,0,0.135,0,dk2);bx(g,0.27,0.01,0.06,0,0.175,0,lam(0x0e0f10));
+  /* Bakenkörper: weißer Kunststoff, vorn und hinten Reflexfolie, seitlich Kante */
+  const side=[wh,wh,wh,wh,bakeMat,bakeMat];const pnl=new THREE.Mesh(BOX,side);pnl.scale.set(0.25,1.0,0.045);pnl.position.set(0,0.68,0);g.add(pnl);
+  for(const sx of[-1,1])bx(g,0.012,1.0,0.05,sx*0.131,0.68,0,lam(0xd8d8d2));
+  /* Griff oben mit Griffloch */
+  for(const sx of[-1,1])bx(g,0.06,0.11,0.045,sx*0.095,1.235,0,wh);bx(g,0.25,0.035,0.045,0,1.272,0,wh);
+  /* Warnleuchte: Klemmhalter, Batteriegehäuse, gelbe Linse vorn und hinten mit Rand */
+  bx(g,0.05,0.04,0.07,0,1.305,0,hs);bx(g,0.15,0.16,0.075,0,1.405,0,hs);bx(g,0.04,0.02,0.03,0.045,1.495,0,lam(0x3a3c40));
+  const ringG=new THREE.CylinderGeometry(0.082,0.082,0.012,20),lensG=new THREE.SphereGeometry(0.072,18,8,0,Math.PI*2,0,Math.PI/2.6);
+  for(const sz of[1,-1]){const r=new THREE.Mesh(ringG,hs);r.rotation.x=Math.PI/2;r.position.set(0,1.41,sz*0.042);g.add(r);
+    const l=new THREE.Mesh(lensG,flashLens);l.rotation.x=sz*Math.PI/2;l.scale.y=0.45;l.position.set(0,1.41,sz*0.046);g.add(l);}
+  return g;}
 function makeZaun(){if(!zaunMat)makeBake();const g=new THREE.Group(),wh=lam(0xf4f4f4),W=1.6;
   for(const sx of[-1,1]){bx(g,0.05,1.0,0.05,sx*W/2,0.55,0,wh);bx(g,0.5,0.1,0.22,sx*W/2,0.05,0,lam(0x55585e));}/* Pfosten + Betonfüße */
   bx(g,W,0.04,0.04,0,1.03,0,wh);bx(g,W,0.04,0.04,0,0.12,0,wh);bx(g,W,0.46,0.02,0,0.6,0,wh);/* Rahmen + Mittelfeld */
@@ -2886,7 +2903,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
     ck(jack,()=>hold==='jack'?'🔧 Wagenheber zurücklegen':'🔧 Wagenheber nehmen',()=>take('jack'));ck(drill,()=>hold==='drill'?'🪛 Akkuschrauber zurücklegen':'🪛 Akkuschrauber nehmen',()=>take('drill'));
     vanTools={jack,drill,tire};
     /* Leitbaken (4, liegend gestapelt hinten Mitte) und Bauzäune (2, aufrecht an der rechten Wand hinter der Schiebetür) */
-    bakeT=[0,1,2,3].map(i=>{const b=makeBake();b.rotation.x=Math.PI/2;b.scale.setScalar(0.85);b.position.set(i%2?0.34:-0.02,FL+0.13+(i>>1)*0.27,2.32);G.add(b);ck(b,()=>hold==='bake'?'🚧 Leitbake zurücklegen':`🚧 Leitbake nehmen (${CS.bk|0} da)`,()=>take('bake'));return b;});
+    bakeT=[0,1,2,3].map(i=>{const b=makeBake();b.rotation.x=Math.PI/2;b.scale.setScalar(0.85);b.position.set(i%2?0.42:-0.12,FL+0.13+(i>>1)*0.27,2.32);G.add(b);ck(b,()=>hold==='bake'?'🚧 Leitbake zurücklegen':`🚧 Leitbake nehmen (${CS.bk|0} da)`,()=>take('bake'));return b;});
     zaunT=[0,1].map(i=>{const z=makeZaun();z.rotation.y=Math.PI/2;z.scale.setScalar(0.88);z.position.set(0.74+i*0.07,FL,2.8);G.add(z);ck(z,()=>hold==='zaun'?'🚧 Bauzaun zurückstellen':`🚧 Bauzaun nehmen (${CS.bz|0} da)`,()=>take('zaun'));return z;});
     loose=[{o:tire,hx:0.1,hz:0.32,vx:0,vz:0,roll:1},{o:box,hx:0.25,hz:0.18,vx:0,vz:0}];}
   setLayer(G,2);rig.add(G);PT={jcab,loose,vanTools,flashT,tri2T,bakeT,zaunT,crate,hd,tk,doors,coils,fan,pul,liq,triIn,bottles,lamp,eng,can,ham,vests,capG,scrG,cones,bagT,nozC,nozStub};}
