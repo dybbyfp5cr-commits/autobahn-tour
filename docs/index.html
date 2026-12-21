@@ -240,6 +240,13 @@ const CARS={kombi:{name:'Kombi „Familia“',price:0,vmax:190,acc:3.6,d:'Viel P
 const VSH={limo:{bh:0.62,ch:0.52,cl:0.45,cz:0.04,hy:0.68},kombi:{bh:0.62,ch:0.52,cl:0.6,cz:0.1,hy:0.68},van:{bh:0.62,ch:0.52,cl:0.6,cz:0.1,hy:0.68},sport:{bh:0.5,ch:0.42,cl:0.38,cz:0.06,hy:0.6},
   kompakt:{bh:0.6,ch:0.55,cl:0.5,cz:0.1,hy:0.68,wr:0.31},suv:{bh:0.72,ch:0.5,cl:0.58,cz:0.08,hy:0.82,wr:0.4},cabrio:{bh:0.56,ch:0,cl:0.3,cz:0,hy:0.62,open:1},
   business:{bh:0.64,ch:0.5,cl:0.44,cz:0.02,hy:0.7},muscle:{bh:0.56,ch:0.4,cl:0.36,cz:0.08,hy:0.64,wr:0.36}};
+/* Silhouette der Verkehrsautos: tf/tr = Front-/Heckscheibe schräg (m), hd/td = Motorhaube/Heck abfallend (m), ls = Längenfaktor */
+const VSIL={limo:{tf:0.38,tr:0.32,hd:0.1,td:0.06},kombi:{tf:0.38,tr:0.06,hd:0.1,td:0},van:{tf:0.3,tr:0.03,hd:0.06,td:0},sport:{tf:0.5,tr:0.55,hd:0.14,td:0.02,ls:0.97},
+  kompakt:{tf:0.42,tr:0.14,hd:0.12,td:0.08,ls:0.86},suv:{tf:0.26,tr:0.08,hd:0.06,td:0,ls:1.02},business:{tf:0.4,tr:0.42,hd:0.06,td:0.08,ls:1.07},muscle:{tf:0.42,tr:0.62,hd:0,td:0.1,ls:1.04},cabrio:{tf:0,tr:0,hd:0.12,td:0.04,ls:0.95}};
+/* Kasten mit verschobenen Oberkanten (gecacht): tf/tr rücken die obere Vorder-/Hinterkante ein, hd/td senken sie ab */
+const SHGEO=new Map();function shapedBox(g,w,h,d,x,y,z,mat,tf,tr,hd,td){const k=[w,h,d,tf,tr,hd,td].map(n=>n.toFixed(3)).join();let geo=SHGEO.get(k);
+  if(!geo){geo=new THREE.BoxGeometry(w,h,d);const p=geo.attributes.position;for(let i=0;i<p.count;i++){if(p.getY(i)<=0)continue;const zz=p.getZ(i);if(zz<0){p.setZ(i,zz+tf);p.setY(i,p.getY(i)-hd);}else{p.setZ(i,zz-tr);p.setY(i,p.getY(i)-td);}}geo.computeVertexNormals();SHGEO.set(k,geo);}
+  const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m;}
 const vsh=v=>VSH[v]||VSH.limo;var ROOFP=[];
 const COLORS={c_silber:['Silber',0,0xb8bcc2],c_weiss:['Weiß',0,0xf2f2f2],c_schwarz:['Schwarz',100,0x1a1a1a],c_rot:['Rot',200,0xc0161b],c_blau:['Blau',200,0x1f4fbf],c_gelb:['Gelb',300,0xf2c014],c_gruen:['Grün',300,0x1e7a3a],c_orange:['Orange',400,0xf07a10]};
 const RIMS={r_stahl:['Stahl',0,0x555555],r_silber:['Alu Silber',150,0xd8d8d8],r_schwarz:['Schwarz matt',150,0x111111],r_gold:['Gold',400,0xc9a227]};
@@ -954,7 +961,7 @@ function vehExtras(g,v,W,L,bh,ch,cl,cz,cm,dark,own,wr,wz){const top=0.3+bh,rY=ow
 /* Motorhaube: Lufthutze + Streifen (Muscle-Car) */
 function hoodExtras(hd,v,cm){if(v!=='muscle')return;const ct=ctOf(cm);bx(hd,0.5,0.09,0.6,0,0.085,-0.6,cm);bx(hd,0.4,0.05,0.02,0,0.09,-0.91,lam(0x1b1b1b));for(const sd of[-1,1])bx(hd,0.14,0.006,1.28,sd*0.13,0.043,-0.65,ct);}
 function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
-  const g=new THREE.Group(),cm=lam(col),dark=lam(0x1b1b1b),glass=lam(0x1c2a38),white=lam(0xf4f4f0);const d=VT[type],L=d.len,W=d.w;let wr=0.34,wz,hy=0.7;
+  const g=new THREE.Group(),cm=lam(col),dark=lam(0x1b1b1b),glass=lam(0x1c2a38),white=lam(0xf4f4f0);const d=VT[type],W=d.w;let L=d.len;if(type==='car'&&!own&&VSIL[variant]?.ls)L*=VSIL[variant].ls;let wr=0.34,wz,hy=0.7;
   if(type==='truck'){wr=0.5;hy=0.8;bx(g,W-0.05,2.6,2.3,0,1.9,-L/2+1.15,cm);bx(g,W-0.15,0.9,0.05,0,2.55,-L/2-0.01,glass);bx(g,W,3.0,L-2.8,0,2.2,1.4,lam(col2??0xffffff));bx(g,W-0.4,0.45,L,0,0.7,0,dark);wz=[-L/2+1.2,L/2-1.3,L/2-2.7];}
   else if(type==='camper'){bx(g,W,2.4,L*0.72,0,1.75,L*0.14,white);bx(g,W,1.3,L*0.3,0,1.0,-L*0.35,white);bx(g,W,0.7,1.0,0,2.6,-L*0.36+0.3,white);bx(g,W-0.12,0.6,0.05,0,1.45,-L*0.5-0.01,glass);bx(g,W+0.02,0.22,L*0.72,0,1.55,L*0.14,cm);wz=[-L/2+1.0,L/2-1.6];hy=0.8;}
   else if(type==='sprinter'){bx(g,W,1.9,L*0.78,0,1.45,L*0.11,cm);bx(g,W,0.85,L*0.24,0,0.9,-L*0.38,cm);bx(g,W-0.1,0.75,0.05,0,1.8,L*0.11-L*0.39-0.01,glass);bx(g,W+0.01,0.5,1.0,0,1.8,-L*0.2,glass);wz=[-L/2+0.9,L/2-0.9];}
@@ -975,9 +982,12 @@ function makeVehicleMesh(type,col,rim=0x444444,variant='limo',col2,own){
       else bx(g,W*0.86,0.05,0.08,0,1.63,-0.6,cm);
       // A-Säulen außen schräg wie die Frontscheibe
       for(const sd of[-1,1]){const a=bx(g,0.07,Math.hypot(c2,0.36)+0.04,0.08,sd*W*0.43,0.3+bh+c2/2,-0.8,cm);a.rotation.x=Math.atan2(0.36,c2);}}
-    else bx(g,W,bh,L,0,0.3+bh/2,0,cm);
-    if(!own&&!op){bx(g,W*0.86,ch,cl,0,0.3+bh+ch/2,cz,variant==='business'?lam(0x10151b):glass);bx(g,W*0.84,0.05,cl*0.92,0,0.3+bh+ch+0.02,cz,cm);}
-    wz=[-L/2+0.85,L/2-0.85];hy=VS.hy;vehExtras(g,variant,W,L,bh,ch,cl,cz,cm,dark,own,wr,wz);
+    const SI=VSIL[variant]||VSIL.limo;let ecl=cl,ecz=cz;
+    if(!own){/* Karosserie mit abfallender Haube/Heck, Kabine mit schrägen Scheiben (je Modell eigene Silhouette) */
+      shapedBox(g,W,bh,L,0,0.3+bh/2,0,cm,0,0,SI.hd,SI.td);
+      if(!op){const cb=0.14,gm=variant==='business'?lam(0x10151b):glass;shapedBox(g,W*0.86,ch+cb,cl,0,0.3+bh+ch/2-cb/2,cz,gm,SI.tf,SI.tr,0,0);
+        ecl=Math.max(0.5,cl-SI.tf-SI.tr);ecz=cz+(SI.tf-SI.tr)/2;bx(g,W*0.84,0.05,ecl*0.96,0,0.3+bh+ch+0.02,ecz,cm);}}
+    wz=[-L/2+0.85,L/2-0.85];hy=VS.hy;vehExtras(g,variant,W,L,bh,ch,ecl,ecz,cm,dark,own,wr,wz);
     if(variant==='van')wz=[-1.45,2.6],g.userData.van=makeVanBody(g,W,cm,dark,glass);}
   const rm=lam(rim);
   const wheels=[];for(const z of wz)for(const sd of[-1,1]){const w=new THREE.Mesh(CYL,dark);w.scale.set(wr,0.26,wr);w.rotation.z=Math.PI/2;w.position.set(sd*(W/2-0.1),wr,z);g.add(w);w.userData.r=wr;wheels.push(w);
@@ -1836,9 +1846,8 @@ function polSpike(){if(POL.sp||POL.rb)return;const s=P.s+Math.max(450,P.v*11),fr
   for(const l of lanes){bx(g,3.4,0.05,0.45,LANE_X[l],0.03,0,lam(0x222222));
     /* gelb-schwarze Warnstreifen, gut sichtbar */for(let k=0;k<8;k++)bx(g,0.42,0.03,0.5,LANE_X[l]-1.5+k*0.43,0.07,0,lam(k%2?0x111111:0xffd200));
     for(let i=0;i<16;i++){const c=bx(g,0.04,0.14,0.04,LANE_X[l]-1.6+i*0.21,0.12,0.05,lam(0xd0d4d8));c.rotation.z=0.4;}
-    /* gelbe Blinklichter an beiden Enden + Warnbaken 60 m davor */
-    for(const [dx,dz] of[[-1.85,0],[1.85,0],[-1.2,60],[1.2,60]]){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb000,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.position.set(LANE_X[l]+dx,0.5,dz);sp.scale.setScalar(dz?2.2:3);g.add(sp);glows.push(sp);
-      if(dz){bx(g,0.08,0.9,0.08,LANE_X[l]+dx,0.45,dz,lam(0xff6a00));bx(g,0.1,0.12,0.1,LANE_X[l]+dx,0.6,dz,lam(0xffffff));}}}
+    /* gelbe Blinklichter an beiden Enden des Gurts */
+    for(const dx of[-1.85,1.85]){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb000,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.position.set(LANE_X[l]+dx,0.5,0);sp.scale.setScalar(3);g.add(sp);glows.push(sp);}}
   g.position.set(0,0,0);placeOnRoad(g,s,0,0);polGrp().add(g);
   const m=makePolice(),L=polLights[polLights.length-1];L.off=false;polGrp().add(m);placeOnRoad(m,s-8,7.6,0);
   POL.sp={s,lanes,free,g,glows,car:{type:'car',s:s-8,x:7.6,v:0,len:4.6,w:1.85,active:true,mesh:m,cop:1,rbc:1},ps:P.s,hit:false};
