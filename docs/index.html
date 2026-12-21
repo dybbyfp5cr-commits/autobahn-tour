@@ -526,6 +526,9 @@ const rampOut=u=>7.6+27.4*smo(u/280),rampIn=u=>35-27.4*smo((u-540)/280);
 // erlaubter Bereich quer zur Fahrbahn (Auto bzw. Fußgänger) an Position s
 function sideBounds(s,x,hw,foot){const L=RAIL_L+hw,R=RAIL_R-hw,S=restNear(s);if(S==null)return[L,R];const u=s-S;
   if(foot)return u>-300&&u<1050?[L,76]:[L,R];if(u<0||u>1000)return[L,R];
+  /* Aus-/Auffahrt: die sichtbaren Rampen-Leitplanken (Rampe ±3,25 m + 0,6 m) halten jetzt auch – kein Abkürzen über die Wiese */
+  {const rf=u<=255?rampOut(u):u>=565&&u<=830?rampIn(u):null;if(rf!=null){const out=rf+3.85-hw,inr=rf-3.85,gap=RAIL_GAPS.some(([a,b])=>u>=a&&u<=b);
+    if(gap)return[L,Math.max(R,out)];if(x>RAIL_R)return[inr>=RAIL_R+0.8?inr+hw:RAIL_R+hw,Math.max(RAIL_R+hw+0.5,out)];}}
   if(RAIL_GAPS.some(([a,b])=>u>=a&&u<=b))return[L,70-hw];return x>RAIL_R?[RAIL_R+hw,70-hw]:[L,R];}
 const REST_NAMES=['Waldblick','Lindenhof','Am Hasenberg','Kiefernweg','Sonnenhang','Eichenried','Mühlbach','Hohe Heide'];
 // blaues Autobahnschild (Canvas)
@@ -3521,7 +3524,9 @@ function camFx(){if(P.headT!=null&&P.headT<1){const a=Math.sin(Math.min(1,P.head
 // ================= SPIEL-UPDATE =================
 // frei fahrbarer Bereich: Rastplatz samt Rampen, abseits der Autobahn-Fahrbahn
 // Aus-/Auffahrt: Richtung der Rampe (das Auto wird sanft in Fahrbahnrichtung gezogen, wie auf der Autobahn)
-function rampGuide(){const S=restNear(P.s);if(S==null)return null;const u=P.s-S,f=u>=0&&u<292?rampOut:u>528&&u<830?rampIn:null;if(!f||Math.abs(P.x-f(u))>4.5)return null;return Math.atan((f(u+1)-f(u-1))/2);}
+function rampGuide(){const S=restNear(P.s);if(S==null)return null;const u=P.s-S,f=u>=0&&u<292?rampOut:u>528&&u<830?rampIn:null;if(!f||Math.abs(P.x-f(u))>4.5)return null;
+  /* Ausfahrt zieht nur, wenn man sie wirklich nimmt (rechts geblinkt oder schon jenseits der Leitplankenlinie) – wer auf dem Standstreifen vorbeifährt, wird nicht mehr rübergezogen */
+  if(f===rampOut&&P.x<RAIL_R+0.3&&P.blink!==1)return null;return Math.atan((f(u+1)-f(u-1))/2);}
 function freeZone(){const S=restNear(P.s);if(S==null)return false;const u=P.s-S;return u>20&&u<815&&P.x>11.5;}
 let rpm=1000,beltBeepT=0,lastRideS=null,frameNo=0;
 function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
@@ -3553,7 +3558,8 @@ function driveUpdate(dt){const st=stats();const ctl=state==='play'&&!foot.on;
     if(foot.on)P.v=P.v>0?Math.max(0,P.v-7*dt):Math.min(0,P.v+7*dt);
     P.steer+=(steerIn-P.steer)*Math.min(1,dt*(steerIn?12:9));
     const av=Math.abs(P.v),grip=clamp(av/7,0,1);// im Stand drehen sich nur die Räder, das Auto nicht
-    if(fz){const d=P.steer*clamp(0.6*(1-av/45),0.12,0.6);P.yaw+=P.v*Math.tan(d)/2.7*dt;
+    /* Rastplatz: Lenkeinschlag nach Tempo begrenzt (max. ~7 m/s² Querbeschleunigung) – schnell = ruhig, langsam = voller Wendekreis */
+    if(fz){const d=P.steer*Math.min(0.6,Math.atan(2.7*7/Math.max(1,av*av)));P.yaw+=P.v*Math.tan(d)/2.7*dt;
       const rg=rampGuide();if(rg!=null&&P.v>0.5){let e=rg-P.yaw;e=Math.atan2(Math.sin(e),Math.cos(e));if(Math.abs(e)<0.9)P.yaw+=e*Math.min(1,dt*1.6*clamp((av-5)/8,0,1)*(1-Math.abs(P.steer)*0.8));}}/* Spurführung der Rampe erst ab Rolltempo – beim Rangieren zieht nichts am Lenkrad */
     else{P.yaw=Math.atan2(Math.sin(P.yaw),Math.cos(P.yaw));
       const lowW=clamp((av-5)/7,0,1);/* 0 = Rangieren (echter Wendekreis), 1 = Reisetempo (stabiles Spurhalten) */
