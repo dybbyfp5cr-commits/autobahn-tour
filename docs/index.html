@@ -1726,7 +1726,7 @@ function handleState(m){if(!Array.isArray(m.car)||!Number.isFinite(m.s)||!Number
   if(r.fresh||Math.abs(m.s-r.s)>12){r.s=m.s;r.x=m.x;r.yaw=m.yaw;r.fresh=false;r.es=0;}else r.es=m.s+m.v*0.05-r.s;
   Object.assign(r,{xT:m.x,yawT:m.yaw,v:m.v,steer:m.st,al:m.al,win:m.win,lock:m.lock,heat:m.heat,ra:m.ra,name:m.n,br:m.br,bl:m.bl||0,ac:m.ac,wp:m.wp,cs:m.cs,ft:m.ft,hb:m.hb,mr:m.mr||0,pp:m.pp||'on',pb:m.pb??1,cb:m.cb||0,gl:m.gl,bt:m.bt,last:performance.now()});setFlash(r.mesh,!!m.fl,5);
   /* Polizei/Nagelgurt anderer Spieler (vom Server geprüft): Liste [s,x,v,blau] */
-  r.pc=Array.isArray(m.pc)?m.pc.filter(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)).slice(0,5):[];r.pcT=performance.now();
+  r.rw=m.rw===1;r.pc=Array.isArray(m.pc)?m.pc.filter(q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)).slice(0,5):[];r.pcT=performance.now();
   r.sk=Array.isArray(m.sk)&&m.sk.length===2&&m.sk.every(Number.isFinite)?m.sk:null;
   // Warndreieck anderer Spieler auf der Straße
   if(!(NET.mode==='ride'&&NET.ride===r.id)){const on=m.cs&&m.cs.tri===2;if(on&&!r.triM){r.triM=makeTri();scene.add(r.triM);}if(r.triM){r.triM.visible=!!on;if(on)placeOnRoad(r.triM,m.cs.triS,m.cs.triX);}
@@ -1748,7 +1748,7 @@ function updateRemotes(dt){const now=performance.now();
     r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);if(r.mesh.visible)updateRemoteParts(r,dt);try{updateRemotePol(r,now);}catch(e){}}}
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
-    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,pb:+PH.bat.toFixed(3),cb:cab,bt:P.belt?1:0,sm:smokeT>0?1:0,pc:polPC(),sk:POL.sp?[+POL.sp.s.toFixed(1),POL.sp.bl]:0});}
+    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,pb:+PH.bat.toFixed(3),cb:cab,bt:P.belt?1:0,sm:smokeT>0?1:0,pc:polPC(),rw:myRW()?1:0,sk:POL.sp?[+POL.sp.s.toFixed(1),POL.sp.bl]:0});}
 function sendTraffic(dt){if(!NET.online||!SIMT()||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 /* Verkehrsdichte 10–100 % (nur fließender Verkehr, nur für dich): online werden Server-Autos per fester ID-Auswahl ausgeblendet */
@@ -1795,6 +1795,9 @@ function spawn(v){if(!drivers.length)return;const init=!v.id;
     if(drivers.some(d=>Math.abs(s-d.s)<60)||!laneFree(lane,s,VT[type].len,25))continue;setVehicle(v,type,lane,s,spd);return;}
   v.active=false;if(v.mesh)v.mesh.visible=false;}
 function initTraffic(){for(const v of traffic)if(v.mesh)scene.remove(v.mesh);traffic.length=0;for(let i=0;i<42;i++){const v={active:false};traffic.push(v);spawn(v);}}
+/* Heck-Warnleuchten aktiv? eigenes Auto: Job + gekauft + Rundumleuchte an; andere Spieler: Flag aus ihrem Status */
+function myRW(){try{return !!(isJob()&&jlGet(jcar()).rb&&CS.bc);}catch(e){return false;}}
+const rwOn=d=>d===P?myRW():!!(d&&d.rw);
 function vehAI(v,dt){
   // Verkehr vom Server (z. B. nach Verbindungsabbruch übernommen) hat kein Wunschtempo → sonst NaN
   if(!Number.isFinite(v.vt))v.vt=Number.isFinite(v.v)&&v.v>5?v.v:25;if(!Number.isFinite(v.v))v.v=v.vt;if(!Number.isFinite(v.lane))v.lane=2;
@@ -1826,6 +1829,9 @@ function vehAI(v,dt){
   /* Blaulicht: niemand überholt den Einsatzwagen, wer vor ihm in der Spur fährt, macht nach rechts Platz */
   if(!v.tail)for(const c of blueCars()){const ds=c.s-v.s;if(ds>-4&&ds<45&&Math.abs(c.x-v.x)<6)target=Math.min(target,Math.max(0,c.v-1));
     if(ds<0&&ds>-80&&Math.abs(c.x-v.x)<2.4&&v.pend==null&&!cq&&!ob&&v.type!=='truck'&&v.lane<2&&laneSafe(v.lane+1,v)){v.pend=v.lane+1;v.bT=0.5;v.bdir=1;}}
+  /* Heck-Warnleuchten an (Rundumleuchte + gekaufte Heckwarner): Wer dahinter in derselben Spur fährt, geht vom Gas, bremst und wechselt wenn möglich die Spur */
+  if(!v.tail&&!v.wreck)for(const d of drivers){if(!rwOn(d))continue;const ds=d.s-v.s;if(ds<=0||ds>420||Math.abs(d.x-v.x)>2.4)continue;
+    target=Math.min(target,Math.max((d.v||0)+1,6+ds*0.075));if(v.pend==null&&!cq&&v.type!=='truck'&&ds<250){const l=v.lane>0&&laneSafe(v.lane-1,v)?v.lane-1:v.lane<2&&laneSafe(v.lane+1,v)?v.lane+1:null;if(l!=null){v.pend=l;v.bT=0.8;v.bdir=l<v.lane?-1:1;}}}
   v.brk=target<v.v-0.6;
   // Spurwechsel mit Blinker (überholen links, danach wieder rechts einordnen)
   if(!v.tail&&v.type!=='truck'&&!ob&&!cq){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
