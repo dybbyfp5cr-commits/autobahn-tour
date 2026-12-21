@@ -56,7 +56,7 @@ function pickType(l) { const r = Math.random(); if (l === 2) return r < .5 ? 'tr
 function laneSpeed(t, l) { const r = Math.random(); if (t === 'truck') return 80 + r * 9; if (t === 'camper') return (l === 2 ? 88 : 100) + r * 12; if (t === 'sprinter') return [140, 120, 105][l] + r * 20; return [150, 120, 100][l] + r * [45, 25, 20][l]; }
 
 function makeWorld(cfg) {
-  const T = []; let D = [], OBST = [], idc = 0, panicCd = rnd(70, 140);
+  const T = []; let D = [], PC = [], OBST = [], idc = 0, panicCd = rnd(70, 140);
   const ctrlAt = S => S != null && (cfg.q != null ? cfg.q === '1' : cfg.c !== false && hash01(S * 0.517 + 3.3) < (cfg.p ?? 10) / 100);
   const ctrlTX = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; return u >= -10 && u < 830 ? detourX(u) : null; };
   const ctrlLim = v => { const S = restNear(v.s); if (!ctrlAt(S)) return null; const u = v.s - S; if (u < -700 || u > 830) return null; return u < -450 ? 20 : u < 0 ? 14 : u < 260 ? 14 : u < 540 ? 8 : 15; };
@@ -66,7 +66,8 @@ function makeWorld(cfg) {
   const nearD = s => { let n = 1e9; for (const d of D) n = Math.min(n, Math.abs(s - d.s)); return n; };
   function laneFree(l, s, len, margin = 12) {
     for (const o of T) if (o.active && o.lane === l && Math.abs(o.s - s) < (o.len + len) / 2 + margin) return false;
-    for (const d of D) if (Math.abs(d.x - LANE_X[l]) < 2.2 && Math.abs(d.s - s) < (4.6 + len) / 2 + margin) return false; return true;
+    for (const d of D) if (Math.abs(d.x - LANE_X[l]) < 2.2 && Math.abs(d.s - s) < (4.6 + len) / 2 + margin) return false;
+    for (const d of PC) if (Math.abs(d.x - LANE_X[l]) < 2.2 && Math.abs(d.s - s) < (4.6 + len) / 2 + margin) return false; return true;
   }
   const obstIn = (l, s, ahead) => OBST.find(o => o.s > s - 3 && o.s - s < ahead && Math.abs(o.x - LANE_X[l]) < 1.6);
   function laneSafe(l, v) {
@@ -111,6 +112,7 @@ function makeWorld(cfg) {
     const see = (o, w, len, p) => { if (o === v || o.s <= v.s || (!(v.cd && o.cd) && Math.abs(o.x - v.x) >= (w + v.w) / 2 + 0.3 && !(o.lane === v.lane && Math.abs(o.x - LANE_X[v.lane]) < 3.5))) return; const d = o.s - v.s - (len + v.len) / 2; if (d < gap) { gap = d; lv = o.v; isP = p; } };
     if (!(v.ghost > 0)) { for (const o of T) if (o.active) see(o, o.w, o.len, false); for (const o of OBST) see(o, o.w, o.len, false); }
     for (const d of D) see(d, 1.85, 6, true);
+    for (const d of PC) see(d, 1.85, 4.6, false);
     let target = v.vt;
     { const safe = v.v * 1.1 + 6; if (gap < safe) target = Math.min(target, lv - (safe - gap) * 0.3); }
     if (v.panicT > 0) { v.panicT -= dt; target = Math.min(target, v.panicMin); }
@@ -128,6 +130,10 @@ function makeWorld(cfg) {
     if (v.yieldCd > 0) v.yieldCd -= dt; else for (const m of T) { if (!m.active || m === v || m.zipL !== v.lane) continue; const d = m.s - v.s; if (d > -2 && d < 45) { target = Math.min(target, Math.max(0, m.v - 1 + (d - 14) * 0.5)); break; } }
     if (v.yieldHold > 0) { v.yieldHold -= dt; target = 0; }
     { const cl = ctrlLim(v); if (cl != null) target = Math.min(target, cl); }
+    // Blaulicht: niemand überholt den Einsatzwagen, und wer vor ihm in der Spur fährt, macht nach rechts Platz
+    for (const c of PC) { if (!c.blue) continue; const ds = c.s - v.s;
+      if (ds > -4 && ds < 45 && Math.abs(c.x - v.x) < 6) target = Math.min(target, Math.max(0, c.v - 1));
+      if (ds < 0 && ds > -80 && Math.abs(c.x - v.x) < 2.4 && v.pend == null && !cq && !ob && v.type !== 'truck' && v.lane < 2 && laneSafe(v.lane + 1, v)) { v.pend = v.lane + 1; v.bT = 0.5; v.bdir = 1; } }
     v.brk = target < v.v - 0.6;
     if (v.type !== 'truck' && !ob && !cq) {
       v.lcCd = (v.lcCd ?? rnd(2, 6)) - dt; if (v.bT2 > 0) v.bT2 -= dt;
@@ -160,10 +166,15 @@ function makeWorld(cfg) {
         else { const m = (back.v + front.v) / 2; if (!back.wreck) back.v = m - 0.5; if (!front.wreck) front.v = m + 0.5; } }
       else { const sg = Math.sign(b.x - a.x) || 1; if (!a.wreck) a.x -= sg * ox / 2; if (!b.wreck) b.x += sg * ox / 2;
         for (const o of [a, b]) if (Number.isFinite(o.x)) o.x = Math.max(-6.3 + o.w / 2 + 0.1, Math.min(9.3 - o.w / 2 - 0.1, o.x)); } } } // nie über die Leitplanke
+    // Polizeiautos sind fest: ein Verkehrsauto, das in einem steckt, bleibt dahinter bzw. wird seitlich weggeschoben
+    for (const c of PC) for (const v of L) { if (v.wreck) continue; const ds = v.s - c.s, os = (v.len + 4.6) / 2 - Math.abs(ds), ox = (v.w + 1.85) / 2 - Math.abs(v.x - c.x); if (os <= 0 || ox <= 0) continue;
+      const side = os / (v.len + 4.6) >= ox / (v.w + 1.85);
+      if (!side && ds < 0) { v.s = c.s - (v.len + 4.6) / 2 - 0.05; v.v = Math.min(v.v, c.v); }
+      else if (side) { const sg = Math.sign(v.x - c.x) || 1; v.x = Math.max(-6.3 + v.w / 2 + 0.1, Math.min(9.3 - v.w / 2 - 0.1, v.x + sg * ox)); } }
   }
   return {
     step(dt, drivers) {
-      D = drivers; if (!D.length) { T.length = 0; return; }
+      D = drivers.filter(d => !d.pol); PC = drivers.filter(d => d.pol); if (!D.length) { T.length = 0; return; }
       if (!T.length) for (let i = 0; i < 42; i++) { const v = { active: false }; T.push(v); spawn(v); }
       panicCd -= dt; if (panicCd <= 0) { panicCd = rnd(80, 160); const d = pick(D);
         const c = T.filter(v => v.active && !v.wreck && v.s - d.s > 60 && v.s - d.s < 150); if (c.length) { const v = pick(c); v.panicT = rnd(1.8, 3); v.panicMin = v.v * rnd(0.35, 0.55); } }
@@ -183,7 +194,9 @@ function makeWorld(cfg) {
 function roomDrivers(r, now) {
   const D = [];
   for (const p of r.players.values()) { const st = p.st; if (p.mode !== 'drive' || !st || now - st.t > 4000) continue;
-    D.push({ s: st.s + st.v * Math.min(0.5, (now - st.t) / 1000), x: st.x, v: st.v, cs: st.cs }); }
+    const k = Math.min(0.5, (now - st.t) / 1000);
+    D.push({ s: st.s + st.v * k, x: st.x, v: st.v, cs: st.cs });
+    for (const q of st.pc || []) D.push({ s: q.s + q.v * k, x: q.x, v: q.v, blue: q.blue, pol: 1 }); }
   return D;
 }
 let simTick = 0, simLast = Date.now(), simMax = 0;
@@ -293,7 +306,10 @@ wss.on('connection', (ws, req) => {
         if (!Array.isArray(m.car) || m.car.length > 8 || !m.car.every(x => typeof x === 'string' || fin(x))) return;
         if (m.yaw != null && !fin(m.yaw)) return;
         m.n = me.name;
-        me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, t: Date.now() };
+        // Polizeiautos in der Nähe des Spielers (max. 5, streng geprüft): der Verkehr weicht ihnen aus und fährt nicht durch sie durch
+        const pc = Array.isArray(m.pc) ? m.pc.slice(0, 5).filter(q => Array.isArray(q) && q.length === 4 && q.every(fin) && Math.abs(q[0] - m.s) < 2500 && Math.abs(q[1]) < 12 && q[2] >= 0 && q[2] < 120).map(q => ({ s: q[0], x: q[1], v: q[2], blue: q[3] ? 1 : 0, pol: 1 })) : [];
+        delete m.pc;
+        me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, pc, t: Date.now() };
         bc(room, m, me);
         break;
       case 'crash':
