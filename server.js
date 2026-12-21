@@ -313,6 +313,9 @@ wss.on('connection', (ws, req) => {
         // Nagelgurt [s, freie Spur 0–2]: der Verkehr behandelt die beiden gesperrten Spuren wie ein Hindernis
         const sk = Array.isArray(m.sk) && m.sk.length === 2 && fin(m.sk[0]) && Math.abs(m.sk[0] - m.s) < 3000 && [0, 1, 2].includes(m.sk[1]) ? { s: m.sk[0], free: m.sk[1] } : null;
         delete m.pc; delete m.sk;
+        // geprüfte Kurzform an die anderen Spieler weitergeben, damit sie die Verfolgung sehen
+        if (pc.length) m.pc = pc.map(q => [Math.round(q.s * 10) / 10, Math.round(q.x * 100) / 100, Math.round(q.v * 10) / 10, q.blue]);
+        if (sk) m.sk = [Math.round(sk.s * 10) / 10, sk.free];
         me.st = { s: m.s, x: m.x, v: m.v, cs: m.cs, pc, sk, t: Date.now() };
         bc(room, m, me);
         break;
