@@ -1872,7 +1872,7 @@ function polHud(){let d=POL.hud;if(!d){d=document.createElement('div');d.style.c
 function polMake(s,x,v,chase){const m=makePolice(),L=polLights[polLights.length-1];L.off=!chase;polGrp().add(m);
   const c={type:'car',s,x,v,vt:v,len:4.6,w:1.85,active:true,mesh:m,cop:1,chase:!!chase,lights:L,yaw:0,brk:false};placeOnRoad(m,s,x,0);POL.cars.push(c);return c;}
 /* Polizeiautos für den Server-Verkehr: [s, x, v, Blaulicht an] (max. 5) */
-function polPC(){const a=POL.cars.slice(0,4).map(c=>[+c.s.toFixed(1),+c.x.toFixed(2),+clamp(c.v,0,110).toFixed(1),c.chase&&c.lights&&!c.lights.off?1:0]);if(POL.sp)a.push([+POL.sp.car.s.toFixed(1),7.6,0,1]);return a;}
+function polPC(){const a=POL.cars.slice(0,4).map(c=>[+c.s.toFixed(1),+c.x.toFixed(2),+clamp(c.v,0,110).toFixed(1),c.chase&&c.lights&&!c.lights.off?1:0]);if(POL.sp)a.push([+POL.sp.car.s.toFixed(1),7.6,0,0]);/* Wagen am Gurt steht nur am Rand: kein „Blaulicht-Einsatz“ für den Verkehr, sonst bremst alles daneben */return a;}
 const blueCars=()=>POL.cars.filter(c=>c.chase&&c.lights&&!c.lights.off);
 function polDrop(c){POL.grp&&POL.grp.remove(c.mesh);const i=POL.cars.indexOf(c);if(i>=0)POL.cars.splice(i,1);}
 function polRbDrop(){if(!POL.rb)return;for(const c of POL.rb.cars)POL.grp.remove(c.mesh);POL.rb=null;}
@@ -1915,7 +1915,6 @@ function updateSpike(){const sp=POL.sp;if(!sp)return;
   {const on=Math.floor(performance.now()/350)%2===0;for(const q of sp.glows||[])q.visible=on;const d=sp.s-P.s;
     if(d>0&&!sp.hit){const arr=sp.free===0?'⬅️':sp.free===2?'➡️':'⬆️',inFree=Math.abs(P.x-LANE_X[sp.free])<1.9;
       spkHud('⚠️ NAGELGURT in '+Math.round(d)+' m · frei: '+arr+' '+SPK_NAME[sp.free]+(inFree?' ✅':''));}else spkHud(null);}
-  if(SIMT())for(const v of traffic)if(v.active&&v.s>sp.s-160&&v.s<sp.s+10&&sp.lanes.includes(v.lane)){v.active=false;if(v.mesh)v.mesh.visible=false;}
   if(!sp.hit&&sp.ps<sp.s&&P.s>=sp.s&&sp.lanes.some(l=>Math.abs(P.x-LANE_X[l])<1.9)){sp.hit=true;cAct('flat',1+Math.floor(Math.random()*4));shake=Math.max(shake,0.5);
     if(AC)noise(AC.currentTime,0.5,0.3,500,sfx);ACH.hit('spike');toast('💥 Nagelgurt! Reifen zerstochen','#b71c1c');msg('💥 Du bist über den Nagelgurt gefahren – ein Reifen ist platt. Weit kommst du so nicht mehr …',4);}
   sp.ps=P.s;if(P.s>sp.s+80||P.s<sp.s-2500||(!POL.chase&&Math.abs(P.s-sp.s)>250))polSpDrop();}
