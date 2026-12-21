@@ -455,10 +455,16 @@ function makePolice(){const polBlue=lam(0x1b4fb8),g=makeVehicleMesh('car',0xdfe3
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x2a6bff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.position.set(sd*0.36,1.78,0.05);sp.scale.setScalar(2.2);g.add(sp);return{mat,sp,ph:i};});
   // blaue Frontblitzer im Kühlergrill
   for(const sd of[-1,1]){const mat=new THREE.MeshBasicMaterial({color:0x0a2a80});bx(g,0.12,0.05,0.03,sd*0.25,0.6,-L/2-0.03,mat);lights.push({mat,sp:null,ph:sd>0?1:0,fast:true});}
+  /* „STOPP / POLIZEI“-Anzeige an der Beifahrer-Sonnenblende (nach vorn, spiegelverkehrt → im Rückspiegel richtig lesbar) */
+  {const pm=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.13),new THREE.MeshBasicMaterial({map:stopTex(0),transparent:true}));pm.rotation.y=Math.PI;pm.position.set(0.4,1.33,-0.56);pm.visible=false;g.add(pm);lights.stop=pm;}
   lights.g=g;polLights.push(lights);return g;}
+const STOPTX=[];function stopTex(i){if(STOPTX[i])return STOPTX[i];const t=canvasTex(256,64),c=t.ctx;c.fillStyle='#0b0b0b';c.fillRect(0,0,256,64);
+  c.save();c.translate(256,0);c.scale(-1,1);c.fillStyle='#ff1a1a';c.shadowColor='#ff3030';c.shadowBlur=10;c.font='bold 46px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(i?'POLIZEI':'STOPP',128,34);c.restore();
+  return STOPTX[i]=t.tex;}
 // Blaulicht: abwechselnd links/rechts mit Doppelblitz
 function updatePolice(){const t=performance.now()/1000;for(let i=polLights.length-1;i>=0;i--){const L=polLights[i];if(!L.g.parent||!L.g.parent.parent){polLights.splice(i,1);continue;}
-  for(const l of L){const ph=(t*1.6+l.ph*0.5)%1,on=L.off?false:l.fast?(ph<0.08||(ph>0.16&&ph<0.24)):(ph<0.12||(ph>0.2&&ph<0.32));l.mat.color.setHex(on?0x4d8dff:0x0a2a80);if(l.sp)l.sp.visible=on;}}}
+  for(const l of L){const ph=(t*1.6+l.ph*0.5)%1,on=L.off?false:l.fast?(ph<0.08||(ph>0.16&&ph<0.24)):(ph<0.12||(ph>0.2&&ph<0.32));l.mat.color.setHex(on?0x4d8dff:0x0a2a80);if(l.sp)l.sp.visible=on;}
+  if(L.stop){const k=Math.floor(t*2.5);L.stop.visible=!!L.stopOn&&k%5!==4;/* blinkt: 4 Takte an, 1 aus */if(L.stop.visible)L.stop.material.map=stopTex(Math.floor(t/1.4)%2);}}}
 // ================= RASTPLATZ MIT TANKSTELLE =================
 // Selten: im Schnitt etwa 5× seltener als Pannenautos. Beginnt bei S=k*CH (Beginn der Ausfahrt), reicht bis S+1000 (Ende der Einfädelspur).
 // u = s−S:  −1000/−500 Vorankündigung · −300…−100 Baken · −250…0 Verzögerungsspur · 0…180 Ausfahrt · 170…650 Platz · 640…820 Auffahrt · 820…1000 Beschleunigungsspur
@@ -512,7 +518,7 @@ function makeFood(i){const g=new THREE.Group(),M=c=>FOODM[c]||(FOODM[c]=new THRE
   else{cyl(0.045,0.034,0.13,0xffffff,0,0.065,0,18);cyl(0.044,0.04,0.045,0x8d6e4b,0,0.07,0,18);cyl(0.047,0.047,0.012,0x222222,0,0.136,0,18);cyl(0.012,0.012,0.01,0x222222,0.02,0.145,0,8);}
   return g;}
 const TK={owe:0,oweS:0,cart:[],gut:null,gutT:0,nextT:0};
-function resetTK(){TK.owe=0;TK.cart=[];TK.gut=null;TK.gutT=0;try{updateCartHud();}catch(e){}}
+function resetTK(){try{HITCH.on=false;}catch(e){}TK.owe=0;TK.cart=[];TK.gut=null;TK.gutT=0;try{updateCartHud();}catch(e){}}
 // Deutliche Rückmeldung (auch wenn Hinweis-Texte aus sind): großes Banner + Ton
 function toast(t,col='#1b5e20'){let d=$('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:40;padding:12px 22px;border-radius:12px;font:bold 22px sans-serif;color:#fff;box-shadow:0 4px 18px #0006;pointer-events:none;transition:opacity .4s;text-align:center';document.body.appendChild(d);}
   d.textContent=t;d.style.background=col;d.style.opacity=1;clearTimeout(d._t);d._t=setTimeout(()=>d.style.opacity=0,2600);}
@@ -526,18 +532,83 @@ function refuel(ss){if(restClosed(restNear(ss))){msg('⛽ Die Tankstelle hat ges
 function addCart(f){if(TK.cart.length>=8){msg('🛒 Der Korb ist voll – erst bezahlen.',2);return;}TK.cart.push(f);click();msg(`🛒 ${f[0]} in den Korb (${f[1]} Münzen). Bezahlen an der Kasse.`,2.2);updateCartHud();}
 function cashLabel(){const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);return sum?`💶 Bezahlen: ${sum} Münzen`+(TK.owe?` (Sprit ${TK.owe})`:''):'🧑‍💼 Kassierer';}
 function payCash(S){if(restClosed(S))return;const sum=TK.owe+TK.cart.reduce((a,f)=>a+f[1],0);
-  if(!sum){msg('🧑‍💼 „'+pk(['Moin! Sonst noch was?','Zapfsäule wie viel?','Kaffee ist frisch – von heute morgen.','Die Toilette ist draußen links.','Wir haben auch Sushi. Frisch… irgendwie.'])+'“',3);return;}
-  if(save.points<sum){msg(`💶 Zu wenig Münzen (${sum} nötig, du hast ${save.points}).`,3);return;}
+  const kf=kasVoice(S);
+  if(!sum){msg('🧑‍💼 „'+say('kas',kf,[0,1,2,3,4])+'“',3);return;}
+  if(save.points<sum){msg(`🧑‍💼 „${say('kas',kf,[9,10])}“ – ${sum} Münzen nötig, du hast ${save.points}.`,3);return;}
   save.points-=sum;persist();AC&&tone(1200,AC.currentTime,0.08,'square',0.05,sfx);const food=TK.cart.filter(f=>!f[3]),gds=TK.cart.filter(f=>f[3]);TK.owe=0;TK.cart=[];if(gds.length){for(const f of gds)f[3]();trunkSave();persist();buildCigs();setTimeout(()=>msg('🧳 '+gds.map(f=>f[0]).join(', ')+' – liegt im Kofferraum bzw. im Vorrat.',3.5),2600);}
-  toast(`💶 Bezahlt: ${sum} Münzen`,'#2e7d32');msg(`🧑‍💼 „${sum} Münzen, danke! Gute Fahrt.“`,2.5);kasEv={S,t:performance.now()};updateCartHud();
+  toast(`💶 Bezahlt: ${sum} Münzen`,'#2e7d32');msg(`🧑‍💼 „${sum} Münzen. ${say('kas',kf,[5,6,7,8])}“`,2.5);kasEv={S,t:performance.now()};updateCartHud();
   if(food.length){for(const f of food){const fi=FOOD.indexOf(f);if(fi>=0)save.pack.push(fi);}save.pack=save.pack.slice(-16);persist();setTimeout(()=>msg(`🎒 ${food.map(f=>f[0]).join(', ')} – liegt jetzt in deinem Inventar (${TOUCH?'🎒':'Taste I'}). Dort essen oder aufheben.`,3.5),1200);}}
 // Essen: 15 % Chance, dass es verschimmelt ist → Blähungen oder Durchfall
 function eatFood(f){if(Math.random()<(save.set.moldP??15)/100){const df=Math.random()<0.5;TK.gut=df?'df':'bl';TK.gutT=df?240:150;TK.nextT=rnd(3,6);
     msg(`🤢 ${f[0]} schmeckt … komisch. Da war Schimmel dran!`+(df?' Dein Bauch grummelt gefährlich…':' Dein Bauch bläht sich auf…'),3.5);}
   else msg(pk([`😋 ${f[0]} – lecker!`,`😋 ${f[0]}. Genau das hat gefehlt.`,`🙂 ${f[0]} war okay. Für eine Raststätte.`]),2.2);}
 function fartSnd(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<5;i++)tone(rnd(55,95),t+i*0.09,0.14,'sawtooth',0.12,sfx);noise(t,0.6,0.08,120,sfx);}
+/* ---- NPC-Stimmen: einmalig mit ElevenLabs erzeugt (docs/vo/*.mp3); pro Datei alle Sätze einer Stimme hintereinander, VO_SEG = [Start, Dauer] je Satz ---- */
+const VO_SEG={"cop3":[[0.04,4.54],[5.96,4.04],[11.4,3.78],[16.58,4.66],[22.68,3.98],[28.14,3.52],[33.12,4.72],[39.22,3.92],[44.66,0.96],[47.06,2.36],[50.82,3],[55.2,2.98],[59.56,3.68],[64.64,2.42],[68.5,3.12],[72.98,1.3]],"imb":[[0.02,1.02],[2.44,4.08],[7.92,2.5],[11.86,1.72],[15.02,3.06]],"kas1":[[0,1.26],[2.68,1.1],[5.14,2.44],[8.98,1.6],[12,2.8],[16.26,0.9],[18.64,1.98],[22.16,4.56],[28.22,2.54],[32.28,1],[34.66,1.02]],"kas2":[[0,2.38],[3.86,1.68],[6.98,3.06],[11.48,1.96],[14.86,4.16],[20.62,1.6],[23.62,2.9],[28.04,4.06],[33.52,3.18],[38.1,1.68],[41.34,1.74]],"kraw":[[0,2.52],[3.44,3.8],[8.26,3],[11.94,2.14],[14.98,2.68],[18.38,3.8],[22.92,1.86],[25.56,2.58],[28.94,3.54],[33.28,1.62],[35.6,2.52],[38.88,4.42],[44.04,2.52],[47.34,3.5],[51.36,3.62],[55.54,1.72],[57.84,4.1],[62.62,5.1],[68.46,4.26],[73.44,0.5],[74.6,3.48],[78.68,3.58],[82.78,3.46],[86.86,2.64],[90.08,3.32],[94,1.56],[96.18,3.48],[100.26,2.22]],"krawv":[[0.02,2.44],[3.42,2.6],[6.68,2.6],[9.82,2.12],[12.48,4.52],[17.48,3.7],[21.62,3.46],[25.6,4.42],[30.48,3.66],[34.64,3.06],[38.24,3.12],[41.76,3.34],[45.6,3.38],[49.36,3.3],[53.04,2.62],[56.06,2.56],[59.02,2],[61.42,3.52],[65.28,2.2],[67.94,2.16],[70.54,3.22],[74.14,2.66],[77.22,1.42],[79.12,2.1],[81.7,3],[85.12,2.04],[87.54,3.7],[91.6,3.38],[95.3,2.68],[98.28,3.36]],"hf":[[0.04,3.42],[4.86,3.38],[9.74,1.52],[12.68,2.04],[16.06,1.96],[19.42,1.94],[22.82,1.96],[26.24,1.2],[28.72,1.78],[31.9,2.98],[36.3,1.32],[39.06,1.92],[42.34,1.28],[45.06,3.5],[49.98,1.58],[52.9,3.92]],"hm":[[0.04,4.96],[6.58,4.84],[13.18,1.66],[16.2,2.82],[20.96,2.98],[25.12,3.42],[30.14,1.76],[33.46,1.14],[36.08,3.04],[40.62,2.72],[44.94,1.56],[48.12,1.56],[51.34,2.46],[55.1,4.58],[61.2,1.8],[64.62,5.08]],"cop2":[[0.02,4.18],[6.54,4.12],[12.28,3.82],[17.56,3.58],[22.92,3.48],[27.94,2.68],[32.56,4.14],[38.16,3.62],[43.3,0.78],[45.82,2.1],[49.5,2.66],[53.58,2.72],[57.72,3.24],[62.36,2.9],[66.76,3.34],[71.48,1.38]],"cop1":[[0.04,4.16],[5.64,3.74],[10.88,3.5],[15.84,3.82],[21.1,3.64],[26.18,2.8],[30.42,4.84],[36.72,3.6],[42.46,1.08],[45.02,2.2],[49.34,2.58],[53.28,2.88],[57.6,3.36],[62.4,2.18],[65.96,2.9],[70.22,1.48]]};
+const VO_TXT={
+  cop:['Guten Tag. Allgemeine Verkehrskontrolle. Fahrzeugpapiere, bitte.','Moin. Polizei. Wissen Sie, warum wir Sie angehalten haben?','Guten Tag. Motor aus, und die Hände bitte ans Lenkrad.',
+    'Sie waren deutlich zu schnell unterwegs. Das gibt ein Bußgeld.','Wir haben Sie gemessen. Viel zu schnell. Das wird teuer.','Hier ist Ihre Verwarnung. Zahlbar sofort.',
+    'Erst nicht anhalten und dann so tun, als wäre nichts? Das kostet extra.','Wegfahren bringt nichts. Das gibt einen ordentlichen Zuschlag.',
+    'Gute Fahrt noch.','Und jetzt schön vorsichtig weiterfahren.','Schönen Tag noch. Und Fuß vom Gas!',
+    'Aussteigen! Sie sind vorläufig festgenommen!','Endstation. Hände so, dass ich sie sehen kann!','Das war’s mit der Flucht. Sie kommen mit.',
+    'Polizei! Fahren Sie rechts ran und halten Sie an!','Halten Sie sofort an!'],
+  kas:['Moin! Sonst noch was?','Welche Zapfsäule?','Kaffee ist frisch. Von heute Morgen.','Die Toilette ist draußen links.','Wir haben auch Sushi. Frisch… irgendwie.',
+    'Danke, gute Fahrt!','Passt so. Schönen Tag noch!','Bon brauchen Sie? Nee, oder? Tschüss!','Stimmt so. Danke und gute Fahrt!','Das reicht leider nicht.','Da fehlt aber noch was.'],
+  kraw:['Krawuttke, Pannendienst. Was is?','Jaaa? Pannendienst. Mach’s kurz.','Pannenhilfe… *gähn* … was gibt’s?','Pannendienst Krawuttke. Wer stört?','Ja, hallo, Pannendienst. Was’n los?',
+    'Krawuttke. … Moment mal. Haste vorhin schon mal angerufen?','Und? Biste jetzt am Rastplatz?','Na endlich. Dann komm ich halt.','Lüg mich nich an – mein GPS sagt, du bist nich am Rastplatz.',
+    'Dann ruf an, wenn du da bist.','Na wenigstens nich auf der Autobahn. Ich komm.','Rastplatz? Laut GPS biste nich am Rastplatz. Ruf an, wenn du da bist.','Na super. Und dafür geh ich ran.',
+    'Schaffste’s bis zum nächsten Rastplatz? Da treffen wir uns, da gibt’s auch Kaffee.','Siehste. Geht doch. Ruf an, wenn du da bist. Oder auch nich.','Werd mal nich frech, Freundchen!',
+    'Mitten auf der Autobahn?! Ich hab grad mein Feierabendbier aufgemacht…','Auf der Autobahn… Jedes Mal. JEDES. MAL.','…’ne Oma? Na gut. Meine Oma würd mich sonst killen.','Eben.',
+    'Kostet aber 150 Münzen. Kühlwasser und Sprit bring ich mit.','Kostet aber 120 Münzen. Kühlwasser und Sprit bring ich mit.','Pfff… 120. Und der Kaffee mit Milch.','Nix da. 150 oder ich leg auf.',
+    'Was, so wenig auf’m Konto? Ohne Kohle keine Hilfe.','Wo biste denn überhaupt?','Jaja. Bin gleich da. Warnblinker an!','Schon unterwegs. Nich weglaufen.'],
+  hitch:['Danke! Bis zum nächsten Rastplatz reicht mir. Ich steig ins Auto.','Echt jetzt? Super, danke! Nur bis zum nächsten Rastplatz.','Super, danke fürs Mitnehmen!','Hier ist dein Geld. Gute Fahrt!','War nett mit dir. Fahr vorsichtig!',
+    'Äh … geht’s auch etwas langsamer?','Ich wollte lebend ankommen!','Mir wird schlecht …','Ich kenn dich nicht, falls die fragen!','Waaas? Polizei?! Lass mich raus!',
+    'Schönes Auto übrigens.','Ich trampe schon seit Hamburg.','Hast du was zu essen dabei?','Die Bockwurst an der letzten Raststätte war … mutig.','Darf ich das Radio lauter machen?','Wusstest du, dass Leitplanken aus Stahl sind? Ja, eh klar.'],
+  krawv:['Mann, mann, mann…','Mitten auf der Autobahn. Natürlich.','Mein Feierabendbier wird warm…','Jedes Mal das Gleiche mit euch.','Da is doch gar nix kaputt?! Na egal, bezahlt is bezahlt. Tschüss.',
+    'Ich fahr hier 30 Kilometer raus – und die Karre is GAR NICH kaputt?!','Sach mal, willste mich verarschen? Die läuft doch einwandfrei!','Toll. Ganz toll. Nix kaputt. Und ich hab Feierabend verschoben.',
+    '*Ratsch ratsch* – da war was locker. Jetzt läuft die Kiste wieder.','Motor durchgecheckt. Alles fest. Läuft.','So, Kühlwasser is drin. Nächstes Mal selber gucken!','Kühler war knochentrocken. Jetzt is wieder Wasser drin.',
+    'Reifen geflickt. Und nich wieder über jeden Nagel brettern!','So, Rad is gewechselt. Fahr da nich gleich wieder drüber.','*KLONK* – läuft wieder. Fachmann eben.','Einmal ordentlich draufgehauen. Läuft wieder.',
+    'Sprit is drin. Tank voll.','Tank is voll. Wer fährt’n mit leerem Tank auf die Autobahn?','Gute Fahrt. Und ruf mich nich wieder an.','So, fertig. Und jetzt weg hier.','Tschüss. Und bitte nich wieder anrufen.',
+    'Ja dann eben nich! Bezahlt is trotzdem.','Ich guck mal unter die Haube.','Ma sehen, was die Kiste hat.','Halt mal die Taschenlampe … ach nee, mach ich selber.',
+    'Wer hat dir denn die Karre verkauft?','Hier rostet ja alles. Wann warst’n du zuletzt in der Werkstatt?','Was is das denn für’n Duftbaum? Riecht wie Döner.','Die Reifen sind ja abgefahren wie’n Radiergummi.','So’n Auto hatte mein Opa. Der hat’s verschrottet.'],
+  imb:['Kommt sofort!','Scharf oder normal? … Egal, ist schon drauf.','Mayo is aus, Ketchup geht.','Lass es dir schmecken, Meister!','Zu wenig Kohle, Meister. Dann wird das nix.']};
+const VOB={},VOLD={};let voSrc=null,voLastD=0,VO_PRE=false,VO_IDX=null,voPhone=false;
+function voLoad(f){if(VOB[f]||VOLD[f]||!AC)return;VOLD[f]=1;fetch('vo/'+f+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>AC.decodeAudioData(b)).then(buf=>{VOB[f]=buf;}).catch(()=>{setTimeout(()=>{VOLD[f]=0;},30000);});}
+function voPreload(){if(VO_PRE||!AC)return;VO_PRE=true;Object.keys(VO_SEG).forEach((f,i)=>setTimeout(()=>voLoad(f),i*700));}
+/* spielt Satz i der Stimme f; gibt die Dauer zurück (0 = noch nicht geladen / aus) */
+function voPlay(f,i){const s=VO_SEG[f]&&VO_SEG[f][i];voLastD=s?s[1]:0;if(save.set.voice===false||!AC||!s)return 0;if(!VOB[f]){voLoad(f);return 0;}
+  try{if(voSrc)voSrc.stop();}catch(e){}const src=AC.createBufferSource(),g=AC.createGain();src.buffer=VOB[f];g.gain.value=1.4;
+  if(voPhone){/* Telefon-Klang: schmales Frequenzband */const hp=AC.createBiquadFilter(),lp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=380;lp.type='lowpass';lp.frequency.value=3200;src.connect(hp);hp.connect(lp);lp.connect(g);g.gain.value=1.9;}else src.connect(g);g.connect(sfx);src.start(AC.currentTime+0.02,s[0],s[1]);voSrc=src;return s[1];}
+/* Rolle sagt einen zufälligen Satz aus ids (Variation!) mit Stimme f → gibt den Text zurück */
+function say(role,f,ids){const i=Array.isArray(ids)?ids[Math.floor(Math.random()*ids.length)]:ids;voPlay(f,i);return VO_TXT[role][i];}
+const voNorm=t=>String(t).toLowerCase().replace(/[^a-zäöüß0-9]/g,'');
+function voByText(role,f,t){if(!VO_IDX){VO_IDX={};for(const r in VO_TXT)VO_TXT[r].forEach((x,i)=>VO_IDX[r+'|'+voNorm(x)]=i);}const i=VO_IDX[role+'|'+voNorm(t)];if(i!=null)voPlay(f,i);}
+const kasVoice=S=>'kas'+(1+Math.floor(hash01((S||0)*0.29+0.7)*2));
+/* ---- Rastplatz-Extras: Pfand sammeln, Imbisswagen, Anhalter ---- */
+const PFAND={n:0,taken:new Set()},HIT_M=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+function pickPfand(key,T){if(PFAND.n>=30){msg('♻️ Deine Taschen sind voll – erst am Pfandautomaten (am Shop) abgeben.',2.5);return;}
+  PFAND.taken.add(key);PFAND.n++;T.visible=false;click();msg(`♻️ Pfand eingesammelt (${PFAND.n} dabei). Abgeben am Pfandautomaten vor dem Shop.`,2.2);}
+function pfandAbgeben(){if(!PFAND.n){msg('♻️ Du hast keine Pfandflaschen dabei. Auf dem Platz liegt genug herum …',2.5);return;}
+  const n=PFAND.n;PFAND.n=0;save.points+=n;persist();AC&&tone(900,AC.currentTime,0.06,'square',0.05,sfx);toast(`♻️ ${n}× Pfand: +${n} Münzen`,'#2e7d32');
+  msg(pk(['♻️ Klonk, klonk, klonk … Bon gedruckt.','♻️ Der Automat schluckt alles. Fast alles.','♻️ „Leergut wird angenommen“ – und ausgezahlt!']),2.5);}
+const IMBISS=[['Currywurst mit Pommes',7],['Pommes rot-weiß',4],['Bratwurst im Brötchen',5]];
+function buyImbiss(S,f){if(restClosed(S)){msg('🌭 Rollladen unten – der Imbiss hat nachts zu.',2.5);return;}
+  if(save.points<f[1]){msg(`🧑‍🍳 „${say('imb','imb',4)}“ (${f[1]} Münzen nötig)`,2.5);return;}save.points-=f[1];persist();AC&&tone(1200,AC.currentTime,0.08,'square',0.05,sfx);
+  msg('🧑‍🍳 „'+say('imb','imb',[0,1,2])+'“ – '+f[0],2.2);setTimeout(()=>{if(Math.random()<0.5)msg('🧑‍🍳 „'+say('imb','imb',3)+'“',1.8);setTimeout(()=>eatFood(f),1600);},Math.max(2.3,voLastD+0.4)*1000);}
+const HITCH={on:false,from:null,pay:0,name:'',chatT:0,fastCd:0,taken:new Set()};
+const HITCH_N=['Jonas','Mia','Kalle','Svenja','Ole','Frieda','Günther','Ayla'];
+function hitchAt(S){return S!=null&&hash01(S*0.77+1.9)<0.5&&!HITCH.taken.has(S);}
+function hitchTake(S,G){if(NET.mode!=='drive'){msg('🧍 Mitnehmen kann nur, wer selbst fährt.',2.5);return;}if(HITCH.on){msg('🧍 Du hast schon jemanden dabei.',2);return;}
+  HITCH.on=true;HITCH.from=S;HITCH.name=HITCH_N[Math.floor(hash01(S*0.31)*HITCH_N.length)];HITCH.pay=30+Math.floor(hash01(S*0.53)*5)*10;HITCH.chatT=rnd(25,40);HITCH.taken.add(S);G.visible=false;
+  const ni=Math.floor(hash01(S*0.31)*HITCH_N.length);HITCH.vf=ni%2?'hf':'hm';/* Namen abwechselnd m/w → passende Stimme */
+  toast(`🧍 ${HITCH.name} fährt mit – ${HITCH.pay} Münzen am nächsten Rastplatz`,'#1b4fb8');msg(`🧍 ${HITCH.name}: „${say('hitch',HITCH.vf,[0,1])}“ (Auf dem nächsten Parkplatz anhalten)`,4);}
+function updateHitch(dt){if(!HITCH.on)return;if(NET.mode!=='drive'){HITCH.on=false;return;}const kmh=Math.abs(P.v)*3.6;
+  const R=restNear(P.s);if(!foot.on&&R!=null&&R!==HITCH.from&&R>HITCH.from&&P.x>27&&P.s-R>250&&P.s-R<570&&Math.abs(P.v)<1){
+    save.points+=HITCH.pay;persist();toast(`🧍 ${HITCH.name} steigt aus: +${HITCH.pay} Münzen`,'#2e7d32');msg(`🧍 ${HITCH.name}: „${say('hitch',HITCH.vf,[2,3,4])}“`,3.5);HITCH.on=false;return;}
+  HITCH.fastCd-=dt;if(kmh>200&&HITCH.fastCd<=0){HITCH.fastCd=25;msg(`🧍 ${HITCH.name}: „${say('hitch',HITCH.vf,[5,6,7])}“`,2.5);HITCH.pay=Math.max(10,HITCH.pay-5);}
+  HITCH.chatT-=dt;if(HITCH.chatT<=0){HITCH.chatT=rnd(35,60);msg(`🧍 ${HITCH.name}: „${say('hitch',HITCH.vf,POL.chase?[8,9]:[10,11,12,13,14,15])}“`,3);}}
 function useWC(){if(TK.gut==='df'){TK.gut=null;TK.gutT=0;msg('🚻 … Puh. Gerade noch rechtzeitig. Viel besser!',3);}else msg(pk(['🚻 Besetzt.','🚻 Kein Papier mehr. Lieber nicht.','🚻 Kurz frisch gemacht.']),2);}
-function updateTK(dt){
+function updateTK(dt){try{updateHitch(dt);if(AC&&!VO_PRE)voPreload();}catch(e){}
   if(TK.gut){TK.gutT-=dt;TK.nextT-=dt;if(TK.gutT<=0){msg(TK.gut==='df'?'🙂 Der Bauch hat sich beruhigt.':'🙂 Die Blähungen sind vorbei.',2.5);TK.gut=null;}
     else if(TK.nextT<=0){if(TK.gut==='bl'){TK.nextT=rnd(12,25);fartSnd();msg(pk(['💨 Pffrrrt…','💨 Oha. Fenster auf!','💨 Das war nicht der Auspuff.']),2);send({t:'crash',fart:1,car:carId(),n:save.name||'Jemand'});}
       else{TK.nextT=rnd(18,32);shake=Math.max(shake,0.35);msg('😖 Bauchkrämpfe! Schnell zum nächsten Rastplatz aufs WC!',3);if(NET.mode==='drive'&&!foot.on)P.steer=(P.steer||0)+rnd(-0.12,0.12);}}}
@@ -639,6 +710,10 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
     const sm=new THREE.MeshBasicMaterial({map:ct.tex}),sg=new THREE.Mesh(new THREE.PlaneGeometry(9,1.2),sm);sg.rotation.y=-Math.PI/2;sg.position.set(-4.75,3.4,0);G.add(sg);D.lit.push({m:sm,day:0xffffff,on:0x9a9a9a,off:0x222222,shop:true});
     for(let i=0;i<3;i++){const lm=new THREE.MeshBasicMaterial({color:0xfffbe8});bx(G,0.6,0.04,8,-2+i*2.5,3.93,0,lm);D.lit.push({m:lm,day:0xfffbe8,on:0xfffbe8,off:0x1c1c1c,shop:true});}
     G.traverse(o=>{if(o.isMesh)o.userData={label:()=>restClosed(S)?'🔒 Geschlossen – nachts zu':'🛒 Rasthof-Shop',fn:()=>msg(restClosed(S)?'🔒 „Geschlossen“ – drinnen ist alles dunkel.':'Rein durch die offene Tür – an der Kasse bezahlen.',2)};});
+    /* Pfandautomat außen neben der Tür */
+    {const pa=new THREE.Group();bx(pa,0.6,1.8,0.9,0,0.9,0,lam(0xe8e8e8));bx(pa,0.62,0.35,0.92,0,1.85,0,lam(0x2e7d32));bx(pa,0.05,0.3,0.3,-0.31,1.1,0,lam(0x111111));bx(pa,0.05,0.12,0.2,-0.31,0.7,0,lam(0x444444));
+      const st=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.3),new THREE.MeshBasicMaterial({map:signTex('♻ PFAND','#2e7d32','#fff')}));st.rotation.y=-Math.PI/2;st.position.set(-0.32,1.85,0);pa.add(st);
+      pa.position.set(-5.1,0,-3.3);G.add(pa);pa.traverse(o=>{if(o.isMesh)o.userData={label:()=>'♻️ Pfandautomat'+(PFAND.n?` – ${PFAND.n} Stück abgeben`:''),fn:()=>pfandAbgeben()};});}
     // Regale mit Essen (jedes Produkt anklickbar → in den Korb)
     // zwei Regale (kürzer, breiter Gang dazwischen und zur Kühltheke), Ware auf zwei Ebenen, beidseitig
     const shelf=inM(0x8a8f96),board=inM(0xb5bac0);[[-2.3,[0,1,3,2]],[-5.2,[5,6,2,7]]].forEach(([z,L])=>{bx(G,3.2,0.12,0.5,0.1,0.06,z,shelf);bx(G,3.2,1.5,0.06,0.1,0.75,z,shelf);bx(G,3.2,0.03,0.5,0.1,0.75,z,board);bx(G,3.2,0.03,0.5,0.1,1.5,z,board);
@@ -660,6 +735,26 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
     bx(G,0.02,1.2,6,-2.02,2.3,0,dirt);bx(G,0.02,0.5,6,-2.02,0.25,0,dirt);
     const m=blueSign(0.7,0.7,(c,W,H)=>{c.font=`bold ${H*0.6}px sans-serif`;c.fillText('🚻',W/2,H*0.55);});m.rotation.y=-Math.PI/2;m.position.set(-2.06,2.5,0);G.add(m);
     G.traverse(o=>{if(o.isMesh)o.userData={label:()=>TK.gut==='df'?'🚻 SCHNELL aufs Klo!':'🚻 WC',fn:()=>useWC()};});placeOnRoad(G,S+500,66,0);grp.add(G);addRestClick(k,grp,S+500,G);}
+  /* Imbisswagen (Klappe zur Platzseite, Speisekarte: drei anklickbare Tafeln) */
+  if(at(470)){const G=new THREE.Group(),wh=lam(0xf4f4f4),rd=lam(0xc62828),dk=lam(0x1a1a1a);
+    bx(G,2.3,2.4,5,0,1.6,0,wh);bx(G,2.32,0.35,5.02,0,0.55,0,rd);bx(G,2.32,0.12,5.02,0,2.85,0,rd);
+    bx(G,0.05,1.0,2.6,-1.16,1.9,0,dk);bx(G,0.6,0.06,2.8,-1.45,1.4,0,lam(0xb0b4b8));/* Klappe + Theke */
+    const aw=bx(G,1.2,0.05,3.0,-1.7,2.55,0,rd);aw.rotation.z=0.3;
+    for(const z of[-1.6,1.6])for(const x of[-0.9,0.9]){const w=new THREE.Mesh(CYL,dk);w.scale.set(0.38,0.25,0.38);w.rotation.x=Math.PI/2;w.rotation.z=Math.PI/2;w.position.set(x,0.38,z);G.add(w);}
+    bx(G,0.06,0.06,1.2,0,0.3,3.1,lam(0x555555));
+    const vd=makeWalker(0xffffff);vd.remove(vd.userData.tag);vd.position.set(0.1,0.6,0.3);vd.rotation.y=-Math.PI/2;G.add(vd);
+    const sg=blueSign(2.2,0.5,(c,W,H)=>{c.fillStyle='#c62828';c.fillRect(0,0,W,H);c.fillStyle='#fff';c.font=`bold ${H*0.6}px sans-serif`;c.fillText('IMBISS',W/2,H*0.55);});sg.rotation.y=-Math.PI/2;sg.position.set(-1.18,3.15,0);G.add(sg);
+    G.traverse(o=>{if(o.isMesh)o.userData={label:()=>restClosed(S)?'🌭 Imbiss – geschlossen':'🌭 Imbiss – Karte an der Seite anklicken',fn:()=>buyImbiss(S,IMBISS[0])};});
+    IMBISS.forEach((f,i)=>{const m=blueSign(0.7,0.45,(c,W,H)=>{c.fillStyle='#222';c.fillRect(0,0,W,H);c.fillStyle='#ffd23f';c.font=`bold ${H*0.2}px sans-serif`;
+        const ws=f[0].split(' ');c.fillText(ws.slice(0,2).join(' '),W/2,H*0.3);c.fillText(ws.slice(2).join(' '),W/2,H*0.55);c.fillStyle='#fff';c.font=`bold ${H*0.24}px sans-serif`;c.fillText(f[1]+' M',W/2,H*0.85);});
+      m.rotation.y=-Math.PI/2;m.position.set(-1.18,[2.05,1.5,1.75][i],[-1.95,-1.95,1.95][i]);
+      m.traverse(o=>{if(o.isMesh)o.userData={label:()=>`🌭 ${f[0]} – ${f[1]} Münzen`,fn:()=>buyImbiss(S,f)};});G.add(m);});
+    placeOnRoad(G,S+470,66,0);grp.add(G);addRestClick(k,grp,S+470,G);}
+  /* Anhalter mit Pappschild an der Shop-Ecke (nur an manchen Rastplätzen) */
+  if(at(345)&&hitchAt(S)&&!(HITCH.on&&HITCH.from===S)){const G=makeWalker([0x6a1b9a,0x2e7d32,0xef6c00,0x455a64][Math.floor(hash01(S*0.9)*4)]);try{G.remove(G.userData.tag);}catch(e){}
+    const card=new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.4),new THREE.MeshBasicMaterial({map:signTex('SÜDEN?','#c8a26a','#222'),side:THREE.DoubleSide}));card.position.set(0,1.2,-0.35);G.add(card);
+    G.traverse(o=>{if(o.isMesh)o.userData={label:()=>HITCH.on?'🧍 Anhalter':'🧍 Anhalter mitnehmen (bis zum nächsten Rastplatz)',fn:()=>hitchTake(S,G)};});
+    placeOnRoad(G,S+345,59.5,-Math.PI/2);grp.add(G);addRestClick(k,grp,S+345,G);}
   for(const u of[410,450])if(at(u)){const G=new THREE.Group(),wd=lam(0x8b5a2b);bx(G,0.8,0.08,2,0,0.75,0,wd);bx(G,0.35,0.06,2,-0.75,0.45,0,wd);bx(G,0.35,0.06,2,0.75,0.45,0,wd);bx(G,0.1,0.75,0.1,0,0.37,0.8,wd);bx(G,0.1,0.75,0.1,0,0.37,-0.8,wd);
     bx(G,0.5,0.8,0.5,-0.3,0.4,1.6,lam(0x2f5d3a));for(let i=0;i<3;i++)bx(G,0.35,0.3,0.35,-0.6+i*0.25,0.15+(i===1?0.7:0),1.95+(i%2)*0.2,lam(0x1a1a1a));// überquellender Mülleimer
     placeOnRoad(G,S+u,62,0);grp.add(G);}
@@ -671,8 +766,9 @@ function restChunk(grp,g,s0,s1,k){const S=restNear(s0+CH/2);if(S==null)return;co
   // Müll: Dosen, Flaschen, Papier, Tüten, Becher
   {const rr=mulberry(S*11+k*7),tm=[lam(0xb8b8b8),lam(0x2f7a3a),lam(0xf2f2f2),lam(0x8b6a3c),lam(0xd2231e)];
     for(let i=0;i<60;i++){const u=250+rr()*320,x=27+rr()*42,ty=Math.floor(rr()*5),ry=rr()*6.3;if(!at(u))continue;
-      if(x>SHOP_X-4.8&&x<SHOP_X+4.8&&Math.abs(u-SHOP_U)<8.3)continue;const T=new THREE.Group();
-      if(ty<2){const m=new THREE.Mesh(ty?BOT_G:CAN_G,tm[ty]);m.rotation.z=Math.PI/2;m.position.y=0.035;T.add(m);}
+      if(x>SHOP_X-4.8&&x<SHOP_X+4.8&&Math.abs(u-SHOP_U)<8.3)continue;const T=new THREE.Group(),pk2=S+'_'+i;
+      if(ty<2){if(PFAND.taken.has(pk2))continue;const m=new THREE.Mesh(ty?BOT_G:CAN_G,tm[ty]);m.rotation.z=Math.PI/2;m.position.y=0.035;T.add(m);
+        const hb=bx(T,0.4,0.3,0.4,0,0.15,0,HIT_M);T.traverse(o=>{if(o.isMesh)o.userData={label:()=>'♻️ Pfand'+(ty?'flasche':'dose')+' aufheben',fn:()=>pickPfand(pk2,T)};});placeOnRoad(T,S+u,x,ry);grp.add(T);addRestClick(k,grp,S+u,T);continue;}
       else if(ty===2)bx(T,0.22,0.01,0.3,0,0.006,0,tm[2]);else if(ty===3)bx(T,0.3,0.2,0.25,0,0.1,0,tm[3]);else bx(T,0.08,0.1,0.08,0,0.05,0,tm[4]);
       placeOnRoad(T,S+u,x,ry);grp.add(T);}}
   // Bäume zwischen Autobahn und Platz sowie dahinter
@@ -1623,7 +1719,7 @@ function vehAI(v,dt){
   if(v.wreck){v.v=0;v.brk=false;v.bl=2;v.wT=(v.wT||0)+dt;if(v.wT>5){v.lane=3;v.x+=(7.6-v.x)*Math.min(1,dt*0.6);}if(v.wT>45&&Math.abs(v.s-P.s)>150)spawn(v);return;}let gap=1e9,lv=0,isP=false;
   /* auch wer gerade in meine Spur wechselt (Spur schon gesetzt, steht aber noch seitlich versetzt), zählt als Vordermann – sonst Auffahrunfälle beim Einfädeln */
   const see=(o,w,len,p)=>{if(o===v||o.s<=v.s||(!(v.cd&&o.cd)&&Math.abs(o.x-v.x)>=(w+v.w)/2+0.3&&!(o.lane===v.lane&&Math.abs(o.x-laneX(v.lane))<3.5)))return;const d=o.s-v.s-(len+v.len)/2;if(d<gap){gap=d;lv=o.v;isP=p;}};
-  if(!(v.ghost>0)){for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const o of POL.cars)see(o,o.w,o.len,false);if(POL.rb)for(const o of POL.rb.cars)see(o,o.w,o.len,false);for(const o of OBST)see(o,o.w,o.len,false);}for(const d of drivers)see(d,1.85,d===P?4.6:10,d===P);
+  if(!(v.ghost>0)){for(const o of traffic)if(o.active)see(o,o.w,o.len,false);for(const o of localVeh)see(o,o.w,o.len,false);for(const o of POL.cars)see(o,o.w,o.len,false);if(POL.rb)for(const o of POL.rb.cars)see(o,o.w,o.len,false);if(POL.sp)see(POL.sp.car,1.85,4.6,false);for(const o of OBST)see(o,o.w,o.len,false);}for(const d of drivers)see(d,1.85,d===P?4.6:10,d===P);
   let target=v.vt;
   if(v.tail&&isP&&gap<200)target=P.v+clamp((gap-7)*0.7,-12,25);
   else{const safe=v.v*1.1+6;if(gap<safe)target=Math.min(target,lv-(safe-gap)*0.3);}
@@ -1706,8 +1802,10 @@ function polMake(s,x,v,chase){const m=makePolice(),L=polLights[polLights.length-
   const c={type:'car',s,x,v,vt:v,len:4.6,w:1.85,active:true,mesh:m,cop:1,chase:!!chase,lights:L,yaw:0,brk:false};placeOnRoad(m,s,x,0);POL.cars.push(c);return c;}
 function polDrop(c){POL.grp&&POL.grp.remove(c.mesh);const i=POL.cars.indexOf(c);if(i>=0)POL.cars.splice(i,1);}
 function polRbDrop(){if(!POL.rb)return;for(const c of POL.rb.cars)POL.grp.remove(c.mesh);POL.rb=null;}
-function polReset(){for(const c of POL.cars.slice())polDrop(c);polRbDrop();Object.assign(POL,{stars:0,chase:false,lvlT:0,stopT:0,ctrlT:-1,graceT:0,spawnT:20});polHud();}
-function polStart(c,kmh){POL.chase=true;POL.stars=1;POL.lvlT=0;POL.stopT=0;POL.ctrlT=-1;POL.maxKmh=kmh;c.chase=true;c.lights.off=false;
+function polReset(){for(const c of POL.cars.slice())polDrop(c);polRbDrop();polSpDrop();POL.spT=0;Object.assign(POL,{stars:0,chase:false,lvlT:0,stopT:0,ctrlT:-1,graceT:0,spawnT:20});polHud();}
+/* jede Streife/Kontrolle hat ihren eigenen Beamten (eine von 3 Stimmen) */
+function polVoice(){return 'cop'+(1+Math.floor(Math.random()*3));}
+function polStart(c,kmh){POL.cop=polVoice();POL.megT=4;POL.chase=true;POL.stars=1;POL.lvlT=0;POL.stopT=0;POL.ctrlT=-1;POL.maxKmh=kmh;c.chase=true;c.lights.off=false;
   toast(POL.mode?'🚨 Police Chase – ★':'🚨 Polizei! '+kmh+' km/h bei erlaubten 130 – rechts ranfahren und anhalten!','#1b4fb8');msg('🚨 Blaulicht hinter dir: Blinker rechts, auf den Standstreifen und anhalten. Wer flieht, bekommt mehr Polizei.',5);}
 /* Abgehängt: 15 s lang kein Verfolger näher als 300 m */
 function polEscape(){const st=POL.stars,rw=POL.mode?100*st:0;if(rw){save.points+=rw;persist();}toast('😎 Entkommen!'+(rw?' +'+rw+' Münzen':''),'#1e7a3a');
@@ -1715,14 +1813,30 @@ function polEscape(){const st=POL.stars,rw=POL.mode?100*st:0;if(rw){save.points+
 function polEnd(){POL.chase=false;POL.stars=0;POL.ctrlT=-1;POL.stopT=0;POL.lvlT=0;POL.lostT=0;POL.graceT=POL.mode?20:45;for(const c of POL.cars){c.chase=false;c.leave=1;c.lights.off=true;c.vt=rnd(120,135)/3.6;}polHud();}
 function polFine(){const ex=Math.max(0,POL.maxKmh-POL_LIM),base=ex<=30?35:ex<=40?50:Math.round(50+(ex-40)*1.5),fine=Math.round(base*(1+0.6*(POL.stars-1)))+40*(POL.stars-1);
   save.points=Math.max(0,save.points-fine);persist();toast('👮 Bußgeld: −'+fine+' Münzen','#1b4fb8');
-  msg(`👮 „Allgemeine Verkehrskontrolle. Sie hatten ${POL.maxKmh} km/h drauf, erlaubt sind 130.“ – ${fine} Münzen Bußgeld`+(POL.stars>1?' (mit Zuschlag, weil du erst nicht angehalten hast)':'')+'. Gute Fahrt!',5);polEnd();}
+  const vf=POL.cop||'cop1',t1=say('cop',vf,POL.stars>1?[6,7]:[3,4,5]),d1=voLastD;
+  msg(`👮 „${t1}“ – ${POL.maxKmh} km/h bei erlaubten 130: ${fine} Münzen Bußgeld`+(POL.stars>1?' (mit Zuschlag, weil du erst nicht angehalten hast)':'')+'.',5);
+  setTimeout(()=>{try{msg('👮 „'+say('cop',vf,[8,9,10])+'“',3);}catch(e){}},(d1+0.5)*1000);polEnd();}
 function polArrest(){const fine=250+150*POL.stars;save.points=Math.max(0,save.points-fine);persist();if(AC){const n=AC.currentTime;tone(220,n,0.4,'square',0.06,sfx);tone(165,n+0.4,0.6,'square',0.06,sfx);}
-  toast('🚔 FESTGENOMMEN! −'+fine+' Münzen','#b71c1c');msg(`🚔 Festnahme nach Verfolgungsjagd (${POL.stars} ★): ${fine} Münzen Strafe. Die Sperre wird gleich aufgehoben.`,6);
+  toast('🚔 FESTGENOMMEN! −'+fine+' Münzen','#b71c1c');const ta=say('cop',POL.cop||polVoice(),[11,12,13]);msg(`👮 „${ta}“ 🚔 Festnahme nach Verfolgungsjagd (${POL.stars} ★): ${fine} Münzen Strafe. Die Sperre wird gleich aufgehoben.`,6);
   if(POL.rb)POL.rb.clearT=6;polEnd();}
-/* Straßensperre: Streifenwagen quer über alle Spuren + Standstreifen, ca. 700 m voraus; Verkehr davor wird weggeräumt */
-function polRoadblock(){if(POL.rb)return;const s=P.s+Math.max(600,P.v*14),cars=[];
-  [[-3.6,1.15],[0,-1.15],[3.6,1.15],[7.1,-1.15]].forEach(([x,yw])=>{const m=makePolice(),L=polLights[polLights.length-1];L.off=false;polGrp().add(m);placeOnRoad(m,s,x,yw);cars.push({type:'car',s,x,v:0,len:2.9,w:4.2,active:true,mesh:m,cop:1,rbc:1});});
-  POL.rb={s,cars,clearT:-1};msg('🚧 Funk: „Straßensperre in '+Math.round(s-P.s)+' m eingerichtet!“ – Anhalten ist jetzt die bessere Idee.',4);}
+/* Nagelgurt-Station (ab 2 ★): Spikes über 2 von 3 Spuren, Streifenwagen steht auf dem Standstreifen */
+function polSpDrop(){if(!POL.sp)return;POL.grp.remove(POL.sp.g);POL.grp.remove(POL.sp.car.mesh);POL.sp=null;}
+function polSpike(){if(POL.sp||POL.rb)return;const s=P.s+Math.max(500,P.v*12),free=Math.floor(Math.random()*3),lanes=[0,1,2].filter(l=>l!==free),g=new THREE.Group();
+  for(const l of lanes){bx(g,3.4,0.04,0.45,LANE_X[l],0.03,0,lam(0x222222));bx(g,3.4,0.02,0.08,LANE_X[l],0.06,-0.2,lam(0xd8c000));
+    for(let i=0;i<16;i++){const c=bx(g,0.04,0.12,0.04,LANE_X[l]-1.6+i*0.21,0.09,0.05,lam(0xb0b4b8));c.rotation.z=0.4;}}
+  g.position.set(0,0,0);placeOnRoad(g,s,0,0);polGrp().add(g);
+  const m=makePolice(),L=polLights[polLights.length-1];L.off=false;polGrp().add(m);placeOnRoad(m,s-8,7.6,0);
+  POL.sp={s,lanes,g,car:{type:'car',s:s-8,x:7.6,v:0,len:4.6,w:1.85,active:true,mesh:m,cop:1,rbc:1},ps:P.s,hit:false};
+  msg('📻 Funk: „Nagelgurt '+Math.round(s-P.s)+' m voraus auf '+(free===0?'Mitte und rechts':free===1?'links und rechts':'links und Mitte')+'!“',4);}
+function updateSpike(){const sp=POL.sp;if(!sp)return;
+  if(SIMT())for(const v of traffic)if(v.active&&v.s>sp.s-160&&v.s<sp.s+10&&sp.lanes.includes(v.lane)){v.active=false;if(v.mesh)v.mesh.visible=false;}
+  if(!sp.hit&&sp.ps<sp.s&&P.s>=sp.s&&sp.lanes.some(l=>Math.abs(P.x-LANE_X[l])<1.9)){sp.hit=true;cAct('flat',1+Math.floor(Math.random()*4));shake=Math.max(shake,0.5);
+    if(AC)noise(AC.currentTime,0.5,0.3,500,sfx);toast('💥 Nagelgurt! Reifen zerstochen','#b71c1c');msg('💥 Du bist über den Nagelgurt gefahren – ein Reifen ist platt. Weit kommst du so nicht mehr …',4);}
+  sp.ps=P.s;if(P.s>sp.s+80||P.s<sp.s-2500||(!POL.chase&&Math.abs(P.s-sp.s)>250))polSpDrop();}
+/* Straßensperre: Streifenwagen quer über alle drei Spuren, Standstreifen bleibt frei (Lücke!), ca. 700 m voraus; Verkehr davor wird weggeräumt */
+function polRoadblock(){if(POL.rb)return;polSpDrop();const s=P.s+Math.max(600,P.v*14),cars=[];
+  [[-3.6,1.15],[0,-1.15],[3.6,1.15]].forEach(([x,yw])=>{const m=makePolice(),L=polLights[polLights.length-1];L.off=false;polGrp().add(m);placeOnRoad(m,s,x,yw);cars.push({type:'car',s,x,v:0,len:2.9,w:4.2,active:true,mesh:m,cop:1,rbc:1});});
+  POL.rb={s,cars,clearT:-1};msg('🚧 Funk: „Straßensperre in '+Math.round(s-P.s)+' m eingerichtet!“ – nur der Standstreifen ist noch frei …',4);}
 function polSiren(dt,d){POL.sirenT-=dt;if(POL.sirenT>0||!AC||d>260)return;POL.sirenT=0.62;POL.sirenHi=!POL.sirenHi;tone(POL.sirenHi?622:466,AC.currentTime,0.6,'triangle',0.05*(1-d/260),sfx);}
 function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
   if(!me){if(POL.cars.length||POL.rb)polReset();return;}
@@ -1769,12 +1883,21 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
     /* Anhalten → Kontrolle (bis 2 ★) bzw. Festnahme (ab 3 ★) */
     if(Math.abs(P.v)<0.6)POL.stopT+=dt;else if(Math.abs(P.v)>2||POL.ctrlT<0){POL.stopT=0;if(POL.ctrlT>=0){POL.ctrlT=-1;POL.stars=Math.min(5,POL.stars+1);POL.lvlT=0;msg('🚨 Du bist aus der Kontrolle geflüchtet! Jetzt wird es teuer.',3.5);}}
     if(rb&&rb.clearT<0&&P.s>rb.s-30&&Math.abs(P.v)<4){polArrest();polHud();return;}
-    if(POL.stopT>1.5&&dn<50&&POL.ctrlT<0){if(POL.stars>=3){polArrest();polHud();return;}POL.ctrlT=0;msg('👮 Der Beamte kommt zu deinem Fenster… nicht wegfahren.',3);}
+    if(POL.stopT>1.5&&dn<50&&POL.ctrlT<0){if(POL.stars>=3){polArrest();polHud();return;}POL.ctrlT=0;
+      setTimeout(()=>{try{if(POL.ctrlT>=0)msg('👮 „'+say('cop',POL.cop,[0,1,2])+'“ (nicht wegfahren)',3.5);}catch(e){}},900);msg('👮 Der Beamte kommt zu deinem Fenster…',2);}
+    /* Lautsprecher während der Verfolgung */
+    POL.megT=(POL.megT??6)-dt;if(POL.megT<=0&&dn<90&&POL.ctrlT<0&&Math.abs(P.v)>3){POL.megT=rnd(14,22);msg('📢 „'+say('cop',POL.cop,[14,15])+'“',2.5);}
     if(POL.ctrlT>=0){POL.ctrlT+=dt;if(POL.ctrlT>3.5){polFine();polHud();return;}}
     /* Flucht: alle 25 s ein Stern mehr, je Stern ein Wagen mehr, ab 3 ★ Straßensperre */
     if(Math.abs(P.v)>3){POL.lvlT+=dt;if(POL.lvlT>25&&POL.stars<5){POL.lvlT=0;POL.stars++;polMake(P.s-280,LANE_X[1],P.v,true);toast('🚨 '+'★'.repeat(POL.stars)+' – Verstärkung ist unterwegs!','#b71c1c');if(POL.stars>=3)polRoadblock();}}
-    if(POL.stars>=3&&!POL.rb)polRoadblock();}
-  polHud();}
+    if(POL.stars>=3&&!POL.rb)polRoadblock();
+    POL.spT=(POL.spT||0)-dt;if(POL.stars===2&&!POL.sp&&!POL.rb&&POL.spT<=0){POL.spT=40;polSpike();}}
+  /* Verfolger: STOPP/POLIZEI-Anzeige an, ab und zu Lichthupe + Hupe, wenn dicht hinter dir */
+  for(const c of POL.cars){if(c.lights)c.lights.stopOn=!!c.chase&&POL.ctrlT<0;if(!c.chase)continue;const d=P.s-c.s;
+    c.flT=(c.flT??rnd(3,6))-dt;if(c.flT<=0&&d>4&&d<70&&Math.abs(P.v)>3){c.flT=rnd(5,10);c.flash=0.9;
+      if(AC&&Math.random()<0.6){const n=AC.currentTime,vol=0.08*(1-d/90);tone(330,n,0.35,'square',vol,sfx);tone(415,n,0.35,'square',vol,sfx);if(Math.random()<0.5){tone(330,n+0.45,0.25,'square',vol,sfx);tone(415,n+0.45,0.25,'square',vol,sfx);}}}
+    if(c.flash>0){c.flash-=dt;const e=0.9-c.flash;try{setFlash(c.mesh,c.flash>0&&(e<0.15||(e>0.3&&e<0.45)||(e>0.6&&e<0.75)),5);}catch(er){}}}
+  updateSpike();polHud();}
 // ---- Drängler mit Lichthupe (lokal für den jeweiligen Fahrer) ----
 const TG={v:null,state:'',t:0,n:0,honkT:0,rollT:0,wasLeft:false,outT:0};
 const playerLane=()=>P.x<-1.875?0:P.x<1.875?1:2;
@@ -1845,7 +1968,7 @@ function collide(){
   const[XL,XR]=sideBounds(P.s,P.x,P.w/2);// am Rastplatz darf man über Aus-/Auffahrt raus
   const fz=freeZone();if(fz&&(P.x<XL||P.x>XR)){P.x=clamp(P.x,XL,XR);if(Math.abs(P.v)>1&&AC)tone(80,AC.currentTime,0.12,'square',0.08,sfx);P.v*=0.3;}
   else if(P.x<XL||P.x>XR){const imp=Math.abs(P.v*Math.sin(P.yaw))*3.6*2+3;P.x=clamp(P.x,XL,XR);P.yaw=-P.yaw*0.3;P.v=Math.max(P.alive?VMIN:0,P.v*(1-Math.min(0.5,imp/300)));crash(imp,false,true);}
-  const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns,...POL.cars,...(POL.rb?POL.rb.cars:[])],rem=new Set(NET.remotes.values());
+  const obs=[...traffic,...localVeh,...NET.remotes.values(),...breakdowns,...POL.cars,...(POL.rb?POL.rb.cars:[]),...(POL.sp?[POL.sp.car]:[])],rem=new Set(NET.remotes.values());
   const ghost=performance.now()<(P.ghostT||0);
   /* Kollisionsbox = sichtbare Karosserie: dreht um die Hinterachse wie das Modell (Transporter 7 m lang, Mitte 0,55 m hinter dem Ursprung) */
   const VB=(()=>{const van=!!(exterior&&exterior.userData.van),Lp=van?2.6:1.35,zc=van?0.55:0,c=Math.cos(P.yaw),sn=Math.sin(P.yaw),hl=(van?5.95:P.len)/2,hw=P.w/2,rs=P.s+(c-1)*Lp,rx=P.x+sn*Lp;
@@ -2892,7 +3015,7 @@ function hvSay(t){toast(t,'#8a6d00');msg(t,3);send({t:'crash',hvsay:t,car:carId(
 function hvOff(){if(HV.on)send({t:'crash',hv:0,car:carId()});HV.on=false;if(HV.van)HV.van.visible=false;if(HV.man)HV.man.visible=false;}
 function startHelper(){if(HV.on||NET.mode!=='drive')return;const jobs=[];if(!CS.cool)jobs.push('cool');if(CS.rough>0)jobs.push('rough');if(CS.fuel<0.3)jobs.push('fuel');if(CS.flat)jobs.push('tire');jobs.push('check');// immer: versteckter System-Check (sieht aus wie Schrauben am Motor)
   if(!HV.van)HV.van=makeHelperVan();if(!HV.man)HV.man=makeHelperMan();
-  Object.assign(HV,{on:true,ph:'come',s:P.s-380,x:LANE_X[2],v:30,t:0,jobs,ji:0,ms:0,mx:0,myaw:0,walk:false,work:false,manOn:false,sendT:0,leak:Math.random()<0.15,honk:false});
+  Object.assign(HV,{on:true,ph:'come',s:P.s-380,x:LANE_X[2],v:30,t:0,jobs,ji:0,ms:0,mx:0,myaw:0,walk:false,work:false,manOn:false,sendT:0,moan:false,leak:Math.random()<0.15,honk:false});
   hvSay('📞 Die Pannenhilfe ist unterwegs – Warnblinker an und hinter der Leitplanke warten!');}
 // Mann läuft (genervt langsam) zu einem Punkt (s,x); true = angekommen
 function hvWalk(s,x,dt){const ds=s-HV.ms,dx=x-HV.mx,d=Math.hypot(ds,dx);HV.walk=d>0.08;if(!HV.walk)return true;const st=Math.min(d,1.15*dt);HV.ms+=ds/d*st;HV.mx+=dx/d*st;HV.myaw=Math.atan2(-dx,ds);return false;}
@@ -2906,13 +3029,15 @@ function updateHelper(dt){const t=performance.now()/1000;
     o.s+=(o.ts-o.s)*Math.min(1,dt*8);o.x+=(o.tx-o.x)*Math.min(1,dt*8);drawHelper(o,t);}
   if(!HV.on)return;if(NET.mode!=='drive'||P.over){hvOff();return;}HV.t+=dt;
   const gone=P.v>2.5&&['out','walk','work'].includes(HV.ph);
-  if(gone){HV.ph='back';HV.work=false;hvSay('🦺 „Ja dann eben nicht! Bezahlt is trotzdem.“');}
+  const kv=ids=>'🦺 „'+say('krawv','krawv',ids)+'“';/* Krawuttke vor Ort: Text + Stimme */
+  if(gone){HV.ph='back';HV.work=false;hvSay(kv(21));}
+  if(HV.ph==='work'&&!HV.moan&&HV.t>2.2){HV.moan=true;if(Math.random()<0.7)hvSay(kv([25,26,27,28,29]));}
   if(HV.ph==='come'){const tS=P.s-10.5,d=tS-HV.s;HV.v=d>0.25?clamp(d*0.45,1.2,30):0;HV.s+=Math.min(HV.v*dt,Math.max(0,d));if(d<45)HV.x+=(P.x-HV.x)*Math.min(1,dt*1.3);
     if(d<1.2&&Math.abs(P.x-HV.x)<0.4){HV.ph='out';HV.t=0;HV.v=0;AC&&tone(220,AC.currentTime,0.25,'square',0.05,sfx);}}
   else if(HV.ph==='out'){if(HV.t>1.3){HV.manOn=true;HV.ms=HV.s+1.0;HV.mx=HV.x+1.3;HV.ph='walk';HV.t=0;
-      hvSay('🦺 „'+pk(['Mann, mann, mann…','Mitten auf der Autobahn. Natürlich.','Mein Feierabendbier wird warm…','Jedes Mal das Gleiche mit euch.'])+'“');}}
-  else if(HV.ph==='walk'){const j=HV.jobs[HV.ji];if(!j){hvSay('🦺 „Da is doch gar nix kaputt?! Na egal, bezahlt is bezahlt. Tschüss.“');HV.ph='back';}
-    else{const[s,x,yaw]=hvJobSpot(j);if(hvGo(s,x,dt)){HV.myaw=yaw;HV.ph='work';HV.t=0;HV.work=true;HV.k=0;
+      hvSay(kv([0,1,2,3]));}}
+  else if(HV.ph==='walk'){const j=HV.jobs[HV.ji];if(!j){hvSay(kv(4));HV.ph='back';}
+    else{const[s,x,yaw]=hvJobSpot(j);if(hvGo(s,x,dt)){HV.myaw=yaw;HV.ph='work';HV.t=0;HV.work=true;HV.k=0;if(HV.ji===0&&j!=='tire'&&j!=='fuel'&&Math.random()<0.6)hvSay(kv([22,23,24]));
       if(j==='fuel'){cAct('cap',1);cAct('scr',1);}else if(j!=='tire')cAct('hood',1);}}}
   else if(HV.ph==='work'){const j=HV.jobs[HV.ji];
     if(j==='rough'){if(HV.t>1+HV.k&&CS.rough>0&&HV.k<5){HV.k++;cAct('hit');shake=Math.max(shake,0.15);if(AC)tone(900,AC.currentTime,0.08,'square',0.09,sfx);}}
@@ -2920,13 +3045,13 @@ function updateHelper(dt){const t=performance.now()/1000;
     if(j==='tire'&&HV.t>0.8+HV.k*1.3&&HV.k<4){HV.k++;if(AC){const n=AC.currentTime;tone(620,n,0.45,'sawtooth',0.035,sfx);tone(700,n+0.05,0.35,'sawtooth',0.025,sfx);}}
     if(j==='fuel'&&HV.t>0.5&&!HV.k){HV.k=1;AC&&noise(AC.currentTime,3,0.12,700,sfx);}
     const done=j==='rough'?(CS.rough<=0&&HV.t>1.5)||HV.t>7:j==='check'?HV.t>5.5:j==='tire'?HV.t>6.5:HV.t>4.2;
-    if(done){HV.work=false;if(j==='check'){const f=sysFix();cAct('hood',0);if(!f.length&&HV.jobs.length===1){const g=['Ich fahr hier 30 Kilometer raus – und die Karre is GAR NICH kaputt?!','Sach mal, willste mich verarschen? Die läuft doch einwandfrei!','Toll. Ganz toll. Nix kaputt. Und ich hab Feierabend verschoben.'];hvSay('🦺😤 \u201E'+g[Math.floor(Math.random()*g.length)]+'\u201C Die Anfahrt zahlste trotzdem!');AC&&tone(140,AC.currentTime,0.35,'sawtooth',0.05,sfx);}else hvSay(f.length?'🦺 „*Ratsch ratsch* – da war was locker. Jetzt läuft die Kiste wieder.“':'🦺 „Motor durchgecheckt. Alles fest. Läuft.“');}
-      else if(j==='cool'){cAct('fill');cAct('hood',0);hvSay('🦺 „So, Kühlwasser is drin. Nächstes Mal selber gucken!“');}
-      else if(j==='tire'){cAct('flat',0);hvSay('🦺 „Reifen geflickt. Und nich wieder über jeden Nagel brettern!“');}
-      else if(j==='rough'){cAct('hood',0);hvSay('🦺 „*KLONK* – läuft wieder. Fachmann eben.“');}
-      else{cAct('refuel');if(!HV.leak)cAct('scr',0);cAct('cap',0);hvSay('🦺 „Sprit is drin. Tank voll.“');}// 15 %: Tankverschluss vergessen (läuft später aus)
+    if(done){HV.work=false;if(j==='check'){const f=sysFix();cAct('hood',0);if(!f.length&&HV.jobs.length===1){const g=['Ich fahr hier 30 Kilometer raus – und die Karre is GAR NICH kaputt?!','Sach mal, willste mich verarschen? Die läuft doch einwandfrei!','Toll. Ganz toll. Nix kaputt. Und ich hab Feierabend verschoben.'];hvSay('🦺😤 \u201E'+say('krawv','krawv',[5,6,7])+'\u201C Die Anfahrt zahlste trotzdem!');AC&&tone(140,AC.currentTime,0.35,'sawtooth',0.05,sfx);}else hvSay(kv(f.length?8:9));}
+      else if(j==='cool'){cAct('fill');cAct('hood',0);hvSay(kv([10,11]));}
+      else if(j==='tire'){cAct('flat',0);hvSay(kv([12,13]));}
+      else if(j==='rough'){cAct('hood',0);hvSay(kv([14,15]));}
+      else{cAct('refuel');if(!HV.leak)cAct('scr',0);cAct('cap',0);hvSay(kv([16,17]));}// 15 %: Tankverschluss vergessen (läuft später aus)
       HV.ji++;HV.ph=HV.ji<HV.jobs.length?'walk':'back';HV.t=0;}}
-  else if(HV.ph==='back'){HV.work=false;if(hvGo(HV.s+1.0,HV.x+1.3,dt)){HV.manOn=false;HV.ph='wait';HV.t=0;if(!gone)hvSay('🦺 „Gute Fahrt. Und ruft mich nich wieder an.“');}}
+  else if(HV.ph==='back'){HV.work=false;if(hvGo(HV.s+1.0,HV.x+1.3,dt)){HV.manOn=false;HV.ph='wait';HV.t=0;if(!gone)hvSay(kv([18,19,20]));}}
   else if(HV.ph==='wait'){if(HV.t>1.5){HV.ph='leave';HV.t=0;HV.lx=P.x<-1.8?P.x+3.75:P.x-3.75;}}
   else if(HV.ph==='leave'){HV.v=Math.min(30,HV.v+4*dt);HV.s+=HV.v*dt;HV.x+=clamp(HV.lx-HV.x,-dt*1.5,dt*1.5);
     if(!HV.honk&&HV.s>P.s){HV.honk=true;if(AC){tone(300,AC.currentTime,0.3,'square',0.07,sfx);tone(380,AC.currentTime,0.3,'square',0.07,sfx);}}if(HV.s>P.s+450){hvOff();return;}}
@@ -2949,7 +3074,7 @@ function padTap(x,y){if(y<52&&x>PHW/2){PH.pad=false;return;}
 function dialNum(){const n=PH.num.replace(/\D/g,'');if(!n)return;if(PH.call){phNote('Erst den laufenden Anruf beenden.');return;}
   PH.pad=false;PH.npc={who:n==='123'?'panne':n==='321676900'?'hot':'none',num:PH.num.trim(),log:[],opts:[],t:0,t0:performance.now(),st:'ring',ringT:0,name:''};
   if(n==='123'){if(save.points<10){npcEnd('Guthaben zu gering – der Anruf kostet 10 Münzen.');return;}save.points-=10;persist();toast('📞 Anruf Pannenhilfe: −10 Münzen','#555');}}
-function npcSay(t){if(!PH.npc)return;PH.npc.log.push({n:PH.npc.name,t});AC&&tone(1500,AC.currentTime,0.05,'sine',0.06,sfx);}
+function npcSay(t){if(!PH.npc)return;PH.npc.log.push({n:PH.npc.name,t});AC&&tone(1500,AC.currentTime,0.05,'sine',0.06,sfx);try{voPhone=true;voByText('kraw','kraw',t);}catch(e){}voPhone=false;}
 function npcOpts(a){if(PH.npc)PH.npc.opts=a;}
 function npcEnd(t){const N=PH.npc;if(!N)return;if(t)N.log.push({n:'',t});N.opts=[];N.st='end';N.endT=3.5;}
 function npcAnswer(i){const N=PH.npc,o=N&&N.opts[i];if(!o)return;N.log.push({n:'Du',t:o[0]});N.opts=[];setTimeout(()=>{if(PH.npc===N)o[1]();},900);}
@@ -2974,7 +3099,7 @@ const PANNE={start(){if(PANNE_MEM&&performance.now()-PANNE_MEM<1200000){PANNE.ag
   again(){npcSay('Krawuttke. … Moment mal. Haste vorhin schon mal angerufen?');
     npcOpts([['Ja, wegen der Panne.',()=>{npcSay('Und? Biste jetzt am Rastplatz?');npcOpts([['Ja, ich bin da.',()=>{if(atRest()){PANNE_MEM=0;npcSay('Na endlich. Dann komm ich halt.');setTimeout(()=>PANNE.price(150),1200);}else{npcSay('Lüg mich nich an – mein GPS sagt, du bist nich am Rastplatz.');npcEnd('Aufgelegt.');}}],['Nein, noch nicht.',()=>{npcSay('Dann ruf an, wenn du da bist.');npcEnd('Aufgelegt.');}]]);}],
       ['Nein, das war jemand anders.',()=>{PANNE_MEM=0;PANNE.first();}]]);},
-  first(){npcSay(pk(['Krawuttke, Pannendienst. Was is?','Jaaa? Pannendienst. Mach’s kurz.','Pannenhilfe… *gähn* … was gibt’s?']));
+  first(){npcSay(pk(['Krawuttke, Pannendienst. Was is?','Jaaa? Pannendienst. Mach’s kurz.','Pannenhilfe… *gähn* … was gibt’s?','Pannendienst Krawuttke. Wer stört?','Ja, hallo, Pannendienst. Was’n los?']));
     npcOpts([['Ich hab eine Panne!',()=>PANNE.where()],['Ich steh schon auf dem Rastplatz, mein Auto geht nicht.',()=>{if(atRest()){npcSay('Na wenigstens nich auf der Autobahn. Ich komm.');setTimeout(()=>PANNE.price(150),1200);}else{npcSay('Rastplatz? Laut GPS biste nich am Rastplatz. Ruf an, wenn du da bist.');npcEnd('Aufgelegt.');}}],['Äh … falsch verbunden.',()=>{npcSay('Na super. Und dafür geh ich ran.');npcEnd('Aufgelegt.');}]]);},
   where(){npcSay('Schaffste’s bis zum nächsten Rastplatz? Da treffen wir uns, da gibt’s auch Kaffee.');
     npcOpts([['Nein, ich steh mitten auf der Autobahn!',()=>PANNE.beg()],['Klar, ich roll zum Rastplatz.',()=>{PANNE_MEM=performance.now();npcSay('Siehste. Geht doch. Ruf an, wenn du da bist. Oder auch nich.');npcEnd('Aufgelegt.');}],
