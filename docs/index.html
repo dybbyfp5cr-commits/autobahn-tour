@@ -1830,8 +1830,8 @@ function vehAI(v,dt){
   if(!v.tail)for(const c of blueCars()){const ds=c.s-v.s;if(ds>-4&&ds<45&&Math.abs(c.x-v.x)<6)target=Math.min(target,Math.max(0,c.v-1));
     if(ds<0&&ds>-80&&Math.abs(c.x-v.x)<2.4&&v.pend==null&&!cq&&!ob&&v.type!=='truck'&&v.lane<2&&laneSafe(v.lane+1,v)){v.pend=v.lane+1;v.bT=0.5;v.bdir=1;}}
   /* Heck-Warnleuchten an (Rundumleuchte + gekaufte Heckwarner): Wer dahinter in derselben Spur fährt, geht vom Gas, bremst und wechselt wenn möglich die Spur */
-  if(!v.tail&&!v.wreck)for(const d of drivers){if(!rwOn(d))continue;const ds=d.s-v.s;if(ds<=0||ds>420||Math.abs(d.x-v.x)>2.4)continue;
-    target=Math.min(target,Math.max((d.v||0)+1,6+ds*0.075));if(v.pend==null&&!cq&&v.type!=='truck'&&ds<250){const l=v.lane>0&&laneSafe(v.lane-1,v)?v.lane-1:v.lane<2&&laneSafe(v.lane+1,v)?v.lane+1:null;if(l!=null){v.pend=l;v.bT=0.8;v.bdir=l<v.lane?-1:1;}}}
+  if(!v.tail&&!v.wreck)for(const d of drivers){if(!rwOn(d))continue;const ds=d.s-v.s;if(ds<=0||ds>550||Math.abs(d.x-v.x)>2.4)continue;
+    target=Math.min(target,3+ds*0.045);/* kräftig: 300 m dahinter ~60 km/h, 100 m ~27 km/h */if(v.pend==null&&!cq&&v.type!=='truck'&&ds<250){const l=v.lane>0&&laneSafe(v.lane-1,v)?v.lane-1:v.lane<2&&laneSafe(v.lane+1,v)?v.lane+1:null;if(l!=null){v.pend=l;v.bT=0.8;v.bdir=l<v.lane?-1:1;}}}
   v.brk=target<v.v-0.6;
   // Spurwechsel mit Blinker (überholen links, danach wieder rechts einordnen)
   if(!v.tail&&v.type!=='truck'&&!ob&&!cq){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
