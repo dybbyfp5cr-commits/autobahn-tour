@@ -13,9 +13,9 @@ const srv = http.createServer((req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
   if (req.url.startsWith('/health')) { res.end('ok'); return; }
-  // NPC-Stimmen: nur /vo/<kurzer Name>.mp3 aus docs/vo (strenge Namensprüfung, kein Pfad-Trick möglich)
-  const vm = /^\/vo\/([a-z0-9]{2,8})\.mp3(\?.*)?$/.exec(req.url);
-  if (vm) { fs.readFile(path.join(__dirname, 'docs', 'vo', vm[1] + '.mp3'), (e, d) => {
+  // NPC-Stimmen und Geräusche: nur /vo|sfx/<kurzer Name>.mp3 aus docs/vo bzw. docs/sfx (strenge Namensprüfung, kein Pfad-Trick möglich)
+  const vm = /^\/(vo|sfx)\/([a-z0-9]{2,8})\.mp3(\?.*)?$/.exec(req.url);
+  if (vm) { fs.readFile(path.join(__dirname, 'docs', vm[1], vm[2] + '.mp3'), (e, d) => {
       if (e) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=86400' }); res.end(req.method === 'HEAD' ? undefined : d); }); return; }
   fs.readFile(INDEX, (e, d) => {
