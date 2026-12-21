@@ -2845,7 +2845,7 @@ function buildParts(variant,col){if(partsG)rig.remove(partsG);partsG=new THREE.G
     const l2=()=>hold==='tri2'?'2. Warndreieck zurücklegen':CS.tri2?'2. Warndreieck herausnehmen':'Leere Hülle – das 2. Warndreieck ist draußen';tck(p2,l2,()=>take('tri2'));tck(tri2T,l2,()=>take('tri2'));}
   /* Kofferraum-Inhalt unter die Klappe einpassen (höchste Teile ~0,38 m über dem Boden); Einkaufstüte kleiner, Tankdeckel (außen) bleibt */
   bagT.scale.setScalar(0.5);
-  if(variant!=='van'){const sT=Math.min(1,(top-0.04-FL)/0.38);if(sT<1){const tg=new THREE.Group();for(const o of G.children.slice(nT0))if(o.position.z>1.5&&o.position.z<2.4&&Math.abs(o.position.x)<0.86)tg.add(o);tg.scale.y=sT;tg.position.y=FL*(1-sT);G.add(tg);}}
+  if(variant!=='van'){const sT=Math.min(1,(top-0.04-FL)/0.45);/* höchster Stapel: 4 Pylonen ≈ 0,43 m */if(sT<1){const tg=new THREE.Group();for(const o of G.children.slice(nT0))if(o.position.z>1.5&&o.position.z<2.4&&Math.abs(o.position.x)<0.86)tg.add(o);tg.scale.y=sT;tg.position.y=FL*(1-sT);G.add(tg);}}
   /* nur der Transporter (Job): Ersatzrad an der linken Wand, offene Kiste mit Wagenheber und Akkuschrauber */
   let loose=null,vanTools=null;if(variant==='van'&&jobT){const tire=new THREE.Group();tire.position.set(-0.74,FL+0.33,2.6);G.add(tire);
     {const t=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.2,22),lam(0x1a1a1a));t.rotation.z=Math.PI/2;tire.add(t);const r=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.21,16),lam(0x9aa0a8));r.rotation.z=Math.PI/2;tire.add(r);}
