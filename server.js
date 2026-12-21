@@ -179,7 +179,7 @@ function makeWorld(cfg) {
       panicCd -= dt; if (panicCd <= 0) { panicCd = rnd(80, 160); const d = pick(D);
         const c = T.filter(v => v.active && !v.wreck && v.s - d.s > 60 && v.s - d.s < 150); if (c.length) { const v = pick(c); v.panicT = rnd(1.8, 3); v.panicMin = v.v * rnd(0.35, 0.55); } }
       OBST = roadObst();
-      for (const k of SK) for (let l = 0; l < 3; l++) if (l !== k.free) OBST.push({ s: k.s, x: LANE_X[l], v: 0, w: 3.4, len: 0.6 });
+      for (const k of SK) for (let l = 0; l < 3; l++) if (l !== k.free) { OBST.push({ s: k.s, x: LANE_X[l], v: 0, w: 3.4, len: 0.6 }); OBST.push({ s: k.s - 35, x: LANE_X[l], v: 0, w: 3.4, len: 0.6 }); } // 2. Marke 35 m davor: Spurwechsel ist vor dem Gurt fertig
       for (const v of T) { if (!v.active) { spawn(v); continue; } vehAI(v, dt);
         let near = 1e9; for (const d of D) near = Math.min(near, Math.abs(v.s - d.s) + (v.s < d.s && v.v < d.v ? 700 : 0)); if (near > 1150) spawn(v); }
       collide();
