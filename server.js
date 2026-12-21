@@ -99,7 +99,7 @@ function makeWorld(cfg) {
     const L = [];
     for (const d of D) { const c = d.cs; if (!c || typeof c !== 'object') continue;
       if (c.tri === 2 && fin(c.triS) && fin(c.triX)) L.push({ s: c.triS, x: c.triX, v: 0, w: 0.6, len: 0.5 });
-      if (Array.isArray(c.cp)) for (const k of c.cp.slice(0, 8)) if (Array.isArray(k) && fin(k[0]) && fin(k[1])) L.push({ s: k[0], x: k[1], v: 0, w: 0.5, len: 0.5 }); }
+      if (Array.isArray(c.cp)) for (const k of c.cp.slice(0, 8)) if (Array.isArray(k) && fin(k[0]) && fin(k[1])) L.push({ s: k[0], x: k[1], v: 0, w: k[3] === 'z' && !k[2] ? 1.7 : 0.5, len: 0.5 }); } // Bauzaun steht quer: 1,6 m breit
     const seen = new Set();
     for (const d of D) { const S = restNear(d.s + 400); if (!ctrlAt(S) || seen.has(S)) continue; seen.add(S);
       for (const [l, u0] of [[0, -240], [1, -120]]) for (let u = u0; u <= 105; u += 20) L.push({ s: S + u, x: LANE_X[l], v: 0, w: 0.6, len: 0.6 }); }
