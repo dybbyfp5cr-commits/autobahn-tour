@@ -1668,7 +1668,7 @@ function updateRemotes(dt){const now=performance.now();
     r.mesh.visible=!(NET.mode==='ride'&&NET.ride===id);placeOnRoad(r.mesh,r.s,r.x,r.yaw);setLights(r.mesh,!!r.br,r.bl);if(r.mesh.visible)updateRemoteParts(r,dt);}}
 function sendState(dt){if(!NET.online||NET.mode!=='drive')return;NET.sendT-=dt;if(NET.sendT>0)return;NET.sendT=1/15;
   send({t:'st',s:+P.s.toFixed(2),x:+P.x.toFixed(3),yaw:+P.yaw.toFixed(4),v:+P.v.toFixed(2),st:+P.steer.toFixed(2),al:P.alive?1:0,car:myCar(),n:save.name||'Fahrer',
-    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,pb:+PH.bat.toFixed(3),cb:cab,bt:P.belt?1:0,sm:smokeT>0?1:0});}
+    win:P.win.map(w=>+w.toFixed(2)),lock:P.childLock?1:0,heat:P.heat,ra:[radio.on?1:0,radio.st,+radio.vol.toFixed(2)],fl:P.flashT>0?1:0,br:P.brk?1:0,bl:P.blink,ac:P.acT,wp:WEA.mode,cs:CS,ft:foot.on?1:0,hb:P.hbLock||(keys.Space&&state==='play')?1:0,gl:gloveOpen?1:0,mr:+mirTw.toFixed(2),pp:PH.pw,pb:+PH.bat.toFixed(3),cb:cab,bt:P.belt?1:0,sm:smokeT>0?1:0,pc:polPC()});}
 function sendTraffic(dt){if(!NET.online||!SIMT()||NET.players.length<2)return;NET.trafT-=dt;if(NET.trafT>0)return;NET.trafT=0.1;
   send({t:'traffic',l:traffic.filter(v=>v.active).map(v=>[v.id,TYPES.indexOf(v.type),v.lane,+v.s.toFixed(1),+v.x.toFixed(2),+v.v.toFixed(2),v.col,VARIANTS.indexOf(v.variant),v.col2||0,v.bl||0,v.brk?1:0])});}
 function applyTraffic(l){const map=new Map(traffic.map(v=>[v.id,v])),seen=new Set();
@@ -1740,6 +1740,9 @@ function vehAI(v,dt){
   if(v.yieldCd>0)v.yieldCd-=dt;else for(const m of traffic){if(!m.active||m===v||m.zipL!==v.lane)continue;const d=m.s-v.s;if(d>-2&&d<45){target=Math.min(target,Math.max(0,m.v-1+(d-14)*0.5));break;}}
   if(v.yieldHold>0){v.yieldHold-=dt;target=0;}
   {const cl=ctrlLim(v);if(cl!=null)target=Math.min(target,cl);}
+  /* Blaulicht: niemand überholt den Einsatzwagen, wer vor ihm in der Spur fährt, macht nach rechts Platz */
+  if(!v.tail)for(const c of blueCars()){const ds=c.s-v.s;if(ds>-4&&ds<45&&Math.abs(c.x-v.x)<6)target=Math.min(target,Math.max(0,c.v-1));
+    if(ds<0&&ds>-80&&Math.abs(c.x-v.x)<2.4&&v.pend==null&&!cq&&!ob&&v.type!=='truck'&&v.lane<2&&laneSafe(v.lane+1,v)){v.pend=v.lane+1;v.bT=0.5;v.bdir=1;}}
   v.brk=target<v.v-0.6;
   // Spurwechsel mit Blinker (überholen links, danach wieder rechts einordnen)
   if(!v.tail&&v.type!=='truck'&&!ob&&!cq){v.lcCd=(v.lcCd??rnd(2,6))-dt;if(v.bT2>0)v.bT2-=dt;
@@ -1800,6 +1803,9 @@ function polHud(){let d=POL.hud;if(!d){d=document.createElement('div');d.style.c
 /* Streifenwagen: Blaulicht aus, bis er dich verfolgt */
 function polMake(s,x,v,chase){const m=makePolice(),L=polLights[polLights.length-1];L.off=!chase;polGrp().add(m);
   const c={type:'car',s,x,v,vt:v,len:4.6,w:1.85,active:true,mesh:m,cop:1,chase:!!chase,lights:L,yaw:0,brk:false};placeOnRoad(m,s,x,0);POL.cars.push(c);return c;}
+/* Polizeiautos für den Server-Verkehr: [s, x, v, Blaulicht an] (max. 5) */
+function polPC(){const a=POL.cars.slice(0,4).map(c=>[+c.s.toFixed(1),+c.x.toFixed(2),+clamp(c.v,0,110).toFixed(1),c.chase&&c.lights&&!c.lights.off?1:0]);if(POL.sp)a.push([+POL.sp.car.s.toFixed(1),7.6,0,1]);return a;}
+const blueCars=()=>POL.cars.filter(c=>c.chase&&c.lights&&!c.lights.off);
 function polDrop(c){POL.grp&&POL.grp.remove(c.mesh);const i=POL.cars.indexOf(c);if(i>=0)POL.cars.splice(i,1);}
 function polRbDrop(){if(!POL.rb)return;for(const c of POL.rb.cars)POL.grp.remove(c.mesh);POL.rb=null;}
 function polReset(){for(const c of POL.cars.slice())polDrop(c);polRbDrop();polSpDrop();POL.spT=0;Object.assign(POL,{stars:0,chase:false,lvlT:0,stopT:0,ctrlT:-1,graceT:0,spawnT:20});polHud();}
@@ -1820,15 +1826,28 @@ function polArrest(){const fine=250+150*POL.stars;save.points=Math.max(0,save.po
   toast('🚔 FESTGENOMMEN! −'+fine+' Münzen','#b71c1c');const ta=say('cop',POL.cop||polVoice(),[11,12,13]);msg(`👮 „${ta}“ 🚔 Festnahme nach Verfolgungsjagd (${POL.stars} ★): ${fine} Münzen Strafe. Die Sperre wird gleich aufgehoben.`,6);
   if(POL.rb)POL.rb.clearT=6;polEnd();}
 /* Nagelgurt-Station (ab 2 ★): Spikes über 2 von 3 Spuren, Streifenwagen steht auf dem Standstreifen */
-function polSpDrop(){if(!POL.sp)return;POL.grp.remove(POL.sp.g);POL.grp.remove(POL.sp.car.mesh);POL.sp=null;}
-function polSpike(){if(POL.sp||POL.rb)return;const s=P.s+Math.max(500,P.v*12),free=Math.floor(Math.random()*3),lanes=[0,1,2].filter(l=>l!==free),g=new THREE.Group();
-  for(const l of lanes){bx(g,3.4,0.04,0.45,LANE_X[l],0.03,0,lam(0x222222));bx(g,3.4,0.02,0.08,LANE_X[l],0.06,-0.2,lam(0xd8c000));
-    for(let i=0;i<16;i++){const c=bx(g,0.04,0.12,0.04,LANE_X[l]-1.6+i*0.21,0.09,0.05,lam(0xb0b4b8));c.rotation.z=0.4;}}
+function polSpDrop(){if(!POL.sp)return;POL.grp.remove(POL.sp.g);POL.grp.remove(POL.sp.car.mesh);POL.sp=null;spkHud(null);}
+/* Anzeige oben: Entfernung zum Nagelgurt + welche Spur frei ist */
+function spkHud(t){let e=document.getElementById('spkHud');if(!t){if(e)e.style.display='none';return;}
+  if(!e){e=document.createElement('div');e.id='spkHud';e.style.cssText='position:fixed;top:168px;left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;padding:6px 14px;border-radius:10px;background:rgba(20,20,20,.82);color:#ffd200;font:700 17px system-ui,sans-serif;border:2px solid #ffd200;text-align:center;white-space:nowrap';document.body.appendChild(e);}
+  e.style.display='block';e.innerHTML=t;}
+const SPK_NAME=['links','Mitte','rechts'];
+function polSpike(){if(POL.sp||POL.rb)return;const s=P.s+Math.max(450,P.v*11),free=Math.floor(Math.random()*3),lanes=[0,1,2].filter(l=>l!==free),g=new THREE.Group(),glows=[];
+  for(const l of lanes){bx(g,3.4,0.05,0.45,LANE_X[l],0.03,0,lam(0x222222));
+    /* gelb-schwarze Warnstreifen, gut sichtbar */for(let k=0;k<8;k++)bx(g,0.42,0.03,0.5,LANE_X[l]-1.5+k*0.43,0.07,0,lam(k%2?0x111111:0xffd200));
+    for(let i=0;i<16;i++){const c=bx(g,0.04,0.14,0.04,LANE_X[l]-1.6+i*0.21,0.12,0.05,lam(0xd0d4d8));c.rotation.z=0.4;}
+    /* gelbe Blinklichter an beiden Enden + Warnbaken 60 m davor */
+    for(const [dx,dz] of[[-1.85,0],[1.85,0],[-1.2,60],[1.2,60]]){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffb000,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));sp.position.set(LANE_X[l]+dx,0.5,dz);sp.scale.setScalar(dz?2.2:3);g.add(sp);glows.push(sp);
+      if(dz){bx(g,0.08,0.9,0.08,LANE_X[l]+dx,0.45,dz,lam(0xff6a00));bx(g,0.1,0.12,0.1,LANE_X[l]+dx,0.6,dz,lam(0xffffff));}}}
   g.position.set(0,0,0);placeOnRoad(g,s,0,0);polGrp().add(g);
   const m=makePolice(),L=polLights[polLights.length-1];L.off=false;polGrp().add(m);placeOnRoad(m,s-8,7.6,0);
-  POL.sp={s,lanes,g,car:{type:'car',s:s-8,x:7.6,v:0,len:4.6,w:1.85,active:true,mesh:m,cop:1,rbc:1},ps:P.s,hit:false};
-  msg('📻 Funk: „Nagelgurt '+Math.round(s-P.s)+' m voraus auf '+(free===0?'Mitte und rechts':free===1?'links und rechts':'links und Mitte')+'!“',4);}
+  POL.sp={s,lanes,free,g,glows,car:{type:'car',s:s-8,x:7.6,v:0,len:4.6,w:1.85,active:true,mesh:m,cop:1,rbc:1},ps:P.s,hit:false};
+  if(AC){const n=AC.currentTime;tone(880,n,0.15,'square',0.05,sfx);tone(880,n+0.22,0.15,'square',0.05,sfx);}
+  msg('📻 Funk: „Nagelgurt '+Math.round(s-P.s)+' m voraus auf '+(free===0?'Mitte und rechts':free===1?'links und rechts':'links und Mitte')+'!“ – frei bleibt nur '+SPK_NAME[free]+'.',5);}
 function updateSpike(){const sp=POL.sp;if(!sp)return;
+  {const on=Math.floor(performance.now()/350)%2===0;for(const q of sp.glows||[])q.visible=on;const d=sp.s-P.s;
+    if(d>0&&!sp.hit){const arr=sp.free===0?'⬅️':sp.free===2?'➡️':'⬆️',inFree=Math.abs(P.x-LANE_X[sp.free])<1.9;
+      spkHud('⚠️ NAGELGURT in '+Math.round(d)+' m · frei: '+arr+' '+SPK_NAME[sp.free]+(inFree?' ✅':''));}else spkHud(null);}
   if(SIMT())for(const v of traffic)if(v.active&&v.s>sp.s-160&&v.s<sp.s+10&&sp.lanes.includes(v.lane)){v.active=false;if(v.mesh)v.mesh.visible=false;}
   if(!sp.hit&&sp.ps<sp.s&&P.s>=sp.s&&sp.lanes.some(l=>Math.abs(P.x-LANE_X[l])<1.9)){sp.hit=true;cAct('flat',1+Math.floor(Math.random()*4));shake=Math.max(shake,0.5);
     if(AC)noise(AC.currentTime,0.5,0.3,500,sfx);toast('💥 Nagelgurt! Reifen zerstochen','#b71c1c');msg('💥 Du bist über den Nagelgurt gefahren – ein Reifen ist platt. Weit kommst du so nicht mehr …',4);}
@@ -1867,12 +1886,18 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
       /* nah dahinter: direkt hinter dich (2./3. Wagen auf die Nachbarspuren); sonst freieste Spur (vor dir nie in deine Spur) */
       c.lcT=(c.lcT||0)-dt;if(err>-4&&err<40){const sd=P.x>0?-1:1;c.tx=i===2?P.x+sd*3.75:i===3?P.x-sd*3.75:P.x;}
       else if(c.lcT<=0||c.tx==null){c.lcT=1;let best=c.tx??c.x,bg=-1;for(const x of[-3.75,0,3.75,7.6]){let g=400;for(const o of traffic)if(o.active&&o.s>c.s-3&&Math.abs(o.x-x)<2.2)g=Math.min(g,o.s-c.s);const sc=g+(Math.abs(x-c.x)<1.5?15:0)-(c.s>P.s-8&&Math.abs(x-P.x)<2.2?500:0);if(sc>bg){bg=sc;best=x;}}c.tx=best;}
-      c.tx=clamp(c.tx,-3.9,7.6);c.x+=(c.tx-c.x)*Math.min(1,dt*1.5);
+      c.tx=clamp(c.tx,-3.9,7.6);
+      /* Spurwechsel nur, wenn daneben frei ist (kein seitliches Hineinfahren in Verkehr) */
+      const sdir=Math.sign(c.tx-c.x),sideBlk=sdir!==0&&Math.abs(c.tx-c.x)>0.3&&traffic.some(o=>o.active&&Math.abs(o.s-c.s)<(o.len+c.len)/2+1.5&&Math.sign(o.x-c.x)===sdir&&Math.abs(o.x-c.x)<(o.w+c.w)/2+1.2);
+      if(!sideBlk)c.x+=(c.tx-c.x)*Math.min(1,dt*1.5);else c.lcT=Math.min(c.lcT,0.4);c.x=clamp(c.x,-5.2,8.2);
       /* nicht durch andere Autos durchfahren: hinter dem Vordermann bleiben */
       for(const o of traffic)if(o.active&&Math.abs(o.x-c.x)<(o.w+c.w)/2&&o.s>c.s){const q=o.s-c.s-(o.len+c.len)/2;if(q<6){c.v=Math.min(c.v,o.v+q*0.5);c.lcT=0;}}
       c.v=Math.max(0,c.v);
       dn=Math.min(dn,Math.abs(d));}
     const sb=c.s;c.s+=c.v*dt;
+    /* harte Kollision mit Verkehr: Polizei bleibt hinter dem Vordermann bzw. wird seitlich herausgeschoben (kein Durchfahren) */
+    for(const o of traffic){if(!o.active)continue;const ds=o.s-c.s,os=(o.len+c.len)/2-Math.abs(ds),ox=(o.w+c.w)/2-Math.abs(o.x-c.x);if(os<=0||ox<=0)continue;
+      if(os/(o.len+c.len)<ox/(o.w+c.w)){if(ds>0){c.s=o.s-(o.len+c.len)/2-0.05;c.v=Math.min(c.v,Math.max(0,o.v));}}else c.x+=(c.x>=o.x?1:-1)*ox;}
     /* Sicherung: ein Verfolger fährt nie auf dich auf (Notbremsung) */
     if(c.chase&&Math.abs(c.x-P.x)<2.2&&sb<P.s&&c.s>P.s-(P.len+c.len)/2-1.2){c.s=P.s-(P.len+c.len)/2-1.2;c.v=Math.min(c.v,Math.max(0,P.v));}
     c.yaw+=(clamp(Math.atan2((c.x-ox)/Math.max(dt,1e-3),Math.max(c.v,3)),-0.4,0.4)-c.yaw)*Math.min(1,dt*6);
@@ -1889,9 +1914,9 @@ function updatePol(dt){polGrp();const me=NET.mode==='drive'&&P.alive&&!P.over;
     POL.megT=(POL.megT??6)-dt;if(POL.megT<=0&&dn<90&&POL.ctrlT<0&&Math.abs(P.v)>3){POL.megT=rnd(14,22);msg('📢 „'+say('cop',POL.cop,[14,15])+'“',2.5);}
     if(POL.ctrlT>=0){POL.ctrlT+=dt;if(POL.ctrlT>3.5){polFine();polHud();return;}}
     /* Flucht: alle 25 s ein Stern mehr, je Stern ein Wagen mehr, ab 3 ★ Straßensperre */
-    if(Math.abs(P.v)>3){POL.lvlT+=dt;if(POL.lvlT>25&&POL.stars<5){POL.lvlT=0;POL.stars++;polMake(P.s-280,LANE_X[1],P.v,true);toast('🚨 '+'★'.repeat(POL.stars)+' – Verstärkung ist unterwegs!','#b71c1c');if(POL.stars>=3)polRoadblock();}}
-    if(POL.stars>=3&&!POL.rb)polRoadblock();
-    POL.spT=(POL.spT||0)-dt;if(POL.stars===2&&!POL.sp&&!POL.rb&&POL.spT<=0){POL.spT=40;polSpike();}}
+    if(Math.abs(P.v)>3){POL.lvlT+=dt;if(POL.lvlT>25&&POL.stars<5){POL.lvlT=0;POL.stars++;polMake(P.s-280,LANE_X[1],P.v,true);toast('🚨 '+'★'.repeat(POL.stars)+' – Verstärkung ist unterwegs!','#b71c1c');}}
+    /* keine Auto-Straßensperren in der Verfolgung – nur Nagelgurt-Stationen (1 Streifenwagen auf dem Standstreifen), ab 2 ★, mit Pause dazwischen */
+    POL.spT=(POL.spT||0)-dt;if(POL.stars>=2&&!POL.sp&&POL.spT<=0&&onHw){POL.spT=POL.stars>=4?30:45;polSpike();}}
   /* Verfolger: STOPP/POLIZEI-Anzeige an, ab und zu Lichthupe + Hupe, wenn dicht hinter dir */
   for(const c of POL.cars){if(c.lights)c.lights.stopOn=!!c.chase&&POL.ctrlT<0;if(!c.chase)continue;const d=P.s-c.s;
     c.flT=(c.flT??rnd(3,6))-dt;if(c.flT<=0&&d>4&&d<70&&Math.abs(P.v)>3){c.flT=rnd(5,10);c.flash=0.9;
