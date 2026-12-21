@@ -152,6 +152,7 @@ body.cine::before,body.cine::after{height:11vh}
    <p>Kontroll-Wahrscheinlichkeit: <b id="vCtrlP"></b><br><input type="range" id="ctrlP" min="0" max="100" step="5" style="width:100%;padding:0"></p>
    <p>Tankstellen nachts geschlossen: <b id="vClosedP"></b><br><input type="range" id="closedP" min="0" max="100" step="5" style="width:100%;padding:0"></p>
    <p>Polizeistreifen: <b id="vPolP"></b><br><input type="range" id="polP" min="0" max="100" step="5" style="width:100%;padding:0"><br><small style="opacity:.75">Wie oft eine Streife mitfährt (pro Minute gewürfelt). Wer deutlich zu schnell ist (über 160 km/h), wird verfolgt.</small></p>
+   <p>Tageszeit: <select id="dayMode" style="padding:4px"><option value="0">🔄 Eigener Zyklus (1 Spieltag = 48 Min.)</option><option value="1">☀️ Immer Tag</option><option value="2">🌙 Immer Nacht</option></select></p>
    <p>Schimmel-Chance beim Essen: <b id="vMoldP"></b><br><input type="range" id="moldP" min="0" max="100" step="5" style="width:100%;padding:0"></p>
   <button class="btn small gray" data-back>Zurück</button>
 </div></div>
@@ -411,7 +412,16 @@ const STATIONS=[
 ];
 STATIONS.forEach((S,i)=>S.id=i);
 const radio={on:true,st:0,vol:save.set.rvol};let nextStep=0,rstep=0;
-setInterval(()=>{if(!AC||state!=='play')return;radioBus();const st=STATIONS[radio.st]||STATIONS[0];if(!radio.on){nextStep=AC.currentTime;return;}
+/* Wetter-Ansagen im Radio: je Wetterlage 3 Sprecher (docs/vo/w<typ><a-c>.mp3). Bei Wetterwechsel und sonst alle 6–9 Minuten; Musik pausiert solange */
+const WXB={};radio.ann=null;radio.annT=25;radio.lastWx=null;
+function annLoad(id){if(WXB[id])return Promise.resolve(WXB[id]);return fetch('vo/'+id+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>AC.decodeAudioData(b)).then(buf=>WXB[id]=buf);}
+function annPlay(w){if(radio.ann||!AC||!radioGain)return;const id='w'+w+'abc'[Math.floor(Math.random()*3)];
+  annLoad(id).then(buf=>{if(radio.ann||!radio.on||state!=='play')return;const t=AC.currentTime;[523,659,784].forEach((f,i)=>tone(f,t+i*0.13,0.18,'sine',0.05,radioGain));
+    const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1.6;s.buffer=buf;s.connect(g);g.connect(radioGain);s.start(t+0.55);radio.ann=s;s.onended=()=>{radio.ann=null;};}).catch(()=>{});}
+setInterval(()=>{if(!AC||state!=='play'||!radio.on)return;const w=wxType();radio.annT-=2;
+  if(radio.lastWx!=null&&w!==radio.lastWx){radio.annT=Math.min(radio.annT,6);}radio.lastWx=w;
+  if(radio.annT<=0&&!radio.ann){radio.annT=rnd(360,540);annPlay(w);}},2000);
+setInterval(()=>{if(!AC||state!=='play')return;radioBus();const st=STATIONS[radio.st]||STATIONS[0];if(!radio.on||radio.ann){nextStep=AC.currentTime;if(!radio.on&&radio.ann){try{radio.ann.stop();}catch(e){}radio.ann=null;}return;}
   const spb=60/st.bpm/4;if(nextStep<AC.currentTime)nextStep=AC.currentTime+0.02;
   while(nextStep<AC.currentTime+0.12){st.play(rstep,nextStep,spb,st.prog[Math.floor(rstep/16)%st.prog.length]);nextStep+=spb;rstep++;}},30);
 
@@ -1581,7 +1591,7 @@ function drawCluster(rpm){const c=cl.ctx;c.fillStyle='#05070a';c.fillRect(0,0,25
   c.font='bold 13px sans-serif';c.textAlign='left';let ix=8;for(const[on,col,t]of ic){c.fillStyle=on?col:'#1c232c';c.fillText(t,ix,18);ix+=c.measureText(t).width+9;}
   c.textAlign='right';c.fillStyle='#8ab';c.font='12px sans-serif';c.fillText((P.dist/1000).toFixed(1)+' km',248,36);cl.tex.needsUpdate=true;}
 function drawDisplay(){const c=disp.ctx;c.fillStyle='#0a1830';c.fillRect(0,0,256,144);c.fillStyle='#cfe3ff';c.font='bold 18px sans-serif';c.textAlign='left';
-  const d=new Date();c.fillText(d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'),10,24);c.textAlign='right';c.fillText((WEA.rain>0.5?'🌧 11':WEA.rain>0.1?'🌦 13':(WEA.cloud||0)>0.4?'☁ 16':'☀ 22')+' °C',246,24);c.textAlign='left';c.font='14px sans-serif';
+  c.fillText(gameHHMM(),10,24);c.textAlign='right';c.fillText((WEA.rain>0.5?'🌧 11':WEA.rain>0.1?'🌦 13':(WEA.cloud||0)>0.4?'☁ 16':'☀ 22')+' °C',246,24);c.textAlign='left';c.font='14px sans-serif';
   const dots=l=>'●'.repeat(l)+'○'.repeat(3-l);c.fillText('Sitzheizung  F '+dots(P.heat[0])+'   B '+dots(P.heat[1]),10,52);
   c.fillText('Fenster: '+P.win.map(w=>w>0.05?'▼':'▲').join(' ')+(P.childLock?'   🔒 hinten':''),10,76);
   if(dispMsgT>0&&dispMsg){// Meldung im Display (statt schwebendem Text), auf bis zu 2 Zeilen umbrochen
@@ -2341,7 +2351,7 @@ const VIDS=[['#ff3d7f','#7a2cff','🐱','Katze vs. Gurke 😂','@miau.tv','128K'
   ['#4568dc','#b06ab3','🦆','Ente klaut Pommes 🍟','@tierchaos','260K'],['#e65c00','#f9d423','🏎','0 auf 200 in 9 Sekunden','@tuning.tom','95K']];
 const pname=id=>id===myId()?'Du':((NET.players.find(p=>p.id===id)||{}).name||'?');
 const contacts=()=>NET.online?NET.players.filter(p=>p.id!==NET.id):[];
-const hhmm=(d=new Date())=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const hhmm=d=>d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):gameHHMM();
 function rrect(c,x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();}
 function circle(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill();}
 function wrapText(c,t,x,y,mw,lh){let line='';for(const w of String(t).split(' ')){const tl=line?line+' '+w:w;if(c.measureText(tl).width>mw&&line){c.fillText(line,x,y);y+=lh;line=w;}else line=tl;}if(line){c.fillText(line,x,y);y+=lh;}return y;}
@@ -2490,7 +2500,13 @@ function phoneUpdate(dt){
 // ================= WETTER & SCHEIBENWISCHER =================
 // Wetter ist für alle gleich: hängt nur von der Uhrzeit ab (4-Minuten-Abschnitte, fließende Übergänge)
 // [Regen, Wolken]: meist sonnig, manchmal bewölkt, ab und zu Niesel oder starker Regen
-function weatherAt(ms){const r=hash01(Math.floor(ms/240000)*7.3+1);return r<0.5?[0,0]:r<0.7?[0,0.65]:r<0.87?[0.4,1]:[1,1];}
+/* Eigener Zyklus statt echter Uhrzeit: 1 Spieltag = 48 echte Minuten, für alle Spieler gleich (aus der Serverzeit abgeleitet).
+   Wetter: eigene Abschnitte von 3–7 Minuten, unabhängig von Tageszeit und echtem Wetter */
+const GDAY=2880000;function gameH(ms=Date.now()){return((ms+GDAY*0.3)%GDAY)/GDAY*24;}
+function gameHHMM(){const h=gameH(),m=Math.floor((h%1)*60);return String(Math.floor(h)).padStart(2,'0')+':'+String(m).padStart(2,'0');}
+function wxSeg(ms){/* Abschnitte variabler Länge: je 20 min fest, darin 3–7-min-Stücke */const blk=Math.floor(ms/1200000);let t=blk*1200000,i=0;while(true){const len=(3+Math.floor(hash01(blk*13.1+i*3.7)*5))*60000;if(ms<t+len||i>8)return blk*16+i;t+=len;i++;}}
+function wxType(ms=Date.now()){const r=hash01(wxSeg(ms)*7.3+1);return r<0.45?0:r<0.67?1:r<0.86?2:3;}/* 0 sonnig, 1 bewölkt, 2 Niesel, 3 Regen */
+function weatherAt(ms){return[[0,0],[0,0.65],[0.4,1],[1,1]][wxType(ms)];}
 const sunSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xfff2c0,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));sunSpr.scale.setScalar(160);scene.add(sunSpr);
 const cloudSky=new THREE.Color(0xaeb7c0);
 // Tropfen-Bild: dunkler Rand, helle Lichtbrechung unten, Glanzpunkt oben (wie echte Wassertropfen auf Glas)
@@ -2515,7 +2531,7 @@ const WIP=[-0.62,0.05].map(x=>({x,cx:(x+0.84)*WS_PX,cy:(0.325+0.3)*WS_PX}));
 const wipers=WIP.map(w=>{const p=new THREE.Group();p.position.set(w.x,-0.3,-0.012);wsG.add(p);bx(p,0.58,0.012,0.012,0.29,0,0,lam(0x111111));bx(p,0.55,0.026,0.008,0.31,0.016,-0.004,lam(0x222222));return p;});
 setLayer(wsG,1);
 let rainSnd=null;var NIGHT=0;const nightSky=new THREE.Color(0x0a0f1c),NQ=new URLSearchParams(location.search).get('night');
-function nightAt(){if(NQ!=null)return +NQ;const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=21.5||h<5.5?1:h>=20?(h-20)/1.5:h<7?(7-h)/1.5:0;}
+function nightAt(){if(NQ!=null)return +NQ;const dm=save.set.dayMode|0;if(dm===1)return 0;if(dm===2)return 1;const h=gameH();return h>=21.5||h<5.5?1:h>=20?(h-20)/1.5:h<7?(7-h)/1.5:0;}
 const skyCol=new THREE.Color(SKY),rainSky=new THREE.Color(0x7c8590);
 function updateWeather(dt){const w=weatherAt(Date.now()),kk=Math.min(1,dt/15);WEA.rain+=(w[0]-WEA.rain)*kk;WEA.cloud=(WEA.cloud??w[1])+(w[1]-(WEA.cloud??w[1]))*kk;const R=WEA.rain,C=WEA.cloud;rainLvl=R;
   scene.background.copy(skyCol).lerp(cloudSky,C*0.75).lerp(rainSky,Math.min(1,R*1.2));scene.fog.color.copy(scene.background);scene.fog.near=250-R*190;scene.fog.far=1250-R*800;sun.intensity=1.6-C*0.45-R*0.6;
@@ -3627,7 +3643,7 @@ function applySeat(){EYE.copy(SEATS[NET.mode==='ride'?NET.seat:0]);EYE.y+=save.s
 function renderSettings(){const S=save.set;if(S.ctrlP==null)S.ctrlP=10;if(S.closedP==null)S.closedP=25;if(S.moldP==null)S.moldP=15;if(S.polP==null)S.polP=20;
   const bind=(id,key,fmtv)=>{const el=$(id);el.value=S[key];const out=$('v'+id[0].toUpperCase()+id.slice(1));out.textContent=fmtv(S[key]);
     el.oninput=()=>{S[key]=+el.value;out.textContent=fmtv(S[key]);if(key==='rvol')radio.vol=S.rvol;applySeat();persist();};};
-  bind('seatH','seatH',v=>(v>0?'+':'')+v+' cm');bind('seatZ','seatZ',v=>(v>0?'+':'')+v+' cm');bind('sens','sens',v=>v.toFixed(1)+'×');bind('rvol','rvol',v=>Math.round(v*100)+' %');bind('ctrlP','ctrlP',v=>v+' %');bind('closedP','closedP',v=>v+' %');bind('moldP','moldP',v=>v+' %');bind('polP','polP',v=>v+' %');
+  bind('seatH','seatH',v=>(v>0?'+':'')+v+' cm');bind('seatZ','seatZ',v=>(v>0?'+':'')+v+' cm');bind('sens','sens',v=>v.toFixed(1)+'×');bind('rvol','rvol',v=>Math.round(v*100)+' %');bind('ctrlP','ctrlP',v=>v+' %');bind('closedP','closedP',v=>v+' %');bind('moldP','moldP',v=>v+' %');bind('polP','polP',v=>v+' %');$('dayMode').value=String(save.set.dayMode||0);$('dayMode').onchange=e=>{save.set.dayMode=+e.target.value;persist();};
   const mu=$('music');mu.checked=S.music!==false;mu.onchange=()=>{S.music=mu.checked;persist();};
   const no=$('noise');no.checked=S.noise!==false;no.onchange=()=>{S.noise=no.checked;persist();};
   const hi=$('hints');hi.checked=S.hints===true;hi.onchange=()=>{S.hints=hi.checked;persist();};
